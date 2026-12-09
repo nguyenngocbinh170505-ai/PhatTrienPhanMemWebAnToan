@@ -1,51 +1,51 @@
 /* ==========================================================================
    BĐS An Toàn — Editorial Architectural Design System (Taste Skill 2.5.1)
-   Ground: Warm Limestone #F3F0EA | Surface: Ivory #FCFBF8 | Putty #EAE5DC
-   Ink: Warm Charcoal #1D1A17 | Muted: Stone #635B52 | Hairline: #DCD5C9
-   Single Accent: Đỏ son Sổ đỏ #8B261D | Legal Pine: #1E4B35 | Band: #1C1917
+   Dealt Palette (oxblood-grey): Architectural Concrete #E9E9E8 | Gallery #FFFFFF
+   Ink: Obsidian #141413 | Muted: Mineral #5A5A57 | Hairline: #CFCFCC
+   Single Accent: Oxblood Sổ đỏ #821318 | Legal Pine: #1C4B36 | Band: #161615
    Typography: Source Serif 4 (Display 400/500) + Be Vietnam Pro (16px Body)
    ========================================================================== */
 
 :root {
-  --bg-canvas: #F3F0EA;
-  --surface: #FCFBF8;
-  --surface-alt: #EAE5DC;
-  --surface-dim: #DFD8CC;
-  --border: #DCD5C9;
-  --border-strong: #BDB4A5;
+  --bg-canvas: #E9E9E8;
+  --surface: #FFFFFF;
+  --surface-alt: #DFDFDD;
+  --surface-dim: #D4D4D1;
+  --border: #CFCFCC;
+  --border-strong: #A8A8A3;
 
-  --primary: #1D1A17;
-  --primary-hover: #322D28;
-  --accent: #8B261D;
-  --accent-hover: #6E1C15;
-  --accent-bg: rgba(139, 38, 29, 0.08);
-  --accent-border: #DFC0BC;
+  --primary: #141413;
+  --primary-hover: #2A2A28;
+  --accent: #821318;
+  --accent-hover: #640D11;
+  --accent-bg: rgba(130, 19, 24, 0.08);
+  --accent-border: #DAB7B9;
 
-  --ink-band: #1C1917;
-  --ink-band-surface: #26221F;
-  --ink-band-border: #38322D;
-  --slate-rail: #1C1917;
-  --slate-rail-dark: #141210;
+  --ink-band: #161615;
+  --ink-band-surface: #222220;
+  --ink-band-border: #333330;
+  --slate-rail: #161615;
+  --slate-rail-dark: #0E0E0D;
 
-  --emerald: #265C42;
-  --emerald-bg: #E7F0EB;
-  --emerald-border: #BDD2C5;
-  --emerald-text: #1E4B35;
+  --emerald: #225940;
+  --emerald-bg: #E7F0EC;
+  --emerald-border: #BAD0C5;
+  --emerald-text: #1C4B36;
 
-  --teal: #8B261D;
-  --teal-bg: rgba(139, 38, 29, 0.08);
+  --teal: #821318;
+  --teal-bg: rgba(130, 19, 24, 0.08);
 
-  --warn: #9A5B13;
-  --warn-bg: #FAF2E1;
-  --warn-border: #E5CEA0;
+  --warn: #8F530F;
+  --warn-bg: #F8F0DF;
+  --warn-border: #DFC798;
 
-  --danger: #9B2226;
-  --danger-bg: #FCEEEB;
-  --danger-border: #E7BBB5;
+  --danger: #941B20;
+  --danger-bg: #FBECEB;
+  --danger-border: #E3B5B7;
 
-  --text-main: #1D1A17;
-  --text-body: #332E29;
-  --text-muted: #635B52;
+  --text-main: #141413;
+  --text-body: #2C2C2A;
+  --text-muted: #5A5A57;
 
   --radius-sm: 2px;
   --radius-md: 4px;
@@ -470,7 +470,7 @@ h1, h2, h3, h4 {
 .btn-link-light {
   background: none;
   border: none;
-  color: #F3F0EA;
+  color: #EDEDEC;
   font-family: var(--font-body);
   font-weight: 500;
   font-size: 0.9375rem;
@@ -956,7 +956,7 @@ label {
 /* ---------------- Contrasting Obsidian Editorial Verification Band ---------------- */
 .process-band {
   background: var(--ink-band);
-  color: #F3F0EA;
+  color: #EDEDEC;
   margin-left: calc(50% - 50vw);
   margin-right: calc(50% - 50vw);
   padding: 80px 0 84px;
@@ -983,7 +983,7 @@ label {
   font-size: clamp(1.85rem, 2.8vw, 2.6rem);
   font-weight: 400;
   line-height: 1.15;
-  color: #F3F0EA;
+  color: #EDEDEC;
 }
 
 .process-head p {
@@ -1019,7 +1019,7 @@ label {
   font-family: var(--font-display);
   font-size: 1.35rem;
   font-weight: 400;
-  color: #FCFBF8;
+  color: #FFFFFF;
 }
 
 .process-steps p {
@@ -1080,7 +1080,7 @@ tbody td {
 }
 
 tbody tr:last-child td { border-bottom: none; }
-tbody tr:hover td { background: #F7F4EE; }
+tbody tr:hover td { background: #F5F5F4; }
 
 /* ---------------- Property Detail Page ---------------- */
 .breadcrumb {
@@ -1132,7 +1132,7 @@ tbody tr:hover td { background: #F7F4EE; }
   right: 12px;
   bottom: 12px;
   background: rgba(29, 26, 23, 0.78);
-  color: #F3F0EA;
+  color: #EDEDEC;
   padding: 5px 11px;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
@@ -1490,13 +1490,13 @@ tbody tr:hover td { background: #F7F4EE; }
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.soc-side-brand strong { display: block; color: #FCFBF8; font-size: 0.95rem; }
+.soc-side-brand strong { display: block; color: #FFFFFF; font-size: 0.95rem; }
 .soc-side-brand span { font-size: 0.78rem; color: #B4ACA1; }
 
 .soc-scan-btn {
   width: 100%;
   background: var(--accent);
-  color: #FCFBF8;
+  color: #FFFFFF;
   font-family: var(--font-body);
   font-weight: 500;
   border: none;
@@ -1531,12 +1531,12 @@ tbody tr:hover td { background: #F7F4EE; }
   cursor: pointer;
 }
 
-.soc-nav-btn:hover { background: rgba(255, 255, 255, 0.06); color: #FCFBF8; }
-.soc-nav-btn.active { background: var(--slate-rail-dark); color: #FCFBF8; font-weight: 600; border-left: 3px solid var(--accent); }
+.soc-nav-btn:hover { background: rgba(255, 255, 255, 0.07); color: #FFFFFF; }
+.soc-nav-btn.active { background: var(--accent); color: #FFFFFF; font-weight: 600; }
 
 .soc-badge-red {
   background: var(--accent);
-  color: #FCFBF8;
+  color: #FFFFFF;
   font-size: 0.75rem;
   font-weight: 600;
   padding: 2px 7px;
@@ -1597,15 +1597,14 @@ tbody tr:hover td { background: #F7F4EE; }
 
 .audit-json-item {
   border: 1px solid var(--border);
-  border-left: 3px solid var(--emerald);
   border-radius: var(--radius-sm);
   padding: 12px 14px;
   background: var(--surface);
   margin-bottom: 10px;
 }
 
-.audit-json-item.sev-HIGH, .audit-json-item.sev-CRITICAL { border-left-color: var(--danger); }
-.audit-json-item.sev-WARN { border-left-color: var(--warn); }
+.audit-json-item.sev-HIGH, .audit-json-item.sev-CRITICAL { border-color: var(--danger-border); background: var(--danger-bg); }
+.audit-json-item.sev-WARN { border-color: var(--warn-border); background: var(--warn-bg); }
 
 .audit-json-code {
   margin-top: 6px;
@@ -1667,7 +1666,7 @@ tbody tr:hover td { background: #F7F4EE; }
   padding: 20px;
 }
 
-.policy-dark-cta h4 { color: #FCFBF8; margin: 6px 0 8px; font-size: 1.15rem; font-weight: 400; }
+.policy-dark-cta h4 { color: #FFFFFF; margin: 6px 0 8px; font-size: 1.15rem; font-weight: 400; }
 .policy-dark-cta p { font-size: 0.875rem; color: #C4BCB2; margin: 0 0 16px; line-height: 1.6; }
 
 .policy-section-card {
@@ -1740,8 +1739,7 @@ tbody tr:hover td { background: #F7F4EE; }
 .toast {
   background: var(--surface);
   color: var(--primary);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--primary);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   padding: 13px 16px;
   box-shadow: var(--shadow-hover);
@@ -1749,9 +1747,9 @@ tbody tr:hover td { background: #F7F4EE; }
   font-weight: 500;
 }
 
-.toast.success { border-left-color: var(--emerald); background: var(--emerald-bg); color: var(--emerald-text); border-color: var(--emerald-border); }
-.toast.error { border-left-color: var(--danger); background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
-.toast.info { border-left-color: var(--accent); background: var(--surface); color: var(--primary); border-color: var(--border-strong); }
+.toast.success { background: var(--emerald-bg); color: var(--emerald-text); border-color: var(--emerald-border); }
+.toast.error { background: var(--danger-bg); color: var(--danger); border-color: var(--danger-border); }
+.toast.info { background: var(--surface); color: var(--primary); border-color: var(--accent-border); }
 
 /* ---------------- Editorial Footer ---------------- */
 .footer {
