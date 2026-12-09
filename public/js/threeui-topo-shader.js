@@ -175,7 +175,12 @@ window.ThreeUITopoShader = (function () {
     function syncButtonLabel() {
       if (!toggleBtn) return;
       toggleBtn.setAttribute('aria-pressed', String(userPaused));
-      toggleBtn.textContent = userPaused ? 'Chạy nền địa hình 3D' : 'Tạm dừng nền địa hình 3D';
+      const label = document.getElementById('topoSwitchLabel');
+      if (label) {
+        label.textContent = userPaused ? 'Nền địa hình 3D: Tắt' : 'Nền địa hình 3D: Bật';
+      } else {
+        toggleBtn.textContent = userPaused ? 'Chạy nền địa hình 3D' : 'Tạm dừng nền địa hình 3D';
+      }
     }
 
     function resize() {

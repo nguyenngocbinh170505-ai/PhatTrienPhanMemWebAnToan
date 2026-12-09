@@ -12,7 +12,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=19" />
+  <link rel="stylesheet" href="/css/styles.css?v=20" />
+  <link rel="stylesheet" href="/css/uiverse-elements.css?v=20" />
 </head>
 <body>
   <a class="skip-link" href="#mainAppContainer">Chuyển tới nội dung chính</a>
@@ -82,9 +83,11 @@
         </button>
         <div class="mobile-menu-anchor">
           <button type="button" class="icon-btn nav-mobile-toggle" id="btnMobileMenu" aria-label="Mở trình đơn điều hướng" aria-expanded="false" aria-controls="mobileMenuPopover" aria-haspopup="menu">
-            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true">
-              <path d="M3 6h14M3 10h14M3 14h14"></path>
-            </svg>
+            <span class="ui-burger" aria-hidden="true">
+              <span class="ui-burger-bar"></span>
+              <span class="ui-burger-bar"></span>
+              <span class="ui-burger-bar"></span>
+            </span>
           </button>
           <div class="menu-popover menu-popover--right" id="mobileMenuPopover" role="menu" data-open="false">
             <button type="button" class="menu-item" role="menuitem" data-nav="explore" data-tx-nav="">Trang chủ</button>
@@ -245,7 +248,10 @@
           <div class="process-foot">
             <button type="button" class="btn-link-light" data-nav="security">Đọc quy chuẩn pháp lý và bảo vệ dữ liệu</button>
             <button type="button" class="btn-link-light" data-action="open-incident-modal">Báo tin nghi ngờ giả mạo</button>
-            <button type="button" class="btn-link-light process-shader-toggle" id="btnToggleTopoShader" aria-pressed="false">Tạm dừng nền địa hình 3D</button>
+            <button type="button" class="ui-switch-btn" id="btnToggleTopoShader" aria-pressed="false">
+              <span class="ui-switch-track" aria-hidden="true"><span class="ui-switch-thumb"></span></span>
+              <span id="topoSwitchLabel">Nền địa hình 3D</span>
+            </button>
           </div>
         </div>
       </div>
@@ -301,10 +307,10 @@
     </div>
   </footer>
 
-  <script src="/js/api.js?v=18"></script>
-  <script src="/js/customer.js?v=18"></script>
-  <script src="/js/agent.js?v=18"></script>
-  <script src="/js/app.js?v=19"></script>
-  <script src="/js/threeui-topo-shader.js?v=18"></script>
+  <script src="/js/api.js?v=20"></script>
+  <script src="/js/customer.js?v=20"></script>
+  <script src="/js/agent.js?v=20"></script>
+  <script src="/js/app.js?v=20"></script>
+  <script src="/js/threeui-topo-shader.js?v=20"></script>
 </body>
 </html>

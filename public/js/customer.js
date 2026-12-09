@@ -179,7 +179,7 @@ window.CustomerModule = (function () {
     const root = document.getElementById('propertyDetailRoot');
     if (!root) return;
     window.AppController.switchView('detail');
-    root.innerHTML = '<div class="card muted">Đang tải hồ sơ chi tiết bất động sản...</div>';
+    root.innerHTML = '<div class="card"><div class="ui-loading-row"><span class="ui-loader" aria-hidden="true"></span><span>Đang tải hồ sơ chi tiết bất động sản...</span></div></div>';
 
     try {
       const data = await apiFetch(`/api/properties/${id}`);

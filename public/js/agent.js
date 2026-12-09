@@ -34,7 +34,7 @@ window.AgentModule = (function () {
       return;
     }
 
-    root.innerHTML = '<div class="card muted">Đang tải Cổng Đăng tải Tin &amp; Hồ sơ Sổ đỏ...</div>';
+    root.innerHTML = '<div class="card"><div class="ui-loading-row"><span class="ui-loader" aria-hidden="true"></span><span>Đang tải kênh đăng tin và hồ sơ sổ đỏ...</span></div></div>';
     try {
       const [lRes, ldRes] = await Promise.all([
         apiFetch('/api/agent/listings'),
