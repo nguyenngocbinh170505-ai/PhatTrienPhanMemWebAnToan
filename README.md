@@ -1,6 +1,6 @@
 # HTB Land — Website Quản lý & Đăng tin Bất động sản An toàn (Node.js)
 
-🌐 **Website trực tuyến 24/7:** [https://nguyenngocbinh1705.id.vn](https://nguyenngocbinh1705.id.vn)
+🌐 **Website trực tuyến 24/7:** [https://htbland.nguyenngocbinh1705.id.vn](https://htbland.nguyenngocbinh1705.id.vn) *(tên miền phụ song song: [https://nguyenngocbinh1705.id.vn](https://nguyenngocbinh1705.id.vn))*
 
 Đồ án **HTB Land** xây dựng bằng **Node.js thuần (`v22+/v24+` với `node:sqlite`, 0 external dependencies — 0 CVE)** đáp ứng đầy đủ **10 trụ cột An toàn Web** (HTTPS/TLS, HSTS, CSP, WAF thời gian thực, Anti-DDoS Rate Limit, Strong Password + Email OTP + MFA/2FA TOTP, RBAC Least Privilege, SIEM Audit Logs, Security Policy, Backup & Restore SHA-256) cùng **3 phân hệ nghiệp vụ** (Khách hàng, Môi giới, Quản trị & SOC).
 
@@ -26,7 +26,7 @@ Copy `.env.example` thành `.env` (tệp `.env` nằm trong `.gitignore`, tuyệ
 | :--- | :--- |
 | `npm start` | Chạy máy chủ HTTP (3000) & HTTPS (3443) |
 | `npm run start:https` | Bật chuyển hướng tự động 301 HTTP → HTTPS |
-| `npm run test:security` | Chạy bộ **15 bài kiểm thử bảo mật & nghiệp vụ tự động** |
+| `npm run test:security` | Chạy bộ **16 bài kiểm thử bảo mật & nghiệp vụ tự động** |
 | `npm run cert:gen` | Sinh lại chứng chỉ SSL/TLS cục bộ |
 | `npm run backup` | Tạo bản sao lưu SQLite kèm kiểm tra toàn vẹn SHA-256 |
 | `node --no-warnings scripts/refresh-db.js` | Làm mới dữ liệu mẫu về trạng thái ban đầu |
@@ -45,5 +45,5 @@ Copy `.env.example` thành `.env` (tệp `.env` nằm trong `.gitignore`, tuyệ
 ## Quy ước làm việc nhóm trên Git
 
 * Không bao giờ commit thư mục `certs/`, `data/`, `backups/` hay tệp `.env` (đã chặn sẵn trong `.gitignore`).
-* Mỗi thành viên tạo nhánh riêng (`git checkout -b feat/ten-tinh-nang`), chạy `npm run test:security` đảm bảo **15/15 PASS** trước khi tạo Pull Request vào `main`.
-* Mọi bản merge vào `main` sẽ tự động deploy lên **https://nguyenngocbinh1705.id.vn** qua Render Blueprint (`render.yaml`).
+* Mỗi thành viên tạo nhánh riêng (`git checkout -b feat/ten-tinh-nang`), chạy `npm run test:security` đảm bảo **16/16 PASS** trước khi tạo Pull Request vào `main`.
+* Mọi bản merge vào `main` sẽ tự động deploy lên **https://htbland.nguyenngocbinh1705.id.vn** và **https://nguyenngocbinh1705.id.vn** qua Render Blueprint (`render.yaml`).

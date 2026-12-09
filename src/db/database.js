@@ -1240,7 +1240,7 @@ function seedInitialData(db) {
     'HTB Land — Cổng Bất Động Sản An Toàn & Minh Bạch Hàng Đầu Việt Nam',
     'Tìm kiếm mua bán, cho thuê căn hộ, nhà phố, biệt thự, đất nền xác thực eKYC, xem VR 360°, tìm trên bản đồ và bảo mật đa lớp WAF/HTTPS/MFA.',
     'bất động sản, mua bán nhà đất, cho thuê căn hộ, bản đồ bất động sản, vr 360, bảo mật web an toàn',
-    'https://nguyenngocbinh1705.id.vn',
+    'https://htbland.nguyenngocbinh1705.id.vn',
     now
   );
 
