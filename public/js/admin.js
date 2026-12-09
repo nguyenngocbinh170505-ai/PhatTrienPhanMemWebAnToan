@@ -34,9 +34,10 @@ window.AdminModule = (function () {
     root.innerHTML = '<div class="muted">Đang tải dữ liệu Quản trị &amp; SIEM...</div>';
     try {
       const perms = user.permissions;
+      const canViewUsers = perms.includes('admin:users') || perms.includes('admin:ekyc_review');
       const calls = [
         apiFetch('/api/admin/overview'),
-        apiFetch('/api/admin/users'),
+        canViewUsers ? apiFetch('/api/admin/users') : Promise.resolve({ items: [], roleMatrix: {} }),
         apiFetch('/api/admin/security/overview')
       ];
       if (perms.includes('admin:moderation')) calls.push(apiFetch('/api/admin/moderation'), apiFetch('/api/admin/reports'));
@@ -91,7 +92,7 @@ window.AdminModule = (function () {
       <div class="pill-tabs" style="margin-bottom:16px">
         <button class="pill-tab ${activeTab === 'overview' ? 'active' : ''}" data-action="admin-tab" data-tab="overview">📊 Tổng quan &amp; Biểu đồ</button>
         ${perms.includes('admin:moderation') ? `<button class="pill-tab ${activeTab === 'moderation' ? 'active' : ''}" data-action="admin-tab" data-tab="moderation">✅ Kiểm duyệt &amp; Báo cáo (${k.pendingProperties + k.openReports})</button>` : ''}
-        <button class="pill-tab ${activeTab === 'users' ? 'active' : ''}" data-action="admin-tab" data-tab="users">🔐 Người dùng, RBAC &amp; eKYC</button>
+        ${(perms.includes('admin:users') || perms.includes('admin:ekyc_review')) ? `<button class="pill-tab ${activeTab === 'users' ? 'active' : ''}" data-action="admin-tab" data-tab="users">🔐 Người dùng, RBAC &amp; eKYC</button>` : ''}
         ${perms.includes('admin:revenue') ? `<button class="pill-tab ${activeTab === 'revenue' ? 'active' : ''}" data-action="admin-tab" data-tab="revenue">💰 Doanh thu, Giá &amp; KM</button>` : ''}
         ${perms.includes('admin:master_data') ? `<button class="pill-tab ${activeTab === 'cms' ? 'active' : ''}" data-action="admin-tab" data-tab="cms">🗂 Danh mục, Tin tức &amp; SEO</button>` : ''}
         <button class="pill-tab ${activeTab === 'soc' ? 'active' : ''}" data-action="admin-tab" data-tab="soc">🛡️ An ninh SOC (WAF • SIEM • Backup)</button>
@@ -214,7 +215,7 @@ window.AdminModule = (function () {
                   </td>
                   <td>
                     <span class="tag ${u.mfa_enabled ? 'tag-success' : 'tag-warn'}">${u.mfa_enabled ? '2FA: BẬT' : '2FA: TẮT'}</span>
-                    <div class="muted" style="font-size:0.75rem">MK đổi ${u.password_age_days} ngày trước (Max 90d)</div>
+                    <div class="muted" style="font-size:0.75rem">MK đổi ${u.password_age_days} ngày trước (Max 90d)${u.password_expired ? ' • <strong style="color:var(--danger)">QUÁ HẠN</strong>' : ''}</div>
                   </td>
                   <td>
                     <span class="tag ${u.ekyc_status === 'verified' ? 'tag-verified' : u.ekyc_status === 'pending' ? 'tag-warn' : 'tag-buy'}">${esc(u.ekyc_status.toUpperCase())}</span>
@@ -227,6 +228,7 @@ window.AdminModule = (function () {
                   </td>
                   <td>
                     <div class="muted" style="font-size:0.76rem">${fmtDate(u.last_access_review_at)}</div>
+                    ${u.access_review_overdue ? '<span class="tag tag-danger" style="margin-top:3px">Quá hạn rà soát</span>' : ''}
                     ${canRbac ? `<button class="btn btn-outline btn-sm" style="margin-top:4px" data-action="admin-review-access" data-id="${u.id}">✓ Xác nhận rà soát</button>` : ''}
                   </td>
                   <td>
@@ -421,21 +423,35 @@ window.AdminModule = (function () {
             `).join('') : '<div style="color:#7d9dae;font-size:0.82rem">Chưa có IP nào bị chặn thủ công.</div>'}
           </div>
 
-          <!-- Backup & Restore -->
+          <!-- Backup & Restore (GFS + Multi-Location Mirror + Automated Restore Drill) -->
           <div class="soc-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <h4 style="margin:0">Sao lưu &amp; Phục hồi Dữ liệu</h4>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <h4 style="margin:0">Sao lưu GFS &amp; Phục hồi Đa nơi</h4>
               ${isAdmin ? `<button class="btn btn-gold btn-sm" data-action="soc-create-backup">+ Sao lưu ngay</button>` : ''}
             </div>
-            <div style="max-height:190px;overflow-y:auto">
+            <div style="color:#8bb0c2;font-size:0.75rem;margin-bottom:8px">
+              Chính sách: <strong>${esc(sec.backupPolicy?.schedule || 'daily/weekly/monthly')}</strong> •
+              Mirror đa nơi: <strong>${sec.backupPolicy?.encryptionEnabled ? 'AES-256-GCM' : 'Replica ✓'}</strong>
+            </div>
+            <div style="max-height:210px;overflow-y:auto">
               ${sec.backups.map((b) => `
                 <div style="padding:7px 0;border-bottom:1px solid #1d3342;font-size:0.78rem">
-                  <div class="mono" style="color:#7ee8d2">${esc(b.filename)}</div>
-                  <div style="color:#8bb0c2">${(b.sizeBytes / 1024).toFixed(1)} KB • SHA-256: ${esc(b.sha256.slice(0, 14))}...</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                    <span class="mono" style="color:#7ee8d2">${esc(b.filename)}</span>
+                    <span class="tag tag-vip" style="font-size:0.68rem">${esc((b.tier || 'manual').toUpperCase())}</span>
+                  </div>
+                  <div style="color:#8bb0c2">
+                    ${(b.sizeBytes / 1024).toFixed(1)} KB • SHA-256: ${esc(b.sha256.slice(0, 14))}... •
+                    Mirror: ${b.mirrorExists ? '✓' : '—'} •
+                    Cloud: ${b.cloudSynced ? '<strong style="color:#86efac">✓</strong>' : (sec.backupPolicy?.cloudSyncConfigured ? 'Sẵn sàng' : 'Local')} •
+                    Drill: ${b.restoreDrillOk === true ? '<strong style="color:#86efac">✓ OK</strong>' : b.restoreDrillOk === false ? '<strong style="color:#feb2b2">FAIL</strong>' : 'Chưa chạy'}
+                  </div>
                   ${isAdmin ? `
-                    <div style="display:flex;gap:5px;margin-top:5px">
-                      <button class="btn btn-outline btn-sm" data-action="soc-verify-backup" data-id="${esc(b.id)}">✓ Kiểm tra SHA-256</button>
-                      <a class="btn btn-outline btn-sm" href="/api/admin/security/backups/${esc(b.id)}/download">⬇ Tải Offline</a>
+                    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">
+                      <button class="btn btn-outline btn-sm" data-action="soc-verify-backup" data-id="${esc(b.id)}">✓ SHA-256</button>
+                      <button class="btn btn-outline btn-sm" data-action="soc-drill-backup" data-id="${esc(b.id)}">🧪 Diễn tập</button>
+                      ${sec.backupPolicy?.cloudSyncConfigured ? `<button class="btn btn-outline btn-sm" data-action="soc-cloud-backup" data-id="${esc(b.id)}">☁ Đồng bộ Cloud</button>` : ''}
+                      <a class="btn btn-outline btn-sm" href="/api/admin/security/backups/${esc(b.id)}/download">⬇ Offline</a>
                       <button class="btn btn-danger btn-sm" data-action="soc-restore-backup" data-id="${esc(b.id)}">↺ Phục hồi</button>
                     </div>` : ''}
                 </div>
@@ -444,8 +460,42 @@ window.AdminModule = (function () {
           </div>
         </div>
 
-        <!-- SIEM Security Events Feed -->
-        <h4>Nhật ký Sự kiện Tấn công WAF / DDoS / CSRF (SIEM Events)</h4>
+        <!-- Security Incidents Management (Phase 4) -->
+        <h4>🚨 Báo cáo Sự cố An ninh từ Người dùng (Security Incidents — ${(sec.incidents || []).filter((i) => i.status === 'open').length} đang mở)</h4>
+        <div class="table-wrap" style="background:var(--soc-card);border-color:var(--soc-border);margin-bottom:16px;max-height:240px;overflow-y:auto">
+          <table class="soc-table">
+            <thead><tr><th>Thời gian</th><th>Mức độ</th><th>Loại sự cố</th><th>Người báo cáo</th><th>Mô tả chi tiết</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
+            <tbody>
+              ${(sec.incidents || []).length ? sec.incidents.map((inc) => `
+                <tr>
+                  <td class="mono">${fmtDate(inc.created_at)}</td>
+                  <td class="sev-${esc(inc.severity)}">${esc(inc.severity)}</td>
+                  <td><strong>${esc(inc.incident_type)}</strong></td>
+                  <td>${esc(inc.reporter_name)}<br/><span class="mono" style="font-size:0.75rem">${esc(inc.reporter_email)}</span></td>
+                  <td>${esc(inc.description)}</td>
+                  <td><span class="tag ${inc.status === 'open' ? 'tag-danger' : 'tag-success'}">${esc(inc.status.toUpperCase())}</span></td>
+                  <td>
+                    ${inc.status === 'open' && isAdmin
+                      ? `<button class="btn btn-success btn-sm" data-action="soc-resolve-incident" data-id="${inc.id}">✓ Đã xử lý</button>`
+                      : '<span class="muted">—</span>'}
+                  </td>
+                </tr>
+              `).join('') : '<tr><td colspan="7" style="text-align:center;color:#7d9dae">Chưa có báo cáo sự cố an ninh nào.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- SIEM Security Events Feed + SIEM Export Toolbar -->
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <h4 style="margin:0">Nhật ký Sự kiện Tấn công WAF / DDoS / CSRF (SIEM Events)</h4>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <span class="mono" style="font-size:0.75rem;color:#8bb0c2">
+              Alerting: Webhook ${sec.siemAlerting?.webhookConfigured ? '✓' : 'OFF'} • Email ${sec.siemAlerting?.emailAlertConfigured ? '✓' : 'OFF'} • Retention ${sec.siemAlerting?.retentionDays || 90}d
+            </span>
+            <a class="btn btn-outline btn-sm" href="/api/admin/security/logs/export?format=jsonl&type=all">⬇ Xuất SIEM (JSONL)</a>
+            <a class="btn btn-outline btn-sm" href="/api/admin/security/logs/export?format=cef&type=all">⬇ Xuất SIEM (CEF)</a>
+          </div>
+        </div>
         <div class="table-wrap" style="background:var(--soc-card);border-color:var(--soc-border);margin-bottom:16px;max-height:260px;overflow-y:auto">
           <table class="soc-table">
             <thead><tr><th>Thời gian</th><th>Mức độ</th><th>Loại tấn công</th><th>Rule</th><th>IP</th><th>Đường dẫn &amp; Mẫu Payload</th><th>Hành động</th></tr></thead>

@@ -34,7 +34,12 @@ window.AppController = (function () {
       window.SafeLandState.user = data.user || null;
       window.SafeLandState.protocol = data.protocol || 'http';
       window.SafeLandState.smtpConfigured = Boolean(data.smtp_configured);
+      window.SafeLandState.demoMode = Boolean(data.demo_mode);
       updateAuthUI();
+      if (window.SafeLandState.user?.password_expired) {
+        showToast('⚠ Mật khẩu của bạn đã quá hạn 90 ngày! Vui lòng đổi mật khẩu ngay để tiếp tục.', 'error');
+        openAccountSecurityModal();
+      }
       await Promise.all([
         window.CustomerModule.syncWishlist(),
         window.CustomerModule.syncSavedSearches()
@@ -97,13 +102,14 @@ window.AppController = (function () {
   }
 
   function openAuthModal(prefillEmail = '') {
-    const pwdMap = {
+    const isDemo = Boolean(window.SafeLandState.demoMode);
+    const pwdMap = isDemo ? {
       'admin@safeland.vn': 'Admin@SafeLand2026!',
       'mod@safeland.vn': 'Mod@SafeLand2026!',
       'ketoan@safeland.vn': 'Ketoan@SafeLand2026!',
       'moigioi@safeland.vn': 'Agent@SafeLand2026!',
       'khachhang@safeland.vn': 'Khach@SafeLand2026!'
-    };
+    } : {};
 
     openModal(`
       <div style="max-width:560px;margin:0 auto">
@@ -113,8 +119,9 @@ window.AppController = (function () {
         </div>
 
         <div id="authLoginBox">
+          ${isDemo ? `
           <div style="background:var(--surface-alt);padding:12px;border-radius:12px;margin-bottom:14px">
-            <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;color:var(--primary)">Tài khoản trải nghiệm nhanh:</div>
+            <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;color:var(--primary)">Tài khoản trải nghiệm nhanh (Chế độ Demo cục bộ):</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="admin@safeland.vn" data-pwd="Admin@SafeLand2026!">Admin (2FA)</button>
               <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="mod@safeland.vn" data-pwd="Mod@SafeLand2026!">Kiểm duyệt (2FA)</button>
@@ -123,7 +130,7 @@ window.AppController = (function () {
               <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="moigioi2@safeland.vn" data-pwd="Agent2@SafeLand2026!">Môi giới 2 (Khánh Linh)</button>
               <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="khachhang@safeland.vn" data-pwd="Khach@SafeLand2026!">Khách hàng</button>
             </div>
-          </div>
+          </div>` : ''}
 
           <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
             <label>Email <input type="email" name="email" id="loginEmail" required value="${esc(prefillEmail)}" placeholder="email@safeland.vn" /></label>
@@ -213,6 +220,11 @@ window.AppController = (function () {
     if (!u) return;
     openModal(`
       <h2>🔐 Bảo vệ Tài khoản Cá nhân &amp; MFA/2FA</h2>
+      ${u.password_expired ? `
+        <div class="card" style="background:rgba(201,59,59,0.12);border-color:var(--danger);margin-bottom:12px">
+          <strong style="color:var(--danger)">⚠ MẬT KHẨU ĐÃ QUÁ HẠN 90 NGÀY (${u.password_age_days} ngày)</strong>
+          <div style="font-size:0.84rem;margin-top:4px">Theo chính sách bảo mật, mọi thao tác hệ thống đang bị tạm khóa cho tới khi bạn đổi mật khẩu mới đạt chuẩn an toàn.</div>
+        </div>` : ''}
       <div class="detail-grid" style="margin-top:12px">
         <form class="card" id="changePwdForm" style="display:flex;flex-direction:column;gap:10px">
           <h3 style="margin:0">Đổi mật khẩu định kỳ (90 ngày)</h3>
@@ -320,6 +332,60 @@ window.AppController = (function () {
             <textarea name="description" rows="3" required placeholder="Mô tả chi tiết sự cố, thời gian, URL liên quan..."></textarea>
             <button type="submit" class="btn btn-danger">Gửi cảnh báo sự cố tới SOC</button>
           </form>
+        </div>
+
+        <!-- Phase 4 Governance: SLA, Audit/Pentest, Security Culture & Docs -->
+        <div class="detail-grid" style="margin-top:20px">
+          <div class="card">
+            <h3 style="margin-top:0">⏱️ Cam kết Xử lý Sự cố (SLA — IRP 6 Bước)</h3>
+            <p class="muted" style="font-size:0.83rem;margin-top:0">Chu trình NIST: Chuẩn bị → Phát hiện → Cô lập → Khắc phục → Phục hồi → Rút kinh nghiệm.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Mức độ</th><th>Tiếp nhận</th><th>Cô lập</th><th>Khắc phục</th></tr></thead>
+                <tbody>
+                  ${(data.incident_sla || []).map((s) => `
+                    <tr>
+                      <td><span class="tag ${s.severity === 'CRITICAL' || s.severity === 'HIGH' ? 'tag-danger' : s.severity === 'MEDIUM' ? 'tag-warn' : 'tag-buy'}">${esc(s.severity)}</span></td>
+                      <td class="mono">${esc(s.acknowledge)}</td>
+                      <td class="mono">${esc(s.contain)}</td>
+                      <td class="mono">${esc(s.resolve)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0">📋 Kế hoạch Audit, Pentest &amp; Đào tạo Định kỳ</h3>
+            ${(data.audit_schedule || []).map((a) => `
+              <div style="padding:7px 0;border-bottom:1px solid var(--surface-alt);font-size:0.83rem">
+                <strong>${esc(a.activity)}</strong> <span class="tag tag-vip">${esc(a.cadence)}</span>
+                <div class="muted" style="margin-top:2px">${esc(a.scope)}</div>
+              </div>
+            `).join('')}
+            <h4 style="margin:12px 0 6px">🎓 Văn hóa Bảo mật &amp; Đào tạo Nhân sự</h4>
+            ${(data.training_program || []).map((t) => `
+              <div style="padding:5px 0;font-size:0.82rem">
+                <strong>${esc(t.audience)}</strong> (<span class="mono">${esc(t.cadence)}</span>): <span class="muted">${esc(t.focus)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3 style="margin-top:0">📚 Bộ Tài liệu Quản trị, Vận hành &amp; Hạ tầng Chống DDoS (docs/)</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+            ${(data.governance_docs || []).map((doc) => `
+              <div style="background:var(--surface-alt);padding:12px;border-radius:10px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                  <span class="mono" style="font-size:0.78rem;color:var(--primary);font-weight:700">${esc(doc.file)}</span>
+                  <span class="tag ${doc.available ? 'tag-success' : 'tag-warn'}">${doc.available ? '✓ Sẵn sàng' : 'Thiếu'}</span>
+                </div>
+                <div class="muted" style="font-size:0.82rem;margin-top:6px">${esc(doc.title)}</div>
+              </div>
+            `).join('')}
+          </div>
         </div>
       `;
     } catch (e) {
@@ -631,6 +697,10 @@ window.AppController = (function () {
         const res = await apiFetch(`/api/admin/security/blocklist/${el.dataset.id}`, { method: 'DELETE' });
         showToast(res.message, 'success');
         window.AdminModule.render();
+      } else if (act === 'soc-resolve-incident') {
+        const res = await apiFetch(`/api/admin/security/incidents/${el.dataset.id}/resolve`, { method: 'POST' });
+        showToast(res.message, 'success');
+        window.AdminModule.render();
       } else if (act === 'soc-create-backup') {
         const res = await apiFetch('/api/admin/security/backups', { method: 'POST' });
         showToast(res.message, 'success');
@@ -639,6 +709,18 @@ window.AppController = (function () {
         try {
           const res = await apiFetch(`/api/admin/security/backups/${el.dataset.id}/verify`, { method: 'POST' });
           showToast(res.message, 'success');
+        } catch (err) { showToast(err.message, 'error'); }
+      } else if (act === 'soc-drill-backup') {
+        try {
+          const res = await apiFetch(`/api/admin/security/backups/${el.dataset.id}/drill`, { method: 'POST' });
+          showToast(res.message, 'success');
+          window.AdminModule.render();
+        } catch (err) { showToast(err.message, 'error'); }
+      } else if (act === 'soc-cloud-backup') {
+        try {
+          const res = await apiFetch(`/api/admin/security/backups/${el.dataset.id}/cloud-sync`, { method: 'POST' });
+          showToast(res.message, 'success');
+          window.AdminModule.render();
         } catch (err) { showToast(err.message, 'error'); }
       } else if (act === 'soc-restore-backup') {
         if (!confirm('Phục hồi cơ sở dữ liệu về bản sao lưu này? Hệ thống sẽ tự tạo bản snapshot dự phòng trước khi phục hồi.')) return;
@@ -695,7 +777,11 @@ window.AppController = (function () {
           window.SafeLandState.user = res.user;
           updateAuthUI();
           closeModal();
-          showToast(res.message, 'success');
+          showToast(res.message, res.password_expired ? 'error' : 'success');
+          if (res.password_expired) {
+            openAccountSecurityModal();
+            return;
+          }
           await Promise.all([
             window.CustomerModule.syncWishlist(),
             window.CustomerModule.syncSavedSearches()
@@ -710,7 +796,11 @@ window.AppController = (function () {
           window.SafeLandState.user = res.user;
           updateAuthUI();
           closeModal();
-          showToast(res.message, 'success');
+          showToast(res.message, res.password_expired ? 'error' : 'success');
+          if (res.password_expired) {
+            openAccountSecurityModal();
+            return;
+          }
           await Promise.all([
             window.CustomerModule.syncWishlist(),
             window.CustomerModule.syncSavedSearches()
@@ -763,6 +853,8 @@ window.AppController = (function () {
           const res = await apiFetch('/api/auth/change-password', { method: 'POST', body: fd });
           showToast(res.message, 'success');
           form.reset();
+          await refreshSession();
+          closeModal();
         } else if (form.id === 'confirmMfaEnableForm') {
           const res = await apiFetch('/api/auth/mfa/enable', { method: 'POST', body: fd });
           window.SafeLandState.user = res.user;

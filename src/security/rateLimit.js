@@ -1,6 +1,7 @@
 'use strict';
 
 const { logSecurityEvent } = require('./siem');
+const { maybeAutoBanIp } = require('./waf');
 
 // Slide 5 & 7: Sliding-Window Anti-DDoS & Brute-force Rate Limiter
 const buckets = new Map();
@@ -62,6 +63,7 @@ function rateLimitMiddleware(req, res, next) {
       payloadSample: `${result.current}/${result.limit} requests trong ${result.resetSec}s`,
       actionTaken: 'RATE_LIMITED_429'
     });
+    maybeAutoBanIp(req.clientIp, isAuth ? 'BRUTE_FORCE' : 'DDOS_RATE_LIMIT');
     return res.json(429, {
       error: 'Quá nhiều yêu cầu trong thời gian ngắn (Anti-DDoS / Chống Brute-force). Vui lòng thử lại sau ít phút.',
       retry_after_seconds: result.resetSec,

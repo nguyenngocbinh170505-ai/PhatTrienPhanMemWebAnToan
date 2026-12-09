@@ -40,11 +40,18 @@ function parseCookies(header) {
   return cookies;
 }
 
+function isTrustProxy() {
+  if (process.env.TRUST_PROXY === 'false') return false;
+  return process.env.TRUST_PROXY === 'true' || Boolean(process.env.RENDER || process.env.RAILWAY_ENVIRONMENT);
+}
+
 function getClientIp(req) {
-  const cf = req.headers['cf-connecting-ip'];
-  if (cf && typeof cf === 'string') return cf.trim();
-  const xff = req.headers['x-forwarded-for'];
-  if (xff && typeof xff === 'string') return xff.split(',')[0].trim();
+  if (isTrustProxy()) {
+    const cf = req.headers['cf-connecting-ip'];
+    if (cf && typeof cf === 'string') return cf.trim();
+    const xff = req.headers['x-forwarded-for'];
+    if (xff && typeof xff === 'string') return xff.split(',')[0].trim();
+  }
   return (req.socket?.remoteAddress || '127.0.0.1').replace(/^::ffff:/, '');
 }
 
@@ -251,7 +258,8 @@ class AppRouter {
 
   async handle(req, res) {
     const startTime = Date.now();
-    req.isSecure = Boolean(req.socket?.encrypted || req.headers['x-forwarded-proto'] === 'https');
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    req.isSecure = Boolean(req.socket?.encrypted || (isTrustProxy() && forwardedProto === 'https'));
     req.clientIp = getClientIp(req);
     req.cookies = parseCookies(req.headers.cookie);
 
@@ -312,4 +320,4 @@ class AppRouter {
   }
 }
 
-module.exports = { AppRouter, getClientIp };
+module.exports = { AppRouter, getClientIp, isTrustProxy };

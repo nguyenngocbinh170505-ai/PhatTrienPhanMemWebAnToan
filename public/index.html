@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <link rel="stylesheet" href="/css/styles.css?v=7" />
 </head>
 <body>
@@ -321,8 +321,8 @@
   <!-- Footer -->
   <footer class="footer">
     <div class="footer-inner">
-      <div style="display:flex;align-items:center;gap:12px">
-        <img src="/images/htb-land-logo.svg" alt="HTB Land" width="38" height="38" style="border-radius:10px;flex-shrink:0" />
+      <div class="footer-brand">
+        <img src="/images/htb-land-logo.svg" alt="HTB Land" width="38" height="38" class="footer-brand-logo" />
         <div>
           <strong>HTB Land</strong> — Hệ thống Quản lý &amp; Đăng tin Bất động sản An toàn (Node.js)
           <div class="muted">Đáp ứng toàn diện 10 trụ cột An toàn Web: HTTPS/TLS, HSTS, WAF, Anti-DDoS Rate Limit, Strong Password &amp; MFA 2FA, RBAC Least Privilege, SIEM Audit, Security Policy &amp; Backup SHA-256.</div>
@@ -336,7 +336,7 @@
     </div>
   </footer>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/js/api.js?v=6"></script>
   <script src="/js/vr360.js?v=3"></script>
   <script src="/js/fengshui.js?v=3"></script>

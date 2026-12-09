@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const http = require('node:http');
 const https = require('node:https');
 
@@ -10,6 +12,12 @@ process.env.DISABLE_SMTP = '1';
 
 const { startServers } = require('../server');
 const { generateTOTP } = require('../src/security/totp');
+const { getDb } = require('../src/db/database');
+const { WAF_CONFIG, loadWafConfigFromDb } = require('../src/security/waf');
+const { dispatchSecurityAlert } = require('../src/security/siem');
+const { isValidSafeUrl } = require('../src/security/validator');
+const { createBackup, decryptBackupAes256Gcm, syncBackupToCloud, BACKUP_DIR } = require('../src/security/backup');
+const { runPhase1Audit } = require('./check-updates');
 
 function request({ protocol = 'http', port = 3199, method = 'GET', path = '/', headers = {}, body = null }) {
   return new Promise((resolve, reject) => {
@@ -462,7 +470,409 @@ async function runTests() {
     assert.ok(connectRes.json.seller_name);
   });
 
-  await check('17. Full 63 Provinces, Magic-Byte Image Upload & Real-Time Moderator Notification', async () => {
+  await check('17. Slowloris Timeouts & TRUST_PROXY Anti-IP-Spoofing active', async () => {
+    assert.ok(httpServer.headersTimeout > 0 && httpServer.headersTimeout <= 15000);
+    assert.ok(httpServer.requestTimeout > 0 && httpServer.requestTimeout <= 30000);
+    assert.ok(httpsServer && httpsServer.headersTimeout <= 15000);
+
+    const prevTrust = process.env.TRUST_PROXY;
+    process.env.TRUST_PROXY = 'false';
+    const spoofIp = '198.51.100.99';
+    const db = getDb();
+    db.prepare("INSERT OR REPLACE INTO blocked_ips (ip_address, reason, created_by, created_at) VALUES (?, 'test-spoof', 'test', ?)")
+      .run(spoofIp, Date.now());
+    const r = await request({ path: '/api/auth/me', headers: { 'X-Forwarded-For': spoofIp } });
+    assert.equal(r.status, 200);
+    db.prepare('DELETE FROM blocked_ips WHERE ip_address = ?').run(spoofIp);
+    if (prevTrust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = prevTrust;
+  });
+
+  await check('18. 90-Day Password Expiration enforced (403 until password changed)', async () => {
+    const db = getDb();
+    const cust = db.prepare("SELECT * FROM users WHERE email = 'khachhang@safeland.vn'").get();
+    const origPwdChangedAt = cust.password_changed_at;
+    const origPwdHash = cust.password_hash;
+    db.prepare('UPDATE users SET password_changed_at = ? WHERE id = ?').run(Date.now() - 95 * 86400000, cust.id);
+
+    const eJar = {};
+    const init = await request({ path: '/api/auth/me' });
+    mergeCookies(eJar, init.headers['set-cookie']);
+    const eCsrf = init.json.csrfToken;
+
+    const login = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(eJar), 'X-CSRF-Token': eCsrf },
+      body: { email: 'khachhang@safeland.vn', password: 'Khach@SafeLand2026!' }
+    });
+    assert.equal(login.status, 200);
+    assert.equal(login.json.password_expired, true);
+    mergeCookies(eJar, login.headers['set-cookie']);
+
+    const blocked = await request({ path: '/api/wishlist', headers: { Cookie: cookieHeader(eJar) } });
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.json.password_expired, true);
+
+    const newPwd = `KhachNew@${Date.now()}!`;
+    const chg = await request({
+      method: 'POST',
+      path: '/api/auth/change-password',
+      headers: { Cookie: cookieHeader(eJar), 'X-CSRF-Token': eCsrf },
+      body: { current_password: 'Khach@SafeLand2026!', new_password: newPwd }
+    });
+    assert.equal(chg.status, 200);
+
+    const ok = await request({ path: '/api/wishlist', headers: { Cookie: cookieHeader(eJar) } });
+    assert.equal(ok.status, 200);
+
+    db.prepare('UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?').run(origPwdHash, origPwdChangedAt, cust.id);
+    db.prepare('DELETE FROM password_history WHERE user_id = ? AND password_hash != ?').run(cust.id, origPwdHash);
+  });
+
+  await check('19. Promoting User to Staff Role automatically enforces MFA/2FA', async () => {
+    const db = getDb();
+    const target = db.prepare("SELECT * FROM users WHERE email = 'moigioi2@safeland.vn'").get();
+    const origRole = target.role;
+    const origMfa = target.mfa_enabled;
+    const origSecret = target.mfa_secret;
+
+    const promo = await request({
+      method: 'PATCH',
+      path: `/api/admin/users/${target.id}/role`,
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { role: 'moderator' }
+    });
+    assert.equal(promo.status, 200);
+    assert.equal(promo.json.mfa_enforced, true);
+    assert.ok(promo.json.mfa_secret && promo.json.mfa_secret.length >= 16);
+
+    const mJar = {};
+    const mInit = await request({ path: '/api/auth/me' });
+    mergeCookies(mJar, mInit.headers['set-cookie']);
+    const mLogin = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(mJar), 'X-CSRF-Token': mInit.json.csrfToken },
+      body: { email: 'moigioi2@safeland.vn', password: 'Agent2@SafeLand2026!' }
+    });
+    assert.equal(mLogin.status, 200);
+    assert.equal(mLogin.json.mfa_required, true);
+
+    db.prepare('UPDATE users SET role = ?, mfa_enabled = ?, mfa_secret = ? WHERE id = ?').run(origRole, origMfa, origSecret, target.id);
+  });
+
+  await check('20. RBAC Least Privilege restricts /api/admin/users from Accountant', async () => {
+    const accJar = {};
+    const init = await request({ path: '/api/auth/me' });
+    mergeCookies(accJar, init.headers['set-cookie']);
+    const accCsrf = init.json.csrfToken;
+    const l1 = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(accJar), 'X-CSRF-Token': accCsrf },
+      body: { email: 'ketoan@safeland.vn', password: 'Ketoan@SafeLand2026!' }
+    });
+    const l2 = await request({
+      method: 'POST',
+      path: '/api/auth/verify-mfa',
+      headers: { Cookie: cookieHeader(accJar), 'X-CSRF-Token': accCsrf },
+      body: { challenge_token: l1.json.challenge_token, otp_code: generateTOTP('MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK') }
+    });
+    mergeCookies(accJar, l2.headers['set-cookie']);
+
+    const deniedUsers = await request({ path: '/api/admin/users', headers: { Cookie: cookieHeader(accJar) } });
+    assert.equal(deniedUsers.status, 403);
+
+    const allowedAdmin = await request({ path: '/api/admin/users', headers: { Cookie: cookieHeader(jar) } });
+    assert.equal(allowedAdmin.status, 200);
+  });
+
+  await check('21. WAF Configuration persists across reloads in SQLite (waf_settings)', async () => {
+    const off = await request({
+      method: 'PATCH',
+      path: '/api/admin/security/waf',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { rules: { ssrf: false } }
+    });
+    assert.equal(off.status, 200);
+    WAF_CONFIG.rules.ssrf = true;
+    loadWafConfigFromDb();
+    assert.equal(WAF_CONFIG.rules.ssrf, false);
+
+    const on = await request({
+      method: 'PATCH',
+      path: '/api/admin/security/waf',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { rules: { ssrf: true } }
+    });
+    assert.equal(on.status, 200);
+    assert.equal(WAF_CONFIG.rules.ssrf, true);
+  });
+
+  await check('22. WAF Auto-Ban blocks repeat attacker IP automatically', async () => {
+    const prevTrust = process.env.TRUST_PROXY;
+    const prevThresh = process.env.WAF_AUTOBAN_THRESHOLD;
+    process.env.TRUST_PROXY = 'true';
+    process.env.WAF_AUTOBAN_THRESHOLD = '3';
+    const attackerIp = '203.0.113.77';
+    const db = getDb();
+    db.prepare('DELETE FROM blocked_ips WHERE ip_address = ?').run(attackerIp);
+    db.prepare('DELETE FROM security_events WHERE ip_address = ?').run(attackerIp);
+
+    for (let i = 0; i < 3; i++) {
+      const r = await request({
+        path: '/api/properties?q=' + encodeURIComponent("' OR 1=1--"),
+        headers: { 'X-Forwarded-For': attackerIp }
+      });
+      assert.equal(r.status, 403);
+    }
+
+    const blocked = await request({
+      path: '/api/properties',
+      headers: { 'X-Forwarded-For': attackerIp }
+    });
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.json.waf_rule, 'WAF-IP-BLOCKLIST');
+
+    db.prepare('DELETE FROM blocked_ips WHERE ip_address = ?').run(attackerIp);
+    if (prevTrust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = prevTrust;
+    if (prevThresh === undefined) delete process.env.WAF_AUTOBAN_THRESHOLD; else process.env.WAF_AUTOBAN_THRESHOLD = prevThresh;
+  });
+
+  await check('23. Security Incident SOC Resolve, Leaflet SRI & Production render.yaml', async () => {
+    const rep = await request({
+      method: 'POST',
+      path: '/api/security/incidents',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { reporter_name: 'Tester', reporter_email: 'tester@safeland.vn', incident_type: 'Phát hiện lỗ hổng bảo mật', severity: 'HIGH', description: 'Kiểm thử luồng tiếp nhận và xử lý sự cố SOC' }
+    });
+    assert.equal(rep.status, 201);
+
+    const soc = await request({ path: '/api/admin/security/overview', headers: { Cookie: cookieHeader(jar) } });
+    assert.equal(soc.status, 200);
+    const inc = soc.json.incidents.find((i) => i.reporter_email === 'tester@safeland.vn' && i.status === 'open');
+    assert.ok(inc, 'Incident must appear in SOC overview');
+
+    const resolved = await request({
+      method: 'POST',
+      path: `/api/admin/security/incidents/${inc.id}/resolve`,
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf }
+    });
+    assert.equal(resolved.status, 200);
+
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    assert.ok(html.includes('integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="'));
+    assert.ok(html.includes('integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="'));
+    const renderYaml = fs.readFileSync(path.join(__dirname, '..', 'render.yaml'), 'utf8');
+    assert.ok(renderYaml.includes('NODE_ENV') && renderYaml.includes('production'));
+  });
+
+  await check('24. Phase 4 Governance Docs, IRP SLA, Audit/Pentest & Training Program', async () => {
+    const pol = await request({ path: '/api/security/policy' });
+    assert.equal(pol.status, 200);
+    assert.equal(pol.json.incident_sla.length, 4);
+    assert.ok(pol.json.audit_schedule.length >= 3);
+    assert.ok(pol.json.training_program.length >= 3);
+    assert.equal(pol.json.governance_docs.length, 4);
+    assert.ok(pol.json.governance_docs.every((d) => d.available === true));
+
+    // Verify key required governance content exists in docs/
+    const rootDir = path.join(__dirname, '..');
+    const secPolicy = fs.readFileSync(path.join(rootDir, 'docs', 'SECURITY_POLICY.md'), 'utf8');
+    assert.ok(secPolicy.includes('13/2023/NĐ-CP') && secPolicy.includes('Least Privilege'));
+    const irp = fs.readFileSync(path.join(rootDir, 'docs', 'INCIDENT_RESPONSE_PLAN.md'), 'utf8');
+    assert.ok(irp.includes('SLA') && irp.includes('CRITICAL') && irp.includes('Playbooks'));
+    const ddos = fs.readFileSync(path.join(rootDir, 'docs', 'CDN_WAF_DDOS_GUIDE.md'), 'utf8');
+    assert.ok(ddos.includes('Cloudflare') && ddos.includes('limit_req_zone') && ddos.includes('Vietnix'));
+    const audit = fs.readFileSync(path.join(rootDir, 'docs', 'AUDIT_PENTEST_TRAINING_PLAN.md'), 'utf8');
+    assert.ok(audit.includes('OWASP Top 10') && audit.includes('Pentest') && audit.includes('Phishing'));
+  });
+
+  await check('25. Backup GFS Retention, Multi-Location Mirror & Automated Restore Drill (PRAGMA integrity_check)', async () => {
+    const bk = await request({
+      method: 'POST',
+      path: '/api/admin/security/backups',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf }
+    });
+    assert.equal(bk.status, 201);
+    assert.ok(bk.json.backup.tier);
+    assert.ok(bk.json.backup.mirrorFilename);
+
+    const ver = await request({
+      method: 'POST',
+      path: `/api/admin/security/backups/${bk.json.backup.id}/verify`,
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf }
+    });
+    assert.equal(ver.status, 200);
+    assert.equal(ver.json.ok, true);
+    assert.equal(ver.json.mirrorIntact, true);
+
+    const drill = await request({
+      method: 'POST',
+      path: `/api/admin/security/backups/${bk.json.backup.id}/drill`,
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf }
+    });
+    assert.equal(drill.status, 200);
+    assert.equal(drill.json.ok, true);
+    assert.equal(drill.json.integrity, 'ok');
+    assert.ok(drill.json.tableStats.users >= 6 && drill.json.tableStats.properties >= 10);
+  });
+
+  await check('26. SIEM Log Export (JSONL & CEF) & Outbound Webhook Alert Dispatch', async () => {
+    const jsonlRes = await request({
+      path: '/api/admin/security/logs/export?format=jsonl&type=all&limit=20',
+      headers: { Cookie: cookieHeader(jar) }
+    });
+    assert.equal(jsonlRes.status, 200);
+    const firstJsonLine = jsonlRes.text.trim().split('\n')[0];
+    const parsed = JSON.parse(firstJsonLine);
+    assert.ok(parsed.log_stream && parsed.timestamp && parsed.event_type);
+
+    const cefRes = await request({
+      path: '/api/admin/security/logs/export?format=cef&type=security&limit=20',
+      headers: { Cookie: cookieHeader(jar) }
+    });
+    assert.equal(cefRes.status, 200);
+    assert.ok(cefRes.text.startsWith('CEF:0|HTB Land|SafeLandPro|2.0|'));
+
+    // Spin up ephemeral local webhook receiver to verify real outbound SIEM alert dispatch
+    let receivedPayload = null;
+    const webhookSrv = http.createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        receivedPayload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"received":true}');
+      });
+    });
+    await new Promise((resolve) => webhookSrv.listen(0, '127.0.0.1', resolve));
+    const whPort = webhookSrv.address().port;
+    const prevWh = process.env.SIEM_WEBHOOK_URL;
+    process.env.SIEM_WEBHOOK_URL = `http://127.0.0.1:${whPort}/siem-hook`;
+    try {
+      const alertRes = await dispatchSecurityAlert({
+        severity: 'CRITICAL',
+        type: 'TEST_SIEM_ALERT',
+        title: 'Kiểm thử cảnh báo SIEM ra ngoài',
+        message: 'Xác minh đẩy cảnh báo Webhook thành công',
+        ip: '203.0.113.88',
+        force: true
+      });
+      assert.equal(alertRes.dispatched, true);
+      assert.equal(alertRes.channels.webhook, 'ok_200');
+      assert.equal(receivedPayload?.type, 'TEST_SIEM_ALERT');
+    } finally {
+      webhookSrv.close();
+      if (prevWh === undefined) delete process.env.SIEM_WEBHOOK_URL;
+      else process.env.SIEM_WEBHOOK_URL = prevWh;
+    }
+  });
+
+  await check('27. Reverse Proxy Anti-DDoS Directives (Nginx/Apache) & Weekly CI Security Audit', async () => {
+    const rootDir = path.join(__dirname, '..');
+    const nginx = fs.readFileSync(path.join(rootDir, 'deploy', 'nginx-https.conf'), 'utf8');
+    assert.ok(nginx.includes('limit_req_zone') && nginx.includes('limit_conn_zone') && nginx.includes('client_body_timeout'));
+    const apache = fs.readFileSync(path.join(rootDir, 'deploy', 'apache-https.conf'), 'utf8');
+    assert.ok(apache.includes('RequestReadTimeout') && apache.includes('LimitRequestBody'));
+    const ci = fs.readFileSync(path.join(rootDir, '.github', 'workflows', 'security-audit.yml'), 'utf8');
+    assert.ok(ci.includes('schedule:') && ci.includes('cron:') && ci.includes('npm run test:security'));
+  });
+
+  await check('28. Phase 1.1 & 1.2: Strict CSP Level 3, WAF images XSS check & Zero Mixed Content', async () => {
+    const res = await request({ path: '/api/auth/me' });
+    const csp = res.headers['content-security-policy'] || '';
+    assert.ok(csp.includes("script-src-attr 'none'"));
+    assert.ok(csp.includes("style-src-elem 'self' https://fonts.googleapis.com https://unpkg.com"));
+    assert.ok(!csp.includes("style-src-elem 'self' 'unsafe-inline'"));
+
+    // WAF must catch javascript: XSS smuggled inside images/cover_image body fields
+    const xssImg = await request({
+      method: 'POST',
+      path: '/api/agent/listings',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { title: 'Test XSS image payload', images: ['javascript:alert(1)'] }
+    });
+    assert.equal(xssImg.status, 403);
+    assert.equal(xssImg.json.waf_blocked, true);
+
+    // Mixed content & dangerous protocol validator
+    assert.equal(isValidSafeUrl('http://insecure.example.com/img.png'), false);
+    assert.equal(isValidSafeUrl('javascript:alert(1)'), false);
+    assert.equal(isValidSafeUrl('https://cdn.example.com/photo.jpg'), true);
+    assert.equal(isValidSafeUrl('/images/properties/duplex-hotay.jpg'), true);
+  });
+
+  await check('29. Phase 1.3: Automated Update, Zero-Dependency, SRI & Mixed-Content Audit (npm run audit:deps)', async () => {
+    const report = runPhase1Audit();
+    assert.equal(report.ok, true);
+    assert.equal(report.checks.nodeEngineCompliant, true);
+    assert.equal(report.checks.zeroExternalDependencies, true);
+    assert.equal(report.checks.zeroInlineHtmlScripts, true);
+    assert.equal(report.checks.zeroInlineHtmlStyles, true);
+    assert.equal(report.checks.externalCdnSriVerified, true);
+    assert.equal(report.checks.zeroMixedContent, true);
+  });
+
+  await check('30. Phase 1.4: AES-256-GCM Backup Encrypt/Decrypt Round-Trip & Off-Site Cloud Sync', async () => {
+    const prevKey = process.env.BACKUP_ENCRYPTION_KEY;
+    const prevUrl = process.env.BACKUP_CLOUD_UPLOAD_URL;
+    const prevTok = process.env.BACKUP_CLOUD_AUTH_TOKEN;
+
+    let uploaded = null;
+    const cloudSrv = http.createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        uploaded = {
+          method: req.method,
+          url: req.url,
+          auth: req.headers.authorization,
+          sha256: req.headers['x-backup-sha256'],
+          encrypted: req.headers['x-backup-encrypted'],
+          size: Buffer.concat(chunks).length
+        };
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"stored":true}');
+      });
+    });
+    await new Promise((resolve) => cloudSrv.listen(0, '127.0.0.1', resolve));
+    const port = cloudSrv.address().port;
+
+    process.env.BACKUP_ENCRYPTION_KEY = 'TestSuperSecretBackupKey@2026!';
+    process.env.BACKUP_CLOUD_UPLOAD_URL = `http://127.0.0.1:${port}/bucket`;
+    process.env.BACKUP_CLOUD_AUTH_TOKEN = 'cloud-bearer-token-2026';
+
+    const tmpDec = path.join(BACKUP_DIR, `.test-dec-${Date.now()}.db`);
+    try {
+      const entry = createBackup('daily');
+      assert.equal(entry.encryptedMirror, true);
+      assert.ok(entry.mirrorFilename.endsWith('.enc'));
+
+      // Verify AES-256-GCM decryption recovers exact SHA-256 of original backup
+      const encPath = path.join(BACKUP_DIR, 'replica', entry.mirrorFilename);
+      const decSha = decryptBackupAes256Gcm(encPath, tmpDec, process.env.BACKUP_ENCRYPTION_KEY);
+      assert.equal(decSha, entry.sha256);
+
+      // Verify explicit off-site Cloud Sync via HTTP PUT with Bearer auth + SHA-256 header
+      const syncRes = await syncBackupToCloud(entry.id, null, '127.0.0.1');
+      assert.equal(syncRes.ok, true);
+      assert.equal(syncRes.encrypted, true);
+      assert.equal(uploaded?.method, 'PUT');
+      assert.equal(uploaded?.auth, 'Bearer cloud-bearer-token-2026');
+      assert.equal(uploaded?.encrypted, 'aes-256-gcm');
+      assert.equal(uploaded?.sha256, entry.mirrorSha256);
+      assert.ok(uploaded.size > 1000);
+    } finally {
+      cloudSrv.close();
+      try { if (fs.existsSync(tmpDec)) fs.unlinkSync(tmpDec); } catch (_) {}
+      if (prevKey === undefined) delete process.env.BACKUP_ENCRYPTION_KEY; else process.env.BACKUP_ENCRYPTION_KEY = prevKey;
+      if (prevUrl === undefined) delete process.env.BACKUP_CLOUD_UPLOAD_URL; else process.env.BACKUP_CLOUD_UPLOAD_URL = prevUrl;
+      if (prevTok === undefined) delete process.env.BACKUP_CLOUD_AUTH_TOKEN; else process.env.BACKUP_CLOUD_AUTH_TOKEN = prevTok;
+    }
+  });
+
+  await check('31. Full 63 Provinces, Magic-Byte Image Upload & Real-Time Moderator Notification', async () => {
     // 1. Verify all 63 Vietnam provinces exist in /api/meta
     const meta = await request({ path: '/api/meta' });
     assert.equal(meta.status, 200);
