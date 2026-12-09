@@ -185,7 +185,7 @@ window.AgentModule = (function () {
       return `
         <div class="detail-grid" style="margin-top:0">
           <div class="card">
-            <h3 style="margin-top:0">Nạp tiền vào Ví SafeLand (VietQR / MoMo / Thẻ)</h3>
+            <h3 style="margin-top:0">Nạp tiền vào Ví HTB Land (VietQR / MoMo / Thẻ)</h3>
             <form id="walletDepositForm" style="display:flex;flex-direction:column;gap:10px">
               <label>Số tiền nạp (VNĐ)
                 <input type="number" name="amount" value="2000000" min="50000" step="50000" required />
@@ -200,7 +200,7 @@ window.AgentModule = (function () {
               <div style="display:flex;align-items:center;gap:14px;background:var(--surface-alt);padding:12px;border-radius:12px">
                 <div style="width:74px;height:74px;background:#fff;border:2px solid var(--primary);border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:0.75rem;text-align:center">VIETQR<br/>24/7</div>
                 <div class="muted" style="font-size:0.82rem">
-                  Ngân hàng: <strong>Vietcombank — SafeLand Pro</strong><br/>
+                  Ngân hàng: <strong>Vietcombank — HTB Land</strong><br/>
                   STK: <span class="mono">00110088996688</span><br/>
                   Nội dung: <span class="mono">NAPVI ${esc(window.SafeLandState.user.email)}</span>
                 </div>
@@ -377,7 +377,7 @@ window.AgentModule = (function () {
       <div style="border:2px solid var(--primary);border-radius:14px;padding:22px">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px">
           <div>
-            <h2 style="margin:0;color:var(--primary)">HÓA ĐƠN ĐIỆN TỬ SAFELAND PRO</h2>
+            <h2 style="margin:0;color:var(--primary)">HÓA ĐƠN ĐIỆN TỬ HTB LAND</h2>
             <div class="muted">Mã hóa đơn: <strong class="mono">${esc(tx.invoice_code)}</strong></div>
           </div>
           <span class="tag tag-success">ĐÃ THANH TOÁN</span>

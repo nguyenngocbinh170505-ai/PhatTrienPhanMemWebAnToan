@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071f1b"/>
+      <stop offset="55%" stop-color="#0f3b33"/>
+      <stop offset="100%" stop-color="#195247"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7dfa3"/>
+      <stop offset="50%" stop-color="#d4a44e"/>
+      <stop offset="100%" stop-color="#a87725"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded luxury crest background -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="url(#gold)" stroke-width="1.6" opacity="0.75"/>
+
+  <!-- Subtle Security Shield outline -->
+  <path d="M32 9 L51 15.5 V30.5 C51 42.2 42.8 50.8 32 54.5 C21.2 50.8 13 42.2 13 30.5 V15.5 Z"
+        fill="#061916" fill-opacity="0.45" stroke="url(#gold)" stroke-width="1.6"/>
+
+  <!-- Architectural Skyline Towers inside Shield -->
+  <g fill="url(#gold)">
+    <!-- Left Tower -->
+    <path d="M19 37 V23 L25 19.5 V37 Z" opacity="0.88"/>
+    <!-- Center Tall Pinnacle Tower -->
+    <path d="M27.5 37 V15.5 L32 13 L36.5 15.5 V37 Z"/>
+    <!-- Right Tower -->
+    <path d="M39 37 V22 L45 25 V37 Z" opacity="0.88"/>
+  </g>
+
+  <!-- Crisp architectural windows cutout -->
+  <g fill="#092420">
+    <rect x="30.5" y="19" width="3" height="2.6" rx="0.5"/>
+    <rect x="30.5" y="23.5" width="3" height="2.6" rx="0.5"/>
+    <rect x="30.5" y="28" width="3" height="2.6" rx="0.5"/>
+    <rect x="21" y="25" width="2.2" height="2.2" rx="0.4"/>
+    <rect x="21" y="29" width="2.2" height="2.2" rx="0.4"/>
+    <rect x="41" y="27" width="2.2" height="2.2" rx="0.4"/>
+    <rect x="41" y="31" width="2.2" height="2.2" rx="0.4"/>
+  </g>
+
+  <!-- Monogram Banner HTB -->
+  <line x1="17" y1="39.5" x2="47" y2="39.5" stroke="url(#gold)" stroke-width="1.2" opacity="0.85"/>
+  <text x="32" y="48.5" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="800" letter-spacing="1.4" fill="#f7dfa3">HTB</text>
+</svg>

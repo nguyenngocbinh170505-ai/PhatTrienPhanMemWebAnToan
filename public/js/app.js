@@ -28,6 +28,7 @@ window.AppController = (function () {
       window.SafeLandState.csrfToken = data.csrfToken || '';
       window.SafeLandState.user = data.user || null;
       window.SafeLandState.protocol = data.protocol || 'http';
+      window.SafeLandState.smtpConfigured = Boolean(data.smtp_configured);
       updateAuthUI();
       await Promise.all([
         window.CustomerModule.syncWishlist(),
@@ -108,7 +109,7 @@ window.AppController = (function () {
 
         <div id="authLoginBox">
           <div style="background:var(--surface-alt);padding:12px;border-radius:12px;margin-bottom:14px">
-            <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;color:var(--primary)">Tài khoản Demo nhanh cho buổi thi (Click để tự điền):</div>
+            <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;color:var(--primary)">Tài khoản trải nghiệm nhanh:</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="admin@safeland.vn" data-pwd="Admin@SafeLand2026!">Admin (2FA)</button>
               <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="mod@safeland.vn" data-pwd="Mod@SafeLand2026!">Kiểm duyệt (2FA)</button>
@@ -139,29 +140,74 @@ window.AppController = (function () {
           </form>
         </div>
 
-        <form id="registerForm" class="hidden" style="display:flex;flex-direction:column;gap:11px">
-          <div class="muted" style="font-size:0.82rem">Chính sách mật khẩu mạnh (Slide 4): Dài &gt;12 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</div>
-          <label>Họ và tên <input name="full_name" required placeholder="Nguyễn Văn A" /></label>
-          <label>Email <input type="email" name="email" required placeholder="nguyenvana@gmail.com" /></label>
-          <label>Số điện thoại <input name="phone" required placeholder="0912345678" /></label>
-          <label>Loại tài khoản
-            <select name="role">
-              <option value="customer">Khách hàng tìm mua / thuê BĐS</option>
-              <option value="agent">Người bán / Môi giới BĐS (Tặng 500k ví)</option>
-            </select>
-          </label>
-          <label>Mật khẩu mạnh (&gt;12 ký tự) <input type="password" name="password" required minlength="13" placeholder="Ví dụ: SafeLand@2026!Pro" /></label>
-          <button type="submit" class="btn btn-primary">Tạo tài khoản an toàn</button>
-        </form>
+        <div id="registerFlowBox" class="hidden">
+          <form id="registerStep1Form" style="display:flex;flex-direction:column;gap:11px">
+            <div class="card" style="padding:10px 12px;background:var(--surface-alt);font-size:0.81rem">
+              <strong>📧 Xác thực Email OTP 2 bước:</strong> Hệ thống sẽ gửi mã OTP 6 chữ số về email của bạn trước khi kích hoạt tài khoản. Mật khẩu bắt buộc &gt;12 ký tự (chữ hoa, thường, số, ký tự đặc biệt).
+              <div style="margin-top:4px;color:${window.SafeLandState.smtpConfigured ? 'var(--success)' : 'var(--warn)'};font-weight:700">
+                ${window.SafeLandState.smtpConfigured ? '✓ Máy chủ SMTP TLS đã sẵn sàng gửi Email xác thực' : 'ℹ Chưa cấu hình máy chủ SMTP (.env) — mã OTP sẽ hiển thị tạm tại giao diện'}
+              </div>
+            </div>
+            <label>Họ và tên <input name="full_name" required placeholder="Nguyễn Văn A" /></label>
+            <label>Email nhận mã OTP <input type="email" name="email" required placeholder="emailcuaban@gmail.com" /></label>
+            <label>Số điện thoại <input name="phone" required placeholder="0912345678" /></label>
+            <label>Loại tài khoản
+              <select name="role">
+                <option value="customer">Khách hàng tìm mua / thuê BĐS</option>
+                <option value="agent">Người bán / Môi giới BĐS (Tặng 500k ví)</option>
+              </select>
+            </label>
+            <label>Mật khẩu mạnh (&gt;12 ký tự) <input type="password" name="password" required minlength="13" placeholder="Ví dụ: SafeLand@2026!Pro" /></label>
+            <button type="submit" class="btn btn-primary" id="btnSendRegOtp">📧 Gửi mã OTP 6 số về Email</button>
+          </form>
+
+          <form id="registerStep2Form" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+            <div class="card" style="background:var(--accent-soft);border-color:var(--accent)">
+              <strong>📧 Nhập mã OTP xác thực Email</strong>
+              <p id="regOtpStatusText" class="muted" style="margin:4px 0 0;font-size:0.83rem"></p>
+              <div id="regOtpDemoHint" class="mono" style="margin-top:6px;font-weight:700;color:var(--primary)"></div>
+            </div>
+            <label>Mã OTP 6 chữ số từ Email
+              <input name="otp_code" id="regOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="mono" style="font-size:1.35rem;letter-spacing:0.32em;text-align:center" />
+            </label>
+            <button type="submit" class="btn btn-gold">✓ Xác nhận OTP &amp; Hoàn tất đăng ký</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <button type="button" class="btn btn-outline btn-sm" data-action="reg-back-step1">← Quay lại sửa thông tin</button>
+              <button type="button" class="btn btn-ghost-sm" id="btnResendRegOtp" data-action="reg-resend-otp" disabled>Gửi lại mã (60s)</button>
+            </div>
+          </form>
+        </div>
       </div>
     `);
+  }
+
+  let regCountdownTimer = null;
+  function startRegOtpCountdown(sec = 60) {
+    if (regCountdownTimer) clearInterval(regCountdownTimer);
+    let left = sec;
+    const btn = document.getElementById('btnResendRegOtp');
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = `Gửi lại mã (${left}s)`;
+    regCountdownTimer = setInterval(() => {
+      left -= 1;
+      const b = document.getElementById('btnResendRegOtp');
+      if (!b) { clearInterval(regCountdownTimer); return; }
+      if (left <= 0) {
+        clearInterval(regCountdownTimer);
+        b.disabled = false;
+        b.textContent = '↻ Gửi lại mã OTP';
+      } else {
+        b.textContent = `Gửi lại mã (${left}s)`;
+      }
+    }, 1000);
   }
 
   function openAccountSecurityModal() {
     const u = window.SafeLandState.user;
     if (!u) return;
     openModal(`
-      <h2>🔐 Bảo vệ Tài khoản Cá nhân &amp; MFA/2FA (Slide 4)</h2>
+      <h2>🔐 Bảo vệ Tài khoản Cá nhân &amp; MFA/2FA</h2>
       <div class="detail-grid" style="margin-top:12px">
         <form class="card" id="changePwdForm" style="display:flex;flex-direction:column;gap:10px">
           <h3 style="margin:0">Đổi mật khẩu định kỳ (90 ngày)</h3>
@@ -195,7 +241,7 @@ window.AppController = (function () {
           document.getElementById('mfaSetupArea').innerHTML = `
             <div class="mono" style="background:var(--surface-alt);padding:10px;border-radius:8px;word-break:break-all;font-size:0.78rem">
               Secret Base32: <strong>${esc(res.secret)}</strong><br/>
-              ${res.demo_current_code ? `Mã TOTP hiện tại (Demo): <strong style="color:var(--primary)">${esc(res.demo_current_code)}</strong>` : ''}
+              ${res.demo_current_code ? `Mã xác thực TOTP hiện tại: <strong style="color:var(--primary)">${esc(res.demo_current_code)}</strong>` : ''}
             </div>
             <form id="confirmMfaEnableForm" style="display:flex;gap:8px;margin-top:10px">
               <input name="otp_code" required placeholder="Nhập mã 6 số" value="${esc(res.demo_current_code || '')}" />
@@ -216,7 +262,7 @@ window.AppController = (function () {
         <div class="section-header">
           <div>
             <h2>Chính sách Bảo mật, 10 Trụ cột An toàn Web &amp; Báo cáo Sự cố</h2>
-            <p class="muted">Phiên bản ${esc(data.version)} — Tổng hợp đầy đủ kiến trúc phòng thủ chiều sâu (Defense-in-Depth) triển khai trên SafeLand Pro.</p>
+            <p class="muted">Phiên bản ${esc(data.version)} — Tổng hợp đầy đủ kiến trúc phòng thủ chiều sâu (Defense-in-Depth) triển khai trên HTB Land.</p>
           </div>
           <span class="tag tag-success">✓ Đạt chuẩn 10/10 tiêu chí</span>
         </div>
@@ -236,12 +282,12 @@ window.AppController = (function () {
 
         <div class="detail-grid" style="margin-top:0">
           <div class="card">
-            <h3 style="margin-top:0">🎓 Nâng cao Nhận thức An toàn Thông tin (Slide 8)</h3>
+            <h3 style="margin-top:0">🎓 Nâng cao Nhận thức An toàn Thông tin</h3>
             <ul style="padding-left:18px;line-height:1.85">
               ${data.awareness_tips.map((t) => `<li>${esc(t)}</li>`).join('')}
             </ul>
             <div style="background:var(--surface-alt);padding:14px;border-radius:12px;margin-top:14px">
-              <strong>Bài tập 2.1 — Cấu hình HTTPS/SSL với Let's Encrypt:</strong>
+              <strong>Triển khai HTTPS/SSL chuẩn Let's Encrypt:</strong>
               <div class="muted" style="font-size:0.84rem;margin-top:4px">
                 Hệ thống tích hợp sẵn máy chủ HTTPS TLS 1.2/1.3 kèm HSTS và bộ tệp triển khai production: <span class="mono">deploy/nginx-https.conf</span>, <span class="mono">deploy/apache-https.conf</span> và kịch bản tự động hóa <span class="mono">deploy/setup-https-letsencrypt.sh</span>.
               </div>
@@ -451,7 +497,24 @@ window.AppController = (function () {
         const m = el.dataset.mode;
         el.parentElement.querySelectorAll('.pill-tab').forEach((b) => b.classList.toggle('active', b === el));
         document.getElementById('authLoginBox').classList.toggle('hidden', m !== 'login');
-        document.getElementById('registerForm').classList.toggle('hidden', m !== 'register');
+        document.getElementById('registerFlowBox').classList.toggle('hidden', m !== 'register');
+      } else if (act === 'reg-back-step1') {
+        document.getElementById('registerStep2Form')?.classList.add('hidden');
+        document.getElementById('registerStep1Form')?.classList.remove('hidden');
+      } else if (act === 'reg-resend-otp') {
+        const draft = window.SafeLandState.pendingRegister;
+        if (!draft) return;
+        try {
+          el.disabled = true;
+          const res = await apiFetch('/api/auth/register/send-otp', { method: 'POST', body: draft });
+          showToast(res.message, 'success');
+          document.getElementById('regOtpStatusText').textContent = res.message;
+          document.getElementById('regOtpDemoHint').textContent = res.demo_email_otp ? `Mã OTP xác thực (cục bộ): ${res.demo_email_otp}` : '';
+          startRegOtpCountdown(res.cooldown_seconds || 60);
+        } catch (err) {
+          el.disabled = false;
+          showToast(err.message, 'error');
+        }
       } else if (act === 'fill-demo') {
         document.getElementById('loginEmail').value = el.dataset.email;
         document.getElementById('loginPwd').value = el.dataset.pwd;
@@ -603,7 +666,7 @@ window.AppController = (function () {
             mfaForm.classList.remove('hidden');
             document.getElementById('mfaChallengeInput').value = res.challenge_token;
             if (res.demo_totp_hint) {
-              document.getElementById('mfaDemoHint').textContent = `Mã TOTP đang hiệu lực (chế độ Demo): ${res.demo_totp_hint}`;
+              document.getElementById('mfaDemoHint').textContent = `Mã xác thực TOTP hiện hành: ${res.demo_totp_hint}`;
               document.getElementById('mfaOtpInput').value = res.demo_totp_hint;
             }
             showToast(res.message, 'info');
@@ -629,12 +692,39 @@ window.AppController = (function () {
           closeModal();
           showToast(res.message, 'success');
           if (['admin', 'moderator', 'accountant'].includes(res.user.role)) switchView('admin');
-        } else if (form.id === 'registerForm') {
-          const res = await apiFetch('/api/auth/register', { method: 'POST', body: fd });
+        } else if (form.id === 'registerStep1Form') {
+          const btn = document.getElementById('btnSendRegOtp');
+          if (btn) { btn.disabled = true; btn.textContent = 'Đang gửi mã OTP...'; }
+          try {
+            const res = await apiFetch('/api/auth/register/send-otp', { method: 'POST', body: fd });
+            window.SafeLandState.pendingRegister = fd;
+            document.getElementById('registerStep1Form').classList.add('hidden');
+            document.getElementById('registerStep2Form').classList.remove('hidden');
+            document.getElementById('regOtpStatusText').textContent = res.message;
+            const hint = document.getElementById('regOtpDemoHint');
+            if (res.demo_email_otp) {
+              hint.textContent = `Mã OTP xác thực (cục bộ): ${res.demo_email_otp}`;
+              document.getElementById('regOtpInput').value = res.demo_email_otp;
+            } else {
+              hint.textContent = `✓ Đã gửi email xác thực qua SMTP TLS tới ${fd.email}`;
+              document.getElementById('regOtpInput').value = '';
+            }
+            document.getElementById('regOtpInput').focus();
+            startRegOtpCountdown(res.cooldown_seconds || 60);
+            showToast(res.message, 'success');
+          } finally {
+            if (btn) { btn.disabled = false; btn.textContent = '📧 Gửi mã OTP 6 số về Email'; }
+          }
+        } else if (form.id === 'registerStep2Form') {
+          const draft = window.SafeLandState.pendingRegister || {};
+          const res = await apiFetch('/api/auth/register', { method: 'POST', body: { ...draft, otp_code: fd.otp_code } });
+          window.SafeLandState.pendingRegister = null;
           window.SafeLandState.user = res.user;
           updateAuthUI();
           closeModal();
           showToast(res.message, 'success');
+          window.CustomerModule.syncWishlist();
+          window.CustomerModule.syncSavedSearches();
         } else if (form.id === 'changePwdForm') {
           const res = await apiFetch('/api/auth/change-password', { method: 'POST', body: fd });
           showToast(res.message, 'success');

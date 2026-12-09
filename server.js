@@ -1,5 +1,7 @@
 'use strict';
 
+require('./src/security/env').loadEnv();
+
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -24,6 +26,7 @@ const { registerSecurityRoutes } = require('./src/routes/security');
 const HTTP_PORT = Number(process.env.PORT || 3000);
 const HTTPS_PORT = Number(process.env.HTTPS_PORT || 3443);
 const FORCE_HTTPS = process.env.FORCE_HTTPS === 'true';
+const IS_CLOUD_PAAS = Boolean(process.env.RENDER || process.env.RAILWAY_ENVIRONMENT || process.env.DISABLE_LOCAL_HTTPS === 'true');
 
 function buildApp() {
   initDatabase();
@@ -67,29 +70,32 @@ function startServers() {
     app.handle(req, res);
   });
 
-  httpServer.listen(HTTP_PORT, () => {
-    console.log(`[SafeLand Pro] HTTP  Server running at http://localhost:${HTTP_PORT}${FORCE_HTTPS ? ' (301 Redirect -> HTTPS)' : ''}`);
+  const HOST = IS_CLOUD_PAAS ? '0.0.0.0' : '0.0.0.0';
+  httpServer.listen(HTTP_PORT, HOST, () => {
+    console.log(`[HTB Land] HTTP  Server running at http://localhost:${HTTP_PORT}${FORCE_HTTPS ? ' (301 Redirect -> HTTPS)' : ''}`);
   });
 
-  // HTTPS/TLS 1.2+ Server (Slide 2 & Bài tập 2.1)
+  // HTTPS/TLS 1.2+ Server (skipped on Cloud PaaS where reverse proxy terminates TLS with Let's Encrypt)
   let httpsServer = null;
-  const certInfo = ensureSelfSignedCert();
-  if (certInfo.keyPath && certInfo.certPath) {
-    try {
-      const tlsOptions = {
-        key: fs.readFileSync(certInfo.keyPath),
-        cert: fs.readFileSync(certInfo.certPath),
-        minVersion: 'TLSv1.2'
-      };
-      httpsServer = https.createServer(tlsOptions, (req, res) => app.handle(req, res));
-      httpsServer.listen(HTTPS_PORT, () => {
-        console.log(`[SafeLand Pro] HTTPS Server running at https://localhost:${HTTPS_PORT} (TLSv1.2+ & HSTS enabled)`);
-      });
-    } catch (err) {
-      console.warn('[SafeLand Pro] HTTPS startup skipped:', err.message);
+  if (!IS_CLOUD_PAAS) {
+    const certInfo = ensureSelfSignedCert();
+    if (certInfo.keyPath && certInfo.certPath) {
+      try {
+        const tlsOptions = {
+          key: fs.readFileSync(certInfo.keyPath),
+          cert: fs.readFileSync(certInfo.certPath),
+          minVersion: 'TLSv1.2'
+        };
+        httpsServer = https.createServer(tlsOptions, (req, res) => app.handle(req, res));
+        httpsServer.listen(HTTPS_PORT, () => {
+          console.log(`[HTB Land] HTTPS Server running at https://localhost:${HTTPS_PORT} (TLSv1.2+ & HSTS enabled)`);
+        });
+      } catch (err) {
+        console.warn('[HTB Land] HTTPS startup skipped:', err.message);
+      }
+    } else {
+      console.warn('[HTB Land] OpenSSL not found; running HTTP only. Run deploy/setup-https-letsencrypt.sh in production.');
     }
-  } else {
-    console.warn('[SafeLand Pro] OpenSSL not found; running HTTP only. Run deploy/setup-https-letsencrypt.sh in production.');
   }
 
   return { app, httpServer, httpsServer };

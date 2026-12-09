@@ -40,7 +40,7 @@ function checkRate(key, limit, windowMs) {
 function rateLimitMiddleware(req, res, next) {
   // Skip static asset files from strict API throttling, still apply global ceiling
   const isApi = req.pathname.startsWith('/api/');
-  const isAuth = req.pathname === '/api/auth/login' || req.pathname === '/api/auth/register' || req.pathname === '/api/auth/verify-mfa';
+  const isAuth = req.pathname === '/api/auth/login' || req.pathname === '/api/auth/register' || req.pathname === '/api/auth/register/send-otp' || req.pathname === '/api/auth/verify-mfa';
 
   const tier = isAuth ? TIERS.auth : isApi ? TIERS.api : TIERS.global;
   const key = `${tier.label}:${req.clientIp}`;

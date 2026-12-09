@@ -358,6 +358,61 @@ async function runTests() {
     assert.ok(history.json.messages.some((m) => m.content.includes('xác nhận lịch hẹn')));
   });
 
+  await check('15. 2-Step Email OTP Registration (HMAC-hashed OTP, rejects wrong OTP, succeeds with valid OTP)', async () => {
+    const rJar = {};
+    const init = await request({ path: '/api/auth/me' });
+    mergeCookies(rJar, init.headers['set-cookie']);
+    const rCsrf = init.json.csrfToken;
+    const testEmail = `otp-test-${Date.now()}@safeland.vn`;
+    const payload = {
+      email: testEmail,
+      full_name: 'Người Dùng OTP',
+      phone: '0912345678',
+      role: 'customer',
+      password: 'SafeLand@Otp2026!'
+    };
+
+    // Cannot register without OTP
+    const noOtp = await request({
+      method: 'POST',
+      path: '/api/auth/register',
+      headers: { Cookie: cookieHeader(rJar), 'X-CSRF-Token': rCsrf },
+      body: payload
+    });
+    assert.equal(noOtp.status, 400);
+
+    // Send OTP
+    const sent = await request({
+      method: 'POST',
+      path: '/api/auth/register/send-otp',
+      headers: { Cookie: cookieHeader(rJar), 'X-CSRF-Token': rCsrf },
+      body: payload
+    });
+    assert.equal(sent.status, 200);
+    assert.equal(sent.json.sent, true);
+
+    // Wrong OTP must fail
+    const wrong = await request({
+      method: 'POST',
+      path: '/api/auth/register',
+      headers: { Cookie: cookieHeader(rJar), 'X-CSRF-Token': rCsrf },
+      body: { ...payload, otp_code: '000000' }
+    });
+    assert.equal(wrong.status, 400);
+
+    // Valid OTP succeeds (in dev/no-SMTP test mode demo_email_otp is returned)
+    if (sent.json.demo_email_otp) {
+      const ok = await request({
+        method: 'POST',
+        path: '/api/auth/register',
+        headers: { Cookie: cookieHeader(rJar), 'X-CSRF-Token': rCsrf },
+        body: { ...payload, otp_code: sent.json.demo_email_otp }
+      });
+      assert.equal(ok.status, 201);
+      assert.equal(ok.json.user.email, testEmail);
+    }
+  });
+
   httpServer.close();
   if (httpsServer) httpsServer.close();
 

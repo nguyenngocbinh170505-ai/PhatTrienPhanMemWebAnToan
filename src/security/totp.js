@@ -58,7 +58,7 @@ function verifyTOTP(secret, token, windowSteps = 1) {
   return false;
 }
 
-function getOtpAuthUri(email, secret, issuer = 'SafeLandPro') {
+function getOtpAuthUri(email, secret, issuer = 'HTB Land') {
   return `otpauth://totp/${encodeURIComponent(issuer)}:${encodeURIComponent(email)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }
 

@@ -5,6 +5,7 @@ certs/
 *.crt
 .env
 .env.*
+!.env.example
 
 # Dữ liệu runtime (mỗi máy đồng đội tự khởi tạo tự động khi chạy npm start)
 data/

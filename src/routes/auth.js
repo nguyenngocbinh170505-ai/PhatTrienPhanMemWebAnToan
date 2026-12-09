@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const { getDb } = require('../db/database');
 const {
   hashPassword,
@@ -16,9 +17,19 @@ const {
   STAFF_ROLES
 } = require('../security/auth');
 const { generateSecret, generateTOTP, verifyTOTP, getOtpAuthUri } = require('../security/totp');
+const { sendRegistrationOtpEmail, isSmtpConfigured } = require('../security/mailer');
 const { cleanString, isValidEmail, isValidPhone, validateStrongPassword } = require('../security/validator');
 const { logAudit } = require('../security/siem');
 const { ensureCsrfCookie } = require('../security/csrf');
+
+const OTP_HMAC_KEY = process.env.SESSION_SECRET || 'SafeLandPro-OTP-HMAC-Key-2026';
+const OTP_TTL_MS = 5 * 60 * 1000;
+const OTP_COOLDOWN_MS = 60 * 1000;
+const OTP_MAX_ATTEMPTS = 5;
+
+function hashEmailOtp(email, otp) {
+  return crypto.createHmac('sha256', OTP_HMAC_KEY).update(`${email.toLowerCase()}:${otp}`).digest('hex');
+}
 
 function registerAuthRoutes(app) {
   // Fetch CSRF token & current user session
@@ -27,17 +38,95 @@ function registerAuthRoutes(app) {
     res.json(200, {
       csrfToken,
       user: req.user ? sanitizeUser(req.user) : null,
-      protocol: req.isSecure ? 'https' : 'http'
+      protocol: req.isSecure ? 'https' : 'http',
+      smtp_configured: isSmtpConfigured()
     });
   });
 
-  // Register (Customer or Agent)
+  // Step 1 of Registration: Validate fields & Send 6-digit OTP to user's Email
+  app.post('/api/auth/register/send-otp', async (req, res) => {
+    const db = getDb();
+    const email = cleanString(req.body.email, 120).toLowerCase();
+    const fullName = cleanString(req.body.full_name, 100);
+    const phone = cleanString(req.body.phone, 20);
+    const password = String(req.body.password || '');
+
+    if (!isValidEmail(email)) return res.json(400, { error: 'Email không hợp lệ.' });
+    if (fullName.length < 2) return res.json(400, { error: 'Vui lòng nhập họ tên đầy đủ.' });
+    if (phone && !isValidPhone(phone)) return res.json(400, { error: 'Số điện thoại không đúng định dạng Việt Nam.' });
+
+    const pwdCheck = validateStrongPassword(password);
+    if (!pwdCheck.valid) {
+      return res.json(400, {
+        error: 'Mật khẩu chưa đạt chuẩn an toàn bảo mật.',
+        details: pwdCheck.errors
+      });
+    }
+
+    const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+    if (exists) return res.json(409, { error: 'Email này đã được đăng ký trên hệ thống.' });
+
+    const now = Date.now();
+    const latest = db.prepare(`
+      SELECT * FROM email_otps WHERE email = ? AND purpose = 'register' AND used = 0 ORDER BY created_at DESC LIMIT 1
+    `).get(email);
+    if (latest && latest.resend_after > now) {
+      const waitSec = Math.ceil((latest.resend_after - now) / 1000);
+      return res.json(429, { error: `Vui lòng chờ ${waitSec} giây trước khi gửi lại mã OTP.`, retry_after_seconds: waitSec });
+    }
+
+    // Invalidate previous unused OTPs for this email
+    db.prepare("UPDATE email_otps SET used = 1 WHERE email = ? AND purpose = 'register' AND used = 0").run(email);
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const otpHash = hashEmailOtp(email, otp);
+
+    try {
+      const mailRes = await sendRegistrationOtpEmail({ to: email, fullName, otp });
+      db.prepare(`
+        INSERT INTO email_otps (email, purpose, otp_hash, attempts, used, expires_at, resend_after, created_at)
+        VALUES (?, 'register', ?, 0, 0, ?, ?, ?)
+      `).run(email, otpHash, now + OTP_TTL_MS, now + OTP_COOLDOWN_MS, now);
+
+      logAudit({
+        action: 'REGISTER_OTP_SENT',
+        resource: '/api/auth/register/send-otp',
+        severity: 'INFO',
+        ip: req.clientIp,
+        userAgent: req.headers['user-agent'],
+        details: `Gửi OTP xác thực đăng ký tới ${email} (mode: ${mailRes.mode})`
+      });
+
+      res.json(200, {
+        sent: true,
+        delivery_mode: mailRes.mode,
+        cooldown_seconds: Math.floor(OTP_COOLDOWN_MS / 1000),
+        expires_minutes: Math.floor(OTP_TTL_MS / 60000),
+        demo_email_otp: mailRes.demoOtp, // Only present when SMTP is not configured in .env
+        message: mailRes.mode === 'smtp_tls'
+          ? `Đã gửi mã OTP 6 chữ số tới hộp thư ${email}! Vui lòng kiểm tra Email (kể cả mục Spam/Quảng cáo).`
+          : `Đã tạo mã OTP xác thực cho ${email} (môi trường cục bộ).`
+      });
+    } catch (err) {
+      logAudit({
+        action: 'REGISTER_OTP_FAILED',
+        resource: '/api/auth/register/send-otp',
+        severity: 'HIGH',
+        ip: req.clientIp,
+        details: `Lỗi gửi SMTP tới ${email}: ${err.message}`
+      });
+      res.json(502, { error: `Không thể gửi email qua SMTP: ${err.message}. Hãy kiểm tra lại SMTP_USER / SMTP_PASS (Mật khẩu ứng dụng Gmail) trong tệp .env.` });
+    }
+  });
+
+  // Step 2 of Registration: Verify 6-digit Email OTP & Create Verified Account
   app.post('/api/auth/register', (req, res) => {
     const db = getDb();
     const email = cleanString(req.body.email, 120).toLowerCase();
     const fullName = cleanString(req.body.full_name, 100);
     const phone = cleanString(req.body.phone, 20);
     const password = String(req.body.password || '');
+    const otpCode = String(req.body.otp_code || '').trim();
     const role = req.body.role === 'agent' ? 'agent' : 'customer'; // Never allow self-registering admin/staff!
 
     if (!isValidEmail(email)) return res.json(400, { error: 'Email không hợp lệ.' });
@@ -53,10 +142,50 @@ function registerAuthRoutes(app) {
       });
     }
 
+    if (!/^\d{6}$/.test(otpCode)) {
+      return res.json(400, { error: 'Vui lòng nhập đúng mã OTP 6 chữ số đã gửi về email.' });
+    }
+
     const exists = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     if (exists) return res.json(409, { error: 'Email đã được đăng ký trên hệ thống.' });
 
     const now = Date.now();
+    const record = db.prepare(`
+      SELECT * FROM email_otps WHERE email = ? AND purpose = 'register' AND used = 0 ORDER BY created_at DESC LIMIT 1
+    `).get(email);
+
+    if (!record) {
+      return res.json(400, { error: 'Chưa có mã OTP hợp lệ. Vui lòng bấm gửi mã OTP về email trước.' });
+    }
+    if (record.expires_at < now) {
+      db.prepare('UPDATE email_otps SET used = 1 WHERE id = ?').run(record.id);
+      return res.json(400, { error: 'Mã OTP đã hết hạn (quá 5 phút). Vui lòng gửi lại mã mới.' });
+    }
+    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+      db.prepare('UPDATE email_otps SET used = 1 WHERE id = ?').run(record.id);
+      return res.json(429, { error: 'Nhập sai OTP quá 5 lần. Mã đã bị hủy, vui lòng gửi mã mới.' });
+    }
+
+    const candidateHash = hashEmailOtp(email, otpCode);
+    const validOtp = record.otp_hash.length === candidateHash.length &&
+      crypto.timingSafeEqual(Buffer.from(record.otp_hash), Buffer.from(candidateHash));
+
+    if (!validOtp) {
+      const nextAttempts = record.attempts + 1;
+      db.prepare('UPDATE email_otps SET attempts = ?, used = ? WHERE id = ?').run(nextAttempts, nextAttempts >= OTP_MAX_ATTEMPTS ? 1 : 0, record.id);
+      logAudit({
+        action: 'REGISTER_OTP_WRONG',
+        resource: '/api/auth/register',
+        severity: 'WARN',
+        ip: req.clientIp,
+        details: `Sai mã OTP đăng ký cho ${email} (${nextAttempts}/${OTP_MAX_ATTEMPTS})`
+      });
+      return res.json(400, { error: `Mã OTP không chính xác (lần sai ${nextAttempts}/${OTP_MAX_ATTEMPTS}).` });
+    }
+
+    // Mark OTP as single-use consumed
+    db.prepare('UPDATE email_otps SET used = 1 WHERE id = ?').run(record.id);
+
     const pwdHash = hashPassword(password);
     const info = db.prepare(`
       INSERT INTO users (email, full_name, phone, password_hash, role, wallet_balance, password_changed_at, created_at)
@@ -70,15 +199,15 @@ function registerAuthRoutes(app) {
 
     logAudit({
       user: newUser,
-      action: 'USER_REGISTER',
+      action: 'USER_REGISTER_EMAIL_VERIFIED',
       resource: '/api/auth/register',
       severity: 'INFO',
       ip: req.clientIp,
       userAgent: req.headers['user-agent'],
-      details: `Đăng ký tài khoản mới với vai trò ${role}`
+      details: `Đăng ký tài khoản mới (đã xác thực OTP Email) với vai trò ${role}`
     });
 
-    res.json(201, { user: sanitizeUser(newUser), message: 'Đăng ký tài khoản thành công!' });
+    res.json(201, { user: sanitizeUser(newUser), message: 'Xác thực Email OTP & Đăng ký tài khoản thành công!' });
   });
 
   // Login (with Brute-force Lockout + MFA/2FA challenge for enabled accounts)

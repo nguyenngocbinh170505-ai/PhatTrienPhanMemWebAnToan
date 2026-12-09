@@ -69,6 +69,16 @@ body {
   flex-shrink: 0;
   white-space: nowrap;
 }
+.brand-logo-img {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  box-shadow: 0 6px 16px rgba(11, 43, 38, 0.24);
+  transition: transform 0.25s var(--ease);
+}
+.brand:hover .brand-logo-img {
+  transform: scale(1.06) rotate(-2deg);
+}
 .brand-mark {
   width: 38px;
   height: 38px;

@@ -120,7 +120,7 @@ window.AdminModule = (function () {
             </div>
           </div>
           <div class="card">
-            <h3 style="margin-top:0">Tình trạng Sức khỏe &amp; Bản vá Hệ thống (Slide 1)</h3>
+            <h3 style="margin-top:0">Tình trạng Sức khỏe &amp; Bản vá Hệ thống</h3>
             <div class="mono" style="line-height:1.9;font-size:0.84rem">
               <div>• Ứng dụng: <strong>${esc(state.sec.health.appName)} v${esc(state.sec.health.appVersion)}</strong></div>
               <div>• Runtime: <strong>Node.js ${esc(state.sec.health.nodeVersion)}</strong> (${esc(state.sec.health.platform)})</div>
@@ -369,9 +369,9 @@ window.AdminModule = (function () {
             ${sec.anomalies.map((a) => `<div style="font-size:0.84rem;margin-top:4px">• [${esc(a.level)}] ${esc(a.message)}</div>`).join('')}
           </div>` : ''}
 
-        <!-- Interactive Exam Demo Attack Simulator -->
+        <!-- Interactive Security Self-Test Tool -->
         <div class="soc-card" style="margin-bottom:16px;border-color:#2c5b6e">
-          <h4 style="margin:0 0 8px;color:#7ee8d2">🧪 Phòng Lab Kiểm thử Bảo mật Trực tiếp (Demo bảo vệ đồ án / thi môn An toàn Web)</h4>
+          <h4 style="margin:0 0 8px;color:#7ee8d2">🧪 Công cụ Kiểm thử An ninh Trực tiếp (Security Self-Test)</h4>
           <p style="font-size:0.83rem;color:#9fc0cf;margin:0 0 12px">Nhấn bất kỳ nút mô phỏng tấn công nào bên dưới để gửi payload thật tới server — WAF / CSRF sẽ lập tức chặn (HTTP 403) và ghi nhận trực tiếp vào bảng SIEM Security Events!</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-danger btn-sm" data-action="soc-sim-attack" data-kind="sqli">⚡ Thử SQL Injection (' OR 1=1--)</button>
@@ -386,7 +386,7 @@ window.AdminModule = (function () {
         <div class="soc-grid">
           <!-- WAF Rules -->
           <div class="soc-card">
-            <h4>Quy tắc WAF đang hoạt động (Slide 7)</h4>
+            <h4>Quy tắc WAF đang hoạt động</h4>
             ${Object.entries(sec.waf.rules).map(([k, on]) => `
               <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #1d3342;font-size:0.84rem">
                 <span class="mono">${esc(k)}</span>
@@ -412,10 +412,10 @@ window.AdminModule = (function () {
             `).join('') : '<div style="color:#7d9dae;font-size:0.82rem">Chưa có IP nào bị chặn thủ công.</div>'}
           </div>
 
-          <!-- Backup & Restore (Slide 10) -->
+          <!-- Backup & Restore -->
           <div class="soc-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-              <h4 style="margin:0">Sao lưu &amp; Phục hồi (Slide 10)</h4>
+              <h4 style="margin:0">Sao lưu &amp; Phục hồi Dữ liệu</h4>
               ${isAdmin ? `<button class="btn btn-gold btn-sm" data-action="soc-create-backup">+ Sao lưu ngay</button>` : ''}
             </div>
             <div style="max-height:190px;overflow-y:auto">

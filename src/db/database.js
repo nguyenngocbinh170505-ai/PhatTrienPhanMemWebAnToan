@@ -333,6 +333,18 @@ function initDatabase() {
       created_at INTEGER NOT NULL,
       FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS email_otps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT NOT NULL,
+      purpose TEXT NOT NULL DEFAULT 'register',
+      otp_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      used INTEGER NOT NULL DEFAULT 0,
+      expires_at INTEGER NOT NULL,
+      resend_after INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
   `);
 
   const userCount = dbInstance.prepare('SELECT COUNT(*) AS c FROM users').get().c;
@@ -1225,7 +1237,7 @@ function seedInitialData(db) {
     INSERT INTO seo_config (id, site_title, meta_description, meta_keywords, canonical_url, updated_at)
     VALUES (1, ?, ?, ?, ?, ?)
   `).run(
-    'SafeLand Pro — Cổng Bất Động Sản An Toàn & Minh Bạch Hàng Đầu Việt Nam',
+    'HTB Land — Cổng Bất Động Sản An Toàn & Minh Bạch Hàng Đầu Việt Nam',
     'Tìm kiếm mua bán, cho thuê căn hộ, nhà phố, biệt thự, đất nền xác thực eKYC, xem VR 360°, tìm trên bản đồ và bảo mật đa lớp WAF/HTTPS/MFA.',
     'bất động sản, mua bán nhà đất, cho thuê căn hộ, bản đồ bất động sản, vr 360, bảo mật web an toàn',
     'https://localhost:3443',
