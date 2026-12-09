@@ -307,14 +307,22 @@ function analyzeAndMatchProperties(message, allProps, contextProp) {
   else if (/\b(mua|bán|đầu tư|sở hữu|sổ đỏ)\b/.test(q) && !/\bthuê\b/.test(q)) txType = 'buy';
 
   let propType = null;
-  if (/(căn hộ|chung cư|duplex|penthouse|studio)/.test(q)) propType = 'Căn hộ';
-  else if (/(biệt thự|villa|nghỉ dưỡng)/.test(q)) propType = 'Biệt thự';
+  if (/(phòng trọ|chung cư mini|ccmn|trọ|gác xép)/.test(q)) propType = 'Phòng trọ / CCMN';
+  else if (/(văn phòng|office|sàn văn phòng)/.test(q)) propType = 'Văn phòng';
+  else if (/(kho xưởng|nhà xưởng|logistics|kho bãi|kcn)/.test(q)) propType = 'Kho xưởng';
+  else if (/(condotel|homestay|farmstay|resort|nghỉ dưỡng)/.test(q)) propType = 'Condotel / Nghỉ dưỡng';
+  else if (/(căn hộ|chung cư|duplex|penthouse|sky villa|studio)/.test(q)) propType = 'Căn hộ';
+  else if (/(biệt thự|villa|nhà vườn)/.test(q)) propType = 'Biệt thự';
   else if (/(shophouse|mặt bằng|showroom|kinh doanh)/.test(q)) propType = 'Shophouse';
   else if (/(nhà phố|liền kề|nhà mặt tiền|nhà riêng)/.test(q)) propType = 'Nhà phố';
   else if (/(đất nền|lô đất|đất biển|đất thổ cư|\bđất\b)/.test(q)) propType = 'Đất nền';
 
   const locMap = [
     { kw: ['hà nội', 'hn'], field: 'province', val: 'Hà Nội' },
+    { kw: ['hoàn kiếm', 'hồ gươm', 'tràng tiền', 'hàng bài'], field: 'district', val: 'Hoàn Kiếm' },
+    { kw: ['đống đa', 'láng hạ'], field: 'district', val: 'Đống Đa' },
+    { kw: ['thanh xuân', 'nhân chính', 'ngã tư sở'], field: 'district', val: 'Thanh Xuân' },
+    { kw: ['hà đông', 'văn quán'], field: 'district', val: 'Hà Đông' },
     { kw: ['tây hồ', 'hồ tây', 'quảng an'], field: 'district', val: 'Tây Hồ' },
     { kw: ['cầu giấy', 'duy tân'], field: 'district', val: 'Cầu Giấy' },
     { kw: ['long biên', 'việt hưng', 'riverside'], field: 'district', val: 'Long Biên' },
@@ -325,13 +333,21 @@ function analyzeAndMatchProperties(message, allProps, contextProp) {
     { kw: ['thảo điền', 'thủ đức', 'an phú'], field: 'district', val: 'TP. Thủ Đức' },
     { kw: ['quận 1', 'bến nghé'], field: 'district', val: 'Quận 1' },
     { kw: ['quận 3'], field: 'district', val: 'Quận 3' },
+    { kw: ['quận 4', 'bến vân đồn'], field: 'district', val: 'Quận 4' },
     { kw: ['quận 7', 'phú mỹ hưng'], field: 'district', val: 'Quận 7' },
+    { kw: ['phú nhuận'], field: 'district', val: 'Phú Nhuận' },
+    { kw: ['gò vấp'], field: 'district', val: 'Gò Vấp' },
     { kw: ['bình thạnh', 'landmark'], field: 'district', val: 'Bình Thạnh' },
     { kw: ['đà nẵng', 'sông hàn', 'mỹ khê', 'sơn trà'], field: 'province', val: 'Đà Nẵng' },
     { kw: ['đà lạt', 'lâm đồng', 'đồi thông'], field: 'province', val: 'Lâm Đồng' },
     { kw: ['nha trang', 'khánh hòa', 'trần phú'], field: 'province', val: 'Khánh Hòa' },
     { kw: ['hải phòng'], field: 'province', val: 'Hải Phòng' },
-    { kw: ['bình dương', 'thuận an', 'lái thiêu'], field: 'province', val: 'Bình Dương' }
+    { kw: ['bình dương', 'thuận an', 'lái thiêu'], field: 'province', val: 'Bình Dương' },
+    { kw: ['hạ long', 'quảng ninh', 'bãi cháy'], field: 'province', val: 'Quảng Ninh' },
+    { kw: ['phú quốc', 'kiên giang', 'bãi trường'], field: 'province', val: 'Kiên Giang' },
+    { kw: ['sa pa', 'sapa', 'lào cai', 'mường hoa'], field: 'province', val: 'Lào Cai' },
+    { kw: ['cần thơ', 'ninh kiều'], field: 'province', val: 'Cần Thơ' },
+    { kw: ['bắc ninh', 'từ sơn', 'vsip'], field: 'province', val: 'Bắc Ninh' }
   ];
 
   let matchedLoc = null;

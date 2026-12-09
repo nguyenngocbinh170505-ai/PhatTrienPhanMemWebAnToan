@@ -285,7 +285,7 @@ window.AgentModule = (function () {
             <select name="transaction_type"><option value="buy">Mua bán</option><option value="rent">Cho thuê</option></select>
           </label>
           <label>Loại hình BĐS
-            <select name="property_type"><option>Căn hộ</option><option>Nhà phố</option><option>Biệt thự</option><option>Đất nền</option><option>Shophouse</option></select>
+            <select name="property_type"><option>Căn hộ</option><option>Nhà phố</option><option>Biệt thự</option><option>Đất nền</option><option>Shophouse</option><option>Văn phòng</option><option>Kho xưởng</option><option>Condotel / Nghỉ dưỡng</option><option>Phòng trọ / CCMN</option></select>
           </label>
           <label>Tỉnh / Thành phố
             <select name="province">${provs.map((p) => `<option>${esc(p)}</option>`).join('')}</select>

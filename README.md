@@ -12,7 +12,7 @@ npm start
 ```
 
 > Khi chạy `npm start`, hệ thống tự động:
-> 1. Khởi tạo SQLite (`data/safeland.db`) với **24 bất động sản** (đầy đủ 14 ảnh thực tế, 9 ảnh VR 360° HD WebGL và 7 video thực tế MP4 streaming HTTP 206).
+> 1. Khởi tạo SQLite (`data/safeland.db`) với **48 bất động sản** đa dạng 9 loại hình trên 12 tỉnh/thành (đầy đủ 22 ảnh thực tế, 9 ảnh VR 360° HD WebGL và 7 video thực tế MP4 streaming HTTP 206).
 > 2. Tự sinh chứng chỉ TLS cục bộ (`certs/server.key`, `certs/server.crt`) và mở đồng thời **HTTP (`3000`)** & **HTTPS TLSv1.2+ (`3443`)**.
 
 ### Cấu hình gửi Email OTP & Trợ lý tư vấn AI (tùy chọn)

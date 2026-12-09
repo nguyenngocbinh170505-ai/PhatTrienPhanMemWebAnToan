@@ -410,7 +410,15 @@ const IMG = {
   villaNhaTrang: '/images/properties/villa-nhatrang.jpg',
   townhouseVinhomes: '/images/properties/townhouse-vinhomes.jpg',
   aptStudio: '/images/properties/apt-studio.jpg',
-  landGreen: '/images/properties/land-green.jpg'
+  landGreen: '/images/properties/land-green.jpg',
+  officeGradeA: '/images/properties/office-grade-a.jpg',
+  warehouseIndustrial: '/images/properties/warehouse-industrial.jpg',
+  resortPhuQuoc: '/images/properties/resort-phuquoc.jpg',
+  homestaySapa: '/images/properties/homestay-sapa.jpg',
+  condotelHaLong: '/images/properties/condotel-halong.jpg',
+  miniAptRental: '/images/properties/mini-apartment-rental.jpg',
+  gardenCanTho: '/images/properties/garden-house-cantho.jpg',
+  penthouseSkyPool: '/images/properties/penthouse-sky-pool.jpg'
 };
 
 function seedInitialData(db) {
@@ -514,7 +522,7 @@ function seedInitialData(db) {
     insPwdHist.run(info.lastInsertRowid, hash, now - 10 * day);
   }
 
-  // Administrative Locations across 7 major Vietnamese cities/provinces
+  // Administrative Locations across 12 major Vietnamese cities/provinces
   const locations = [
     ['Hà Nội', 'Cầu Giấy', 'Dịch Vọng Hậu', 21.0315, 105.7829],
     ['Hà Nội', 'Tây Hồ', 'Quảng An', 21.0648, 105.8226],
@@ -522,19 +530,31 @@ function seedInitialData(db) {
     ['Hà Nội', 'Long Biên', 'Việt Hưng', 21.0598, 105.9082],
     ['Hà Nội', 'Ba Đình', 'Liễu Giai', 21.0342, 105.8141],
     ['Hà Nội', 'Gia Lâm', 'Đa Tốn', 20.9965, 105.9432],
+    ['Hà Nội', 'Hoàn Kiếm', 'Tràng Tiền', 21.0246, 105.8548],
+    ['Hà Nội', 'Đống Đa', 'Láng Hạ', 21.0155, 105.8132],
+    ['Hà Nội', 'Thanh Xuân', 'Nhân Chính', 21.0038, 105.8045],
+    ['Hà Nội', 'Hà Đông', 'Văn Quán', 20.9742, 105.7885],
     ['TP. Hồ Chí Minh', 'TP. Thủ Đức', 'Thảo Điền', 10.8038, 106.7335],
     ['TP. Hồ Chí Minh', 'TP. Thủ Đức', 'An Phú', 10.7995, 106.7485],
     ['TP. Hồ Chí Minh', 'Quận 7', 'Tân Phú', 10.7295, 106.7219],
     ['TP. Hồ Chí Minh', 'Quận 1', 'Bến Nghé', 10.7798, 106.7019],
     ['TP. Hồ Chí Minh', 'Bình Thạnh', 'Phường 22', 10.7950, 106.7218],
     ['TP. Hồ Chí Minh', 'Quận 3', 'Võ Thị Sáu', 10.7845, 106.6889],
+    ['TP. Hồ Chí Minh', 'Phú Nhuận', 'Phường 9', 10.8015, 106.6782],
+    ['TP. Hồ Chí Minh', 'Quận 4', 'Phường 6', 10.7618, 106.7012],
+    ['TP. Hồ Chí Minh', 'Gò Vấp', 'Phường 10', 10.8292, 106.6725],
     ['Đà Nẵng', 'Sơn Trà', 'An Hải Bắc', 16.0715, 108.2345],
     ['Đà Nẵng', 'Ngũ Hành Sơn', 'Mỹ An', 16.0504, 108.2465],
     ['Đà Nẵng', 'Hải Châu', 'Thạch Thang', 16.0772, 108.2215],
     ['Lâm Đồng', 'TP. Đà Lạt', 'Phường 10', 11.9362, 108.4581],
     ['Khánh Hòa', 'TP. Nha Trang', 'Lộc Thọ', 12.2388, 109.1967],
     ['Hải Phòng', 'Hồng Bàng', 'Thượng Lý', 20.8655, 106.6632],
-    ['Bình Dương', 'TP. Thuận An', 'Lái Thiêu', 10.9084, 106.7012]
+    ['Bình Dương', 'TP. Thuận An', 'Lái Thiêu', 10.9084, 106.7012],
+    ['Quảng Ninh', 'TP. Hạ Long', 'Bãi Cháy', 20.9598, 107.0432],
+    ['Kiên Giang', 'TP. Phú Quốc', 'An Thới', 10.0252, 104.0125],
+    ['Lào Cai', 'TX. Sa Pa', 'Cầu Mây', 22.3320, 103.8455],
+    ['Cần Thơ', 'Ninh Kiều', 'An Khánh', 10.0315, 105.7568],
+    ['Bắc Ninh', 'TP. Từ Sơn', 'Đình Bảng', 21.1125, 105.9562]
   ];
   const insLoc = db.prepare('INSERT INTO locations (province, district, ward, lat, lng) VALUES (?, ?, ?, ?, ?)');
   for (const loc of locations) insLoc.run(...loc);
@@ -592,6 +612,32 @@ function seedInitialData(db) {
       'Bao bọc bởi rừng thông nguyên sinh, thiết kế Indochine tinh tế, sổ đỏ sở hữu lâu dài, lý tưởng nghỉ dưỡng và đầu tư dòng tiền.',
       IMG.villaDalat,
       11.9365, 108.4590
+    ],
+    [
+      'Sun Grand City Marina Hạ Long',
+      'Sun Group',
+      'Quảng Ninh',
+      'TP. Hạ Long',
+      '72 - 118 triệu/m²',
+      '14.6 ha • Tổ hợp tháp Condotel di sản & Bến du thuyền quốc tế',
+      'Đang bàn giao',
+      4.9,
+      'Tầm nhìn độc bản hướng thẳng kỳ quan Vịnh Hạ Long, tích hợp cảng tàu khách quốc tế và công viên Sun World kề bên.',
+      IMG.condotelHaLong,
+      20.9598, 107.0432
+    ],
+    [
+      'Meyhomes Capital Phú Quốc',
+      'Tân Á Đại Thành',
+      'Kiên Giang',
+      'TP. Phú Quốc',
+      '60 - 98 triệu/m²',
+      '266 ha • Đại đô thị biển sở hữu lâu dài tại Bãi Trường',
+      'Mở bán phân khu mới',
+      4.8,
+      'Quỹ đất ở đô thị sổ đỏ lâu dài hiếm hoi tại đảo Ngọc Phú Quốc, quy hoạch thông minh cùng chuỗi resort ven biển.',
+      IMG.resortPhuQuoc,
+      10.0252, 104.0125
     ]
   ];
   const insProj = db.prepare(`
@@ -1104,6 +1150,491 @@ function seedInitialData(db) {
         { type: 'Siêu thị', name: 'Vincom Landmark 81', distance: '0.1 km' }
       ],
       tier: 'vip', sale_status: 'available', mod: 'pending', views: 8, clicks: 0, saves: 0
+    },
+    // === 24 NEW DIVERSE LISTINGS (SL-QN025 -> SL-HN048) ===
+    {
+      code: 'SL-HCM025', seller_id: 4,
+      title: 'Sky Villa Penthouse bể bơi vô cực trên không Thủ Đức, view Landmark 81 360°',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh', district: 'TP. Thủ Đức', ward: 'Thảo Điền',
+      address: 'Đường Võ Trường Toản, Thảo Điền, TP. Thủ Đức, TP.HCM',
+      price: 68000000000, area: 340, bedrooms: 4, bathrooms: 5, floors: 42,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Dinh thự trên không Sky Villa phiên bản giới hạn chỉ 4 căn toàn tòa tháp, sở hữu bể bơi vô cực riêng 45m², sân vườn nhiệt đới trên mây và sảnh thang máy riêng tư tuyệt đối.',
+      images: [IMG.penthouseSkyPool, IMG.penthouseRiver, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'rooftop-balcony',
+      lat: 10.8065, lng: 106.7362,
+      amenities: ['Hồ bơi vô cực riêng', 'Sảnh thang máy riêng', 'Vườn trên không', 'Hầm rượu 300 chai', 'SmartHome KNX'],
+      nearby: [
+        { type: 'Giao thông', name: 'Ga Metro Thảo Điền', distance: '0.4 km' },
+        { type: 'Siêu thị', name: 'Vincom Mega Mall Thảo Điền', distance: '0.5 km' },
+        { type: 'Trường học', name: 'International School HCMC (ISHCMC)', distance: '0.6 km' }
+      ],
+      tier: 'featured', sale_status: 'available', mod: 'approved', views: 1410, clicks: 112, saves: 89
+    },
+    {
+      code: 'SL-PQ026', seller_id: 4,
+      title: 'Biệt thự nghỉ dưỡng mặt biển Phú Quốc 380m², hồ bơi ngắm hoàng hôn Bãi Trường',
+      transaction_type: 'buy', property_type: 'Condotel / Nghỉ dưỡng',
+      province: 'Kiên Giang', district: 'TP. Phú Quốc', ward: 'An Thới',
+      address: 'Bãi Trường, An Thới, TP. Phú Quốc, Kiên Giang',
+      price: 42000000000, area: 380, bedrooms: 4, bathrooms: 5, floors: 2,
+      direction: 'Tây Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Biệt thự mặt biển trực diện hoàng hôn đẹp nhất đảo Ngọc Phú Quốc. Quản lý vận hành chuẩn 5 sao quốc tế, cam kết chia sẻ lợi nhuận 85/15 và tặng 30 đêm nghỉ dưỡng mỗi năm.',
+      images: [IMG.resortPhuQuoc, IMG.villaNhaTrang, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'seaview-suite',
+      lat: 10.0252, lng: 104.0125,
+      amenities: ['Bãi biển riêng', 'Hồ bơi vô cực', 'Quản lý 5 sao', 'Bến du thuyền', 'Spa & Beach Club'],
+      nearby: [
+        { type: 'Giao thông', name: 'Sân bay Quốc tế Phú Quốc', distance: '9.5 km' },
+        { type: 'Siêu thị', name: 'Thị trấn Hoàng Hôn Sunset Town', distance: '4.2 km' },
+        { type: 'Giao thông', name: 'Cáp treo Hòn Thơm', distance: '4.5 km' }
+      ],
+      tier: 'featured', sale_status: 'available', mod: 'approved', views: 1185, clicks: 91, saves: 74
+    },
+    {
+      code: 'SL-QN027', seller_id: 4,
+      title: 'Condotel 2PN view Vịnh Hạ Long tầng 28, full nội thất 5* nhận dòng tiền ngay',
+      transaction_type: 'buy', property_type: 'Condotel / Nghỉ dưỡng',
+      province: 'Quảng Ninh', district: 'TP. Hạ Long', ward: 'Bãi Cháy',
+      address: 'Đường Hạ Long, Bãi Cháy, TP. Hạ Long, Quảng Ninh',
+      price: 4250000000, area: 74, bedrooms: 2, bathrooms: 2, floors: 28,
+      direction: 'Nam', legal_status: 'Hợp đồng mua bán',
+      description: 'Căn hộ khách sạn cao tầng nhìn trọn Vịnh di sản Hạ Long và cầu Bãi Cháy. Đang khai thác lưu trú công suất 78%/năm, thu nhập ròng 28–35 triệu/tháng.',
+      images: [IMG.condotelHaLong, IMG.bedroom, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'coastal-view',
+      lat: 20.9598, lng: 107.0432,
+      amenities: ['View Vịnh di sản', 'Bể bơi vô cực tầng mái', 'Cảng tàu du lịch', 'Sky Bar'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Sun World Ha Long Complex', distance: '0.6 km' },
+        { type: 'Giao thông', name: 'Cảng tàu khách Quốc tế Hạ Long', distance: '0.5 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Bãi Cháy', distance: '3.2 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 890, clicks: 67, saves: 52
+    },
+    {
+      code: 'SL-HN028', seller_id: 4,
+      title: 'Cho thuê sàn Văn phòng hạng A 350m² phố Tràng Tiền Hoàn Kiếm, view Hồ Gươm',
+      transaction_type: 'rent', property_type: 'Văn phòng',
+      province: 'Hà Nội', district: 'Hoàn Kiếm', ward: 'Tràng Tiền',
+      address: 'Phố Tràng Tiền, Hoàn Kiếm, Hà Nội',
+      price: 215000000, area: 350, bedrooms: 0, bathrooms: 4, floors: 14,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Sàn văn phòng hạng A chuẩn LEED Gold ngay trung tâm tài chính - ngoại giao Hoàn Kiếm. Kính hộp Low-E cách âm, trần cao 3.2m, 6 thang máy tốc độ cao Schindler, máy phát điện dự phòng 100%.',
+      images: [IMG.officeGradeA, IMG.shophouseQ1],
+      video_url: '',
+      vr360_theme: 'modern-office',
+      lat: 21.0246, lng: 105.8548,
+      amenities: ['Chuẩn xanh LEED Gold', 'Điều hòa trung tâm Chiller', '6 thang máy tốc độ cao', 'An ninh FaceID', 'Hầm 3 tầng'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Tràng Tiền Plaza & Hồ Hoàn Kiếm', distance: '0.2 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Việt Đức', distance: '1.1 km' },
+        { type: 'Giao thông', name: 'Nhà hát Lớn Hà Nội', distance: '0.3 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 760, clicks: 64, saves: 37
+    },
+    {
+      code: 'SL-HCM029', seller_id: 4,
+      title: 'Cho thuê Văn phòng hạng A 220m² Quận 1 full nội thất chuẩn tập đoàn công nghệ',
+      transaction_type: 'rent', property_type: 'Văn phòng',
+      province: 'TP. Hồ Chí Minh', district: 'Quận 1', ward: 'Bến Nghé',
+      address: 'Đường Tôn Đức Thắng, Bến Nghé, Quận 1, TP.HCM',
+      price: 165000000, area: 220, bedrooms: 0, bathrooms: 2, floors: 21,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Văn phòng setup sẵn 45 chỗ ngồi, 2 phòng họp kính cách âm, pantry bar và view trực diện sông Sài Gòn & cầu Ba Son. Vào làm việc ngay không tốn chi phí thi công.',
+      images: [IMG.officeGradeA, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'modern-office',
+      lat: 10.7812, lng: 106.7058,
+      amenities: ['Setup sẵn 45 chỗ', 'View Sông Sài Gòn', '2 phòng họp lớn', 'Lễ tân song ngữ'],
+      nearby: [
+        { type: 'Giao thông', name: 'Ga Metro Ba Son', distance: '0.2 km' },
+        { type: 'Siêu thị', name: 'Saigon Centre / Takashimaya', distance: '0.8 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 695, clicks: 58, saves: 32
+    },
+    {
+      code: 'SL-BN030', seller_id: 4,
+      title: 'Cho thuê Kho xưởng Logistics 2.500m² KCN Từ Sơn Bắc Ninh, container 40ft đỗ cửa',
+      transaction_type: 'rent', property_type: 'Kho xưởng',
+      province: 'Bắc Ninh', district: 'TP. Từ Sơn', ward: 'Đình Bảng',
+      address: 'KCN VSIP Từ Sơn, Đình Bảng, TP. Từ Sơn, Bắc Ninh',
+      price: 185000000, area: 2500, bedrooms: 0, bathrooms: 4, floors: 1,
+      direction: 'Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Nhà xưởng tiêu chuẩn quốc tế nền bê tông chịu tải 5 tấn/m², chiều cao mái 12m, 4 cửa dock leveler, trạm biến áp 560kVA và hệ thống PCCC sprinkler tự động đã nghiệm thu.',
+      images: [IMG.warehouseIndustrial, IMG.officeGradeA],
+      video_url: '',
+      vr360_theme: 'modern-office',
+      lat: 21.1125, lng: 105.9562,
+      amenities: ['4 Dock Leveler', 'PCCC tự động nghiệm thu', 'Trạm điện 560kVA', 'Sân container 40ft', 'Bảo vệ 24/7'],
+      nearby: [
+        { type: 'Giao thông', name: 'Quốc lộ 1A & Cao tốc Hà Nội - Bắc Giang', distance: '1.5 km' },
+        { type: 'Giao thông', name: 'Sân bay Nội Bài', distance: '24 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 540, clicks: 47, saves: 26
+    },
+    {
+      code: 'SL-BD031', seller_id: 4,
+      title: 'Bán Nhà xưởng & Văn phòng 1.800m² Thuận An Bình Dương, đất SKC sổ hồng riêng',
+      transaction_type: 'buy', property_type: 'Kho xưởng',
+      province: 'Bình Dương', district: 'TP. Thuận An', ward: 'Lái Thiêu',
+      address: 'Đường ĐT743, Lái Thiêu, TP. Thuận An, Bình Dương',
+      price: 32500000000, area: 1800, bedrooms: 0, bathrooms: 4, floors: 2,
+      direction: 'Tây Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Tổ hợp kho xưởng kết hợp khối văn phòng điều hành 2 tầng khang trang, khuôn viên tường rào khép kín, đường xe đầu kéo chạy 24/24. Đang có khách FDI thuê 150 triệu/tháng.',
+      images: [IMG.warehouseIndustrial, IMG.landGreen],
+      video_url: '',
+      vr360_theme: 'modern-office',
+      lat: 10.9140, lng: 106.7120,
+      amenities: ['Đất SKC sổ riêng', 'Khối văn phòng 2 tầng', 'Đường container 24/24', 'Đang có dòng tiền thuê'],
+      nearby: [
+        { type: 'Giao thông', name: 'KCN VSIP 1 Bình Dương', distance: '2.0 km' },
+        { type: 'Siêu thị', name: 'AEON Mall Canary', distance: '2.3 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 475, clicks: 39, saves: 21
+    },
+    {
+      code: 'SL-LC032', seller_id: 4,
+      title: 'Bán Homestay Villa gỗ kính Sa Pa 420m², view ruộng bậc thang & biển mây Cầu Mây',
+      transaction_type: 'buy', property_type: 'Condotel / Nghỉ dưỡng',
+      province: 'Lào Cai', district: 'TX. Sa Pa', ward: 'Cầu Mây',
+      address: 'Đường Cầu Mây, TX. Sa Pa, Lào Cai',
+      price: 13800000000, area: 420, bedrooms: 6, bathrooms: 6, floors: 2,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Boutique Homestay 6 phòng bungalow kính toàn cảnh săn mây thung lũng Mường Hoa. Đang vận hành đạt điểm 9.6/10 trên Booking & Airbnb, doanh thu trung bình 120 triệu/tháng.',
+      images: [IMG.homestaySapa, IMG.villaDalat, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'garden-terrace',
+      lat: 22.3320, lng: 103.8455,
+      amenities: ['View ruộng bậc thang', 'Sân săn mây gỗ thông', 'Lò sưởi & Bồn tắm gỗ', 'Sẵn thương hiệu 9.6★'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Nhà thờ Đá & Quảng trường Sa Pa', distance: '1.4 km' },
+        { type: 'Giao thông', name: 'Ga cáp treo Fansipan Legend', distance: '3.8 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 932, clicks: 77, saves: 68
+    },
+    {
+      code: 'SL-CT033', seller_id: 5,
+      title: 'Biệt thự Nhà vườn sinh thái Ninh Kiều Cần Thơ 350m², hồ cá Koi & vườn cây ăn trái',
+      transaction_type: 'buy', property_type: 'Biệt thự',
+      province: 'Cần Thơ', district: 'Ninh Kiều', ward: 'An Khánh',
+      address: 'Đường Nguyễn Văn Cừ nối dài, An Khánh, Ninh Kiều, Cần Thơ',
+      price: 11200000000, area: 350, bedrooms: 4, bathrooms: 4, floors: 2,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Nhà vườn kiến trúc nhiệt đới hiện đại 2 tầng mái ngói, sân gỗ rộng bên hồ cá Koi Nhật và vườn xoài, măng cụt xanh mát. Đường ô tô 8m, chỉ 7 phút ra Bến Ninh Kiều.',
+      images: [IMG.gardenCanTho, IMG.kitchen, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'villa-garden',
+      lat: 10.0315, lng: 105.7568,
+      amenities: ['Hồ cá Koi 30m²', 'Vườn cây ăn trái', 'Gara 2 ô tô', 'Đường nhựa 8m'],
+      nearby: [
+        { type: 'Trường học', name: 'Đại học Y Dược Cần Thơ', distance: '1.1 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Đại học Y Dược Cần Thơ', distance: '1.2 km' },
+        { type: 'Siêu thị', name: 'Lotte Mart Cần Thơ', distance: '2.6 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 580, clicks: 45, saves: 38
+    },
+    {
+      code: 'SL-HN034', seller_id: 5,
+      title: 'Cho thuê Phòng trọ cao cấp / Studio gác xép Đống Đa 32m², full đồ mới 100%',
+      transaction_type: 'rent', property_type: 'Phòng trọ / CCMN',
+      province: 'Hà Nội', district: 'Đống Đa', ward: 'Láng Hạ',
+      address: 'Ngõ 81 Láng Hạ, Đống Đa, Hà Nội',
+      price: 5800000, area: 32, bedrooms: 1, bathrooms: 1, floors: 4,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Phòng căn hộ dịch vụ gác xép phong cách Bắc Âu sáng thoáng, cửa sổ lớn đón nắng, đầy đủ điều hòa inverter, máy giặt riêng, tủ lạnh, bếp từ, khóa vân tay 2 lớp & hệ thống PCCC đầy đủ.',
+      images: [IMG.miniAptRental, IMG.aptStudio],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 21.0155, lng: 105.8132,
+      amenities: ['Khóa vân tay 2 lớp', 'PCCC đầy đủ', 'Máy giặt riêng', 'Thang máy', 'Không chung chủ'],
+      nearby: [
+        { type: 'Trường học', name: 'Đại học Ngoại thương & Học viện Ngoại giao', distance: '1.3 km' },
+        { type: 'Siêu thị', name: 'Vincom Center Nguyễn Chí Thanh', distance: '0.9 km' },
+        { type: 'Giao thông', name: 'Trạm xe buýt nhanh BRT Láng Hạ', distance: '0.2 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 812, clicks: 96, saves: 63
+    },
+    {
+      code: 'SL-HN035', seller_id: 5,
+      title: 'Cho thuê Phòng trọ sinh viên & NVVP Thanh Xuân 26m², ban công thoáng gần Ngã Tư Sở',
+      transaction_type: 'rent', property_type: 'Phòng trọ / CCMN',
+      province: 'Hà Nội', district: 'Thanh Xuân', ward: 'Nhân Chính',
+      address: 'Phố Quan Nhân, Nhân Chính, Thanh Xuân, Hà Nội',
+      price: 4500000, area: 26, bedrooms: 1, bathrooms: 1, floors: 3,
+      direction: 'Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Phòng trọ khép kín mới sơn sửa sạch đẹp, có sẵn giường tủ, bàn học, nóng lạnh, điều hòa, ban công phơi đồ riêng. Giờ giấc tự do, để xe tầng 1 miễn phí có camera an ninh 24/7.',
+      images: [IMG.miniAptRental, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 21.0038, lng: 105.8045,
+      amenities: ['Giờ giấc tự do', 'Để xe miễn phí', 'Camera 24/7', 'Wi-Fi cáp quang'],
+      nearby: [
+        { type: 'Trường học', name: 'ĐH Khoa học Tự nhiên & Nhân văn', distance: '1.1 km' },
+        { type: 'Siêu thị', name: 'Vincom Mega Mall Royal City', distance: '0.8 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 745, clicks: 89, saves: 57
+    },
+    {
+      code: 'SL-HCM036', seller_id: 5,
+      title: 'Cho thuê Phòng Duplex có ban công Phú Nhuận 35m², gần sân bay Tân Sơn Nhất',
+      transaction_type: 'rent', property_type: 'Phòng trọ / CCMN',
+      province: 'TP. Hồ Chí Minh', district: 'Phú Nhuận', ward: 'Phường 9',
+      address: 'Đường Hồng Hà, Phường 9, Phú Nhuận, TP.HCM',
+      price: 6900000, area: 35, bedrooms: 1, bathrooms: 1, floors: 5,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Phòng Duplex trần cao thoáng mát kề công viên Gia Định, chỉ 5 phút ra sân bay Tân Sơn Nhất. Trang bị full nội thất gỗ sồi, máy lạnh tiết kiệm điện, thang máy thẻ từ từng tầng.',
+      images: [IMG.miniAptRental, IMG.aptScandinavian],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 10.8015, lng: 106.6782,
+      amenities: ['Thang máy thẻ từ', 'Gần công viên Gia Định', 'Full nội thất gỗ sồi', 'Hầm xe rộng'],
+      nearby: [
+        { type: 'Giao thông', name: 'Sân bay Quốc tế Tân Sơn Nhất', distance: '1.5 km' },
+        { type: 'Siêu thị', name: 'Co.opmart Nguyễn Kiệm', distance: '0.6 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 623, clicks: 74, saves: 45
+    },
+    {
+      code: 'SL-HN037', seller_id: 4,
+      title: 'Bán Tòa Chung cư mini 7 tầng dòng tiền Cầu Giấy 68m², 16 phòng full khách 95tr/tháng',
+      transaction_type: 'buy', property_type: 'Phòng trọ / CCMN',
+      province: 'Hà Nội', district: 'Cầu Giấy', ward: 'Dịch Vọng Hậu',
+      address: 'Phố Trần Quốc Hoàn, Dịch Vọng Hậu, Cầu Giấy, Hà Nội',
+      price: 16500000000, area: 68, bedrooms: 16, bathrooms: 16, floors: 7,
+      direction: 'Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Tòa căn hộ dịch vụ 7 tầng có thang máy mới xây 2026, đủ giấy phép xây dựng & hệ thống PCCC thoát hiểm 2 lối đạt chuẩn. Đang kín 16/16 phòng, dòng tiền ròng 95 triệu/tháng.',
+      images: [IMG.townhouseCauGiay, IMG.miniAptRental, IMG.aptStudio],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 21.0412, lng: 105.7865,
+      amenities: ['16 phòng khép kín', 'Thang máy 450kg', 'PCCC 2 lối thoát hiểm', 'Dòng tiền 95tr/tháng'],
+      nearby: [
+        { type: 'Trường học', name: 'ĐH Sư phạm & ĐH Quốc gia Hà Nội', distance: '0.4 km' },
+        { type: 'Siêu thị', name: 'Chợ Xanh & IPH Xuân Thủy', distance: '0.5 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 910, clicks: 83, saves: 61
+    },
+    {
+      code: 'SL-HN038', seller_id: 4,
+      title: 'Căn hộ 2PN Văn Quán Hà Đông 75m², giá tốt cho gia đình trẻ, sổ đỏ chính chủ',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'Hà Nội', district: 'Hà Đông', ward: 'Văn Quán',
+      address: 'KĐT Văn Quán, Hà Đông, Hà Nội',
+      price: 3450000000, area: 75, bedrooms: 2, bathrooms: 2, floors: 11,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn hộ 2 phòng ngủ vuông vắn nhìn thẳng ra hồ Văn Quán thoáng mát quanh năm. Phí dịch vụ cực thấp, gần ga tàu điện Cát Linh - Hà Đông chỉ 400m, ngân hàng hỗ trợ vay 70%.',
+      images: [IMG.aptScandinavian, IMG.kitchen, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 20.9742, lng: 105.7885,
+      amenities: ['View hồ Văn Quán', 'Cách ga Metro 400m', 'Hầm đỗ xe rộng', 'Sân chơi trẻ em'],
+      nearby: [
+        { type: 'Giao thông', name: 'Ga tàu điện Văn Quán', distance: '0.4 km' },
+        { type: 'Trường học', name: 'Học viện Bưu chính Viễn thông & Kiến trúc', distance: '0.7 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Quân y 103', distance: '1.1 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 678, clicks: 59, saves: 46
+    },
+    {
+      code: 'SL-HCM039', seller_id: 4,
+      title: 'Căn hộ 2PN Quận 4 view trực diện Bến Nhà Rồng & Quận 1, hồ bơi tràn bờ tầng thượng',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh', district: 'Quận 4', ward: 'Phường 6',
+      address: '39 Bến Vân Đồn, Phường 6, Quận 4, TP.HCM',
+      price: 5950000000, area: 79, bedrooms: 2, bathrooms: 2, floors: 24,
+      direction: 'Tây Bắc', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn hộ trục vàng Bến Vân Đồn chỉ cách trung tâm tài chính Quận 1 đúng 1 cây cầu đi bộ. Bàn giao nội thất cao cấp, khu tiện ích tầng thượng ngắm pháo hoa tuyệt đẹp.',
+      images: [IMG.duplexHotay, IMG.bedroom, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'rooftop-balcony',
+      lat: 10.7618, lng: 106.7012,
+      amenities: ['Hồ bơi tầng thượng', 'Cách Quận 1 300m', 'Gym & BBQ Sky', 'An ninh 3 lớp'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Bitexco & Phố đi bộ Nguyễn Huệ', distance: '0.9 km' },
+        { type: 'Trường học', name: 'Đại học Luật TP.HCM', distance: '0.6 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 534, clicks: 42, saves: 31
+    },
+    {
+      code: 'SL-HCM040', seller_id: 5,
+      title: 'Nhà phố 4 tầng mới xây Gò Vấp 64m², hẻm xe hơi 6m gần CityLand Park Hills',
+      transaction_type: 'buy', property_type: 'Nhà phố',
+      province: 'TP. Hồ Chí Minh', district: 'Gò Vấp', ward: 'Phường 10',
+      address: 'Đường Phan Văn Trị, Phường 10, Gò Vấp, TP.HCM',
+      price: 7600000000, area: 64, bedrooms: 4, bathrooms: 5, floors: 4,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Nhà phố hiện đại 1 trệt 3 lầu sân thượng đúc kiên cố, gara ô tô 7 chỗ trong nhà, giếng trời đón gió tự nhiên. Tặng toàn bộ nội thất gỗ An Cường & thiết bị vệ sinh Toto.',
+      images: [IMG.townhouseVinhomes, IMG.kitchen, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'luxury-living',
+      lat: 10.8292, lng: 106.6725,
+      amenities: ['Gara ô tô trong nhà', 'Sân thượng chill', 'Hẻm nhựa 6m thông', 'Nội thất Toto'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Lotte Mart Gò Vấp', distance: '0.4 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Quân y 175', distance: '1.6 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 488, clicks: 39, saves: 29
+    },
+    {
+      code: 'SL-QN041', seller_id: 5,
+      title: 'Shophouse mặt biển Bãi Cháy Hạ Long 5 tầng 120m², kinh doanh nhà hàng & mini hotel',
+      transaction_type: 'buy', property_type: 'Shophouse',
+      province: 'Quảng Ninh', district: 'TP. Hạ Long', ward: 'Bãi Cháy',
+      address: 'Đại lộ Kỳ Quan, Bãi Cháy, TP. Hạ Long, Quảng Ninh',
+      price: 19200000000, area: 120, bedrooms: 8, bathrooms: 9, floors: 5,
+      direction: 'Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Shophouse 2 mặt tiền ngay phố đi bộ du lịch Bãi Cháy, tầng 1-2 kinh doanh nhà hàng hải sản, tầng 3-5 thiết kế 8 phòng boutique hotel đón khách quanh năm.',
+      images: [IMG.shophouseQ1, IMG.condotelHaLong],
+      video_url: '',
+      vr360_theme: 'coastal-view',
+      lat: 20.9570, lng: 107.0485,
+      amenities: ['2 mặt tiền phố đi bộ', 'Thiết kế sẵn 8 phòng', 'Cách bãi tắm 150m', 'Sổ đỏ lâu dài'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Quảng trường Sun Carnival', distance: '0.3 km' },
+        { type: 'Giao thông', name: 'Cao tốc Hạ Long - Hải Phòng', distance: '5.5 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 440, clicks: 33, saves: 24
+    },
+    {
+      code: 'SL-CT042', seller_id: 5,
+      title: 'Đất nền thổ cư Ninh Kiều Cần Thơ 100m² (5x20m), đường 15m khu dân cư trí thức',
+      transaction_type: 'buy', property_type: 'Đất nền',
+      province: 'Cần Thơ', district: 'Ninh Kiều', ward: 'An Khánh',
+      address: 'KDC 91B, An Khánh, Ninh Kiều, Cần Thơ',
+      price: 2950000000, area: 100, bedrooms: 0, bathrooms: 0, floors: 0,
+      direction: 'Đông Bắc', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Nền đất đẹp không vướng cống cột, khu dân cư hiện hữu sầm uất gần đại học và bệnh viện lớn. Thích hợp xây nhà ở định cư hoặc xây văn phòng công ty.',
+      images: [IMG.landGreen, IMG.gardenCanTho],
+      video_url: '',
+      vr360_theme: 'garden-terrace',
+      lat: 10.0280, lng: 105.7610,
+      amenities: ['Đường nhựa 15m', 'Không vướng cống cột', 'Sổ hồng thổ cư 100%'],
+      nearby: [
+        { type: 'Trường học', name: 'Đại học Cần Thơ', distance: '1.8 km' },
+        { type: 'Siêu thị', name: 'Mega Market Hưng Lợi', distance: '1.5 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 365, clicks: 30, saves: 19
+    },
+    {
+      code: 'SL-BN043', seller_id: 5,
+      title: 'Đất nền phân lô TP. Từ Sơn Bắc Ninh 95m², gần KCN VSIP & Đại học Thể dục Thể thao',
+      transaction_type: 'buy', property_type: 'Đất nền',
+      province: 'Bắc Ninh', district: 'TP. Từ Sơn', ward: 'Đình Bảng',
+      address: 'KĐT Centa City, Đình Bảng, TP. Từ Sơn, Bắc Ninh',
+      price: 3850000000, area: 95, bedrooms: 0, bathrooms: 0, floors: 0,
+      direction: 'Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Lô đất trung tâm đô thị chuẩn Singapore, hạ tầng đồng bộ công viên cây xanh, cách trung tâm Hà Nội chỉ 18 phút qua cầu Đuống / cầu Vĩnh Tuy.',
+      images: [IMG.landGreen, IMG.townhouseVinhomes],
+      video_url: '',
+      vr360_theme: 'villa-garden',
+      lat: 21.1095, lng: 105.9510,
+      amenities: ['Đô thị chuẩn Singapore', 'Điện âm nước sạch', 'Sổ đỏ trao tay'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Chợ Giầu Từ Sơn', distance: '1.4 km' },
+        { type: 'Giao thông', name: 'KCN VSIP Bắc Ninh', distance: '0.8 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 342, clicks: 27, saves: 16
+    },
+    {
+      code: 'SL-PQ044', seller_id: 5,
+      title: 'Cho thuê Shophouse Địa Trung Hải Phú Quốc 3 tầng, view pháo hoa Cầu Hôn',
+      transaction_type: 'rent', property_type: 'Shophouse',
+      province: 'Kiên Giang', district: 'TP. Phú Quốc', ward: 'An Thới',
+      address: 'Sunset Town, An Thới, TP. Phú Quốc, Kiên Giang',
+      price: 32000000, area: 145, bedrooms: 3, bathrooms: 4, floors: 3,
+      direction: 'Tây', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Shophouse phong cách Địa Trung Hải rực rỡ ngay quảng trường trung tâm, lưu lượng hàng nghìn khách du lịch mỗi tối xem show pháo hoa. Phù hợp làm cafe, lounge hoặc boutique hotel.',
+      images: [IMG.shophouseQ1, IMG.resortPhuQuoc],
+      video_url: '',
+      vr360_theme: 'seaview-suite',
+      lat: 10.0310, lng: 104.0068,
+      amenities: ['View Cầu Hôn', 'Phố lễ hội du lịch', 'Hỗ trợ 2 tháng miễn thuê'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Chợ đêm Vui Phết VUI-Fest', distance: '0.2 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 318, clicks: 29, saves: 22
+    },
+    {
+      code: 'SL-DN045', seller_id: 4,
+      title: 'Cho thuê Sàn Văn phòng 180m² trung tâm Hải Châu Đà Nẵng, view Sông Hàn & Cầu Rồng',
+      transaction_type: 'rent', property_type: 'Văn phòng',
+      province: 'Đà Nẵng', district: 'Hải Châu', ward: 'Thạch Thang',
+      address: 'Đường Trần Phú, Thạch Thang, Hải Châu, Đà Nẵng',
+      price: 62000000, area: 180, bedrooms: 0, bathrooms: 2, floors: 11,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Sàn văn phòng hạng B+ ngay trung tâm tài chính Đà Nẵng, view trực diện sông Hàn thoáng đẹp, lý tưởng cho công ty phần mềm IT, chi nhánh ngân hàng hoặc văn phòng đại diện.',
+      images: [IMG.officeGradeA, IMG.coastalDanang],
+      video_url: '',
+      vr360_theme: 'modern-office',
+      lat: 16.0745, lng: 108.2238,
+      amenities: ['View Sông Hàn', 'Internet cáp quang dự phòng', 'Hầm gửi xe 2 tầng', 'Lễ tân 24/7'],
+      nearby: [
+        { type: 'Giao thông', name: 'Cầu Sông Hàn', distance: '0.4 km' },
+        { type: 'Siêu thị', name: 'Indochina Riverside Mall', distance: '0.3 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 390, clicks: 31, saves: 18
+    },
+    {
+      code: 'SL-LC046', seller_id: 5,
+      title: 'Cho thuê Farmstay nhà gỗ 4 phòng Sa Pa ngắm thung lũng mây, hợp đồng dài hạn',
+      transaction_type: 'rent', property_type: 'Condotel / Nghỉ dưỡng',
+      province: 'Lào Cai', district: 'TX. Sa Pa', ward: 'Cầu Mây',
+      address: 'Thung lũng Mường Hoa, Cầu Mây, TX. Sa Pa, Lào Cai',
+      price: 26000000, area: 260, bedrooms: 4, bathrooms: 4, floors: 2,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Farmstay đã hoàn thiện sẵn 4 phòng ngủ view núi, khu bếp cafe gỗ kính và vườn hoa hồng cổ Sa Pa. Chỉ cần nhận bàn giao vận hành đón khách du lịch ngay.',
+      images: [IMG.homestaySapa, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'garden-terrace',
+      lat: 22.3275, lng: 103.8512,
+      amenities: ['4 phòng view núi', 'Khu cafe kính', 'Vườn hoa hồng cổ'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Trung tâm thị xã Sa Pa', distance: '2.1 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 312, clicks: 25, saves: 20
+    },
+    {
+      code: 'SL-HN047', seller_id: 4,
+      title: 'Nhà phố cổ mặt tiền Hoàn Kiếm 52m² x 5 tầng, vị trí vàng kinh doanh khách sạn Boutique',
+      transaction_type: 'buy', property_type: 'Nhà phố',
+      province: 'Hà Nội', district: 'Hoàn Kiếm', ward: 'Tràng Tiền',
+      address: 'Phố Hàng Bài, Hoàn Kiếm, Hà Nội',
+      price: 54000000000, area: 52, bedrooms: 6, bathrooms: 6, floors: 5,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Tài sản giữ tiền đẳng cấp lõi Hoàn Kiếm, cách Hồ Gươm 250m, vỉa hè rộng 4.5m. Sổ đỏ nở hậu cực đẹp, đang cho thương hiệu thời trang quốc tế thuê 140 triệu/tháng.',
+      images: [IMG.shophouseQ1, IMG.townhouseCauGiay, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'luxury-living',
+      lat: 21.0235, lng: 105.8530,
+      amenities: ['Cách Hồ Gươm 250m', 'Vỉa hè 4.5m', 'Sẵn dòng tiền 140tr/tháng'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Tràng Tiền Plaza', distance: '0.2 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Trung ương Quân đội 108', distance: '1.2 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 830, clicks: 65, saves: 47
+    },
+    {
+      code: 'SL-HP048', seller_id: 5,
+      title: 'Căn hộ 2PN Hồng Bàng Hải Phòng 72m² view sông Cấm (Chờ duyệt)',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'Hải Phòng', district: 'Hồng Bàng', ward: 'Thượng Lý',
+      address: 'Đường Hùng Vương, Thượng Lý, Hồng Bàng, Hải Phòng',
+      price: 2750000000, area: 72, bedrooms: 2, bathrooms: 2, floors: 14,
+      direction: 'Đông Nam', legal_status: 'Hợp đồng mua bán',
+      description: 'Căn hộ hiện đại gần trung tâm hành chính mới Hải Phòng, view sông Cấm thoáng mát, đầy đủ tiện ích bể bơi, gym và trường học nội khu.',
+      images: [IMG.aptScandinavian, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 20.8690, lng: 106.6680,
+      amenities: ['View sông Cấm', 'Bể bơi nội khu', 'An ninh 24/7'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Vincom Plaza Imperia', distance: '0.6 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'pending', views: 5, clicks: 0, saves: 0
     }
   ];
 
@@ -1118,13 +1649,13 @@ function seedInitialData(db) {
   `);
 
   const pickVideo = (p) => {
-    if (p.vr360_theme === 'coastal-view' || p.province === 'Đà Nẵng' && p.property_type === 'Đất nền' || p.province === 'Khánh Hòa') {
-      return p.property_type === 'Biệt thự' ? '/videos/luxury-pool-villa.mp4' : '/videos/coastal-resort.mp4';
+    if (p.vr360_theme === 'coastal-view' || p.vr360_theme === 'seaview-suite' || p.property_type === 'Condotel / Nghỉ dưỡng' || (p.province === 'Đà Nẵng' && p.property_type === 'Đất nền') || p.province === 'Khánh Hòa' || p.province === 'Kiên Giang' || p.province === 'Quảng Ninh') {
+      return p.property_type === 'Biệt thự' || p.code === 'SL-PQ026' ? '/videos/luxury-pool-villa.mp4' : '/videos/coastal-resort.mp4';
     }
     if (p.property_type === 'Biệt thự') {
       return p.code.endsWith('002') || p.code.endsWith('014') ? '/videos/luxury-pool-villa.mp4' : '/videos/villa-garden-pool.mp4';
     }
-    if (p.property_type === 'Shophouse') return '/videos/city-shophouse.mp4';
+    if (p.property_type === 'Shophouse' || p.property_type === 'Văn phòng' || p.property_type === 'Kho xưởng') return '/videos/city-shophouse.mp4';
     if (p.property_type === 'Nhà phố' || p.property_type === 'Đất nền') return '/videos/modern-townhouse.mp4';
     return p.bedrooms >= 3 ? '/videos/apartment-terrace.mp4' : '/videos/apartment-interior.mp4';
   };
