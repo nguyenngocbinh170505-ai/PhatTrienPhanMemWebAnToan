@@ -19,6 +19,7 @@ function sendViaSmtps({ host, port, user, pass, from, to, subject, html }) {
     const socket = tls.connect({
       host,
       port: Number(port) || 465,
+      family: 4,
       minVersion: 'TLSv1.2',
       servername: host
     });

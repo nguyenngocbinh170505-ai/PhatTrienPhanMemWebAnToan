@@ -59,7 +59,7 @@ function calcFengShuiQuick(birthYear, isFemale = false) {
   };
 }
 
-function postJsonHttps(urlStr, headers, payload, timeoutMs = 9000) {
+function postJsonHttps(urlStr, headers, payload, timeoutMs = 8000) {
   return new Promise((resolve, reject) => {
     const u = new URL(urlStr);
     const body = Buffer.from(JSON.stringify(payload), 'utf8');
@@ -68,6 +68,7 @@ function postJsonHttps(urlStr, headers, payload, timeoutMs = 9000) {
       port: u.port || 443,
       path: u.pathname + u.search,
       method: 'POST',
+      family: 4,
       headers: {
         'Content-Type': 'application/json',
         'Content-Length': body.length,
@@ -95,9 +96,15 @@ function postJsonHttps(urlStr, headers, payload, timeoutMs = 9000) {
   });
 }
 
-function getJsonHttps(urlStr, timeoutMs = 4500) {
+function getJsonHttps(urlStr, timeoutMs = 4000) {
   return new Promise((resolve, reject) => {
-    const req = https.get(urlStr, (res) => {
+    const u = new URL(urlStr);
+    const req = https.get({
+      hostname: u.hostname,
+      port: u.port || 443,
+      path: u.pathname + u.search,
+      family: 4
+    }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
@@ -606,8 +613,14 @@ function registerAssistantRoutes(app) {
 
     let replyText = '';
     let engine = 'htb-smart-rag';
+    let llmDiag = null;
     let showHandover = /(môi giới|mô giới|người bán|chủ nhà|người rao|gặp trực tiếp|kết nối|gọi điện|liên hệ|đặt lịch|xem nhà|thương lượng)/.test(normalizeVi(message));
     const liveWeather = await fetchLiveWeatherIfAsked(message);
+    if (liveWeather) {
+      // Do not attach random property cards when user only asked about weather
+      const isAlsoRealEstate = /(mua|thuê|bán|căn hộ|nhà phố|biệt thự|đất|shophouse|tỷ|triệu)/.test(normalizeVi(message));
+      if (!isAlsoRealEstate) searchResult.recommendations = [];
+    }
 
     try {
       const llmRes = await tryCallCloudLLM({
@@ -620,8 +633,11 @@ function registerAssistantRoutes(app) {
       if (llmRes && llmRes.reply) {
         replyText = llmRes.reply;
         engine = llmRes.engine;
+      } else if (llmRes && llmRes.llmError) {
+        llmDiag = String(llmRes.llmError).slice(0, 160);
       }
     } catch (err) {
+      llmDiag = String(err.message).slice(0, 160);
       console.warn('[Assistant] Cloud LLM fallback to built-in RAG:', err.message);
     }
 
@@ -648,6 +664,7 @@ function registerAssistantRoutes(app) {
     res.json(200, {
       reply: replyText,
       engine,
+      llm_diag: llmDiag || undefined,
       recommendations: cards,
       show_handover: showHandover,
       handover_target: targetForHandover

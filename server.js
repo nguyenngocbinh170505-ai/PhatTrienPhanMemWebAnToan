@@ -1,5 +1,6 @@
 'use strict';
 
+require('node:dns').setDefaultResultOrder('ipv4first');
 require('./src/security/env').loadEnv();
 
 const fs = require('node:fs');
