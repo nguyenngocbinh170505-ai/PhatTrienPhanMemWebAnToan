@@ -1,124 +1,397 @@
 /* ==========================================================================
-   Uiverse-Inspired Pure-CSS Micro-Components for BĐS An Toàn
-   Matched to every interactive control in the oxblood-grey architectural system.
-   Zero external dependencies · GPU-composited transforms · Reduced-motion safe.
+   Uiverse.io-Inspired Lively Pure-CSS Components for BĐS An Toàn
+   - Primary (.btn-accent): Icon-Orb Expanding Wave Pill CTA
+   - Action (.btn-primary): 3D Sculpted Push-Button with Sheen Sweep & Live Beacon
+   - Secondary (.btn-outline): Rising Curtain Invert Pill with Icon Orb
+   - Danger (.btn-danger / .btn-danger-soft): Crimson Flood Pill with Beacon Dot
+   - Icon Controls: Ringing Bell, Morphing Hamburger-to-X, Mechanical Toggle,
+     Custom Checkmark Checkbox, Focus-Underline Search, Architectural Loader
+   Zero external deps · GPU-composited · Reduced-motion safe.
    ========================================================================== */
 
-/* 1. Sliding Shutter Fill Primary Buttons (.btn-accent, .btn-primary, .btn-emerald, .btn-danger) */
-.btn-accent,
-.btn-primary,
-.btn-emerald,
-.btn-danger {
+/* Shared Lively Pill Geometry for All Buttons */
+.btn {
+  border-radius: 9999px;
   overflow: hidden;
   isolation: isolate;
+  padding: 0 22px;
+  gap: 10px;
+  font-weight: 600;
+  transition:
+    transform 180ms var(--ease-out),
+    background-color 220ms var(--ease-out),
+    border-color 220ms var(--ease-out),
+    color 220ms var(--ease-out),
+    box-shadow 220ms var(--ease-out);
 }
 
-.btn-accent > *,
-.btn-primary > *,
-.btn-emerald > *,
-.btn-danger > * {
+.btn > * {
   position: relative;
-  z-index: 1;
+  z-index: 2;
 }
 
-.btn-accent::before,
-.btn-primary::before,
-.btn-emerald::before,
+.btn-lg {
+  height: 52px;
+  padding: 0 10px 0 26px;
+  font-size: 0.96875rem;
+  gap: 14px;
+}
+
+.btn-lg:not(:has(.btn-orb)) {
+  padding: 0 28px;
+}
+
+.btn-sm {
+  height: 38px;
+  padding: 0 16px;
+  font-size: 0.85rem;
+  gap: 8px;
+}
+
+/* Signature Uiverse Circular Icon Orb inside Buttons */
+.btn-orb {
+  position: relative;
+  z-index: 2;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition:
+    transform 280ms var(--ease-out),
+    background-color 220ms var(--ease-out),
+    color 220ms var(--ease-out);
+}
+
+.btn-orb svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 280ms var(--ease-out);
+}
+
+.btn-sm .btn-orb,
+.nav-post-cta .btn-orb,
+.btn-search-main .btn-orb {
+  width: 28px;
+  height: 28px;
+}
+
+.nav-post-cta,
+.btn-search-main {
+  padding: 0 8px 0 18px;
+}
+
+/* 1. PRIMARY CTA (.btn-accent): Uiverse Icon-Orb Expanding Ink Wave Pill */
+.btn-accent {
+  background: var(--accent);
+  color: #FFFFFF;
+  border: 1.5px solid #5E0C10;
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 20px -6px rgba(130, 19, 24, 0.45);
+}
+
+.btn-accent .btn-orb {
+  background: #FFFFFF;
+  color: var(--accent);
+}
+
+/* Expanding circular wave erupting from right icon orb */
+.btn-accent::before {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--primary);
+  transform: translateY(-50%) scale(0.2);
+  opacity: 0;
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 420ms var(--ease-out), opacity 180ms ease;
+}
+
+/* Subtle diagonal sheen glide */
+.btn-accent::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.24) 50%, transparent 70%);
+  transform: translateX(-130%);
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 520ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-accent:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: var(--primary);
+    box-shadow:
+      inset 0 -3px 0 rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      0 14px 28px -8px rgba(20, 20, 19, 0.48);
+  }
+  .btn-accent:hover:not(:disabled)::before {
+    opacity: 1;
+    transform: translateY(-50%) scale(16);
+  }
+  .btn-accent:hover:not(:disabled)::after {
+    transform: translateX(130%);
+  }
+  .btn-accent:hover:not(:disabled) .btn-orb {
+    background: var(--accent);
+    color: #FFFFFF;
+    transform: scale(1.08) rotate(-45deg);
+  }
+  .btn-accent:hover:not(:disabled) .btn-orb svg {
+    transform: translateX(1px);
+  }
+}
+
+.btn-accent:active:not(:disabled) {
+  transform: translateY(2px) scale(0.97);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.35),
+    0 2px 6px -2px rgba(20, 20, 19, 0.35);
+}
+
+/* 2. ACTION BUTTON (.btn-primary): Uiverse 3D Sculpted Push-Button + Live Beacon + Sweep */
+.btn-primary {
+  background: var(--primary);
+  color: #FFFFFF;
+  border: 1.5px solid #000000;
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 8px 18px -6px rgba(20, 20, 19, 0.42);
+}
+
+.btn-primary .btn-orb {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform: translateX(-101%);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 300ms var(--ease-out);
+}
+
+/* Live pulsing seal beacon on Navbar CTA */
+@keyframes uiBeaconPulse {
+  0% { box-shadow: 0 0 0 0 rgba(235, 64, 70, 0.7); }
+  70% { box-shadow: 0 0 0 7px rgba(235, 64, 70, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(235, 64, 70, 0); }
+}
+
+.btn-seal-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #F0484E;
+  flex-shrink: 0;
+  animation: uiBeaconPulse 2.4s ease-out infinite;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: #5E0C10;
+    box-shadow:
+      inset 0 -3px 0 rgba(0, 0, 0, 0.32),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22),
+      0 14px 26px -8px rgba(130, 19, 24, 0.5);
+  }
+  .btn-primary:hover:not(:disabled)::before {
+    transform: translateX(0);
+  }
+  .btn-primary:hover:not(:disabled) .btn-orb {
+    background: #FFFFFF;
+    color: var(--accent);
+    transform: scale(1.08) rotate(-45deg);
+  }
+  .btn-primary:hover:not(:disabled) .btn-seal-dot {
+    background: #FFFFFF;
+  }
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* 3. SECONDARY BUTTON (.btn-outline): Uiverse Rising Curtain Invert Pill */
+.btn-outline {
+  background: #FFFFFF;
+  color: var(--primary);
+  border: 1.5px solid var(--primary);
+  box-shadow:
+    inset 0 -2px 0 rgba(20, 20, 19, 0.1),
+    0 6px 14px -6px rgba(20, 20, 19, 0.16);
+}
+
+.btn-outline .btn-orb {
+  background: var(--bg-canvas);
+  color: var(--primary);
+}
+
+.btn-outline::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--primary);
+  transform: translateY(102%);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 280ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover:not(:disabled) {
+    color: #FFFFFF;
+    border-color: var(--primary);
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 -3px 0 rgba(0, 0, 0, 0.35),
+      0 14px 24px -10px rgba(20, 20, 19, 0.38);
+  }
+  .btn-outline:hover:not(:disabled)::before {
+    transform: translateY(0);
+  }
+  .btn-outline:hover:not(:disabled) .btn-orb {
+    background: var(--accent);
+    color: #FFFFFF;
+    transform: scale(1.08) rotate(-45deg);
+  }
+}
+
+.btn-outline:active:not(:disabled) {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: inset 0 2px 4px rgba(20, 20, 19, 0.2);
+}
+
+/* 4. EMERALD & DANGER BUTTONS: Lively Curtain Flood Pills */
+.btn-emerald {
+  background: var(--emerald);
+  color: #FFFFFF;
+  border: 1.5px solid #143827;
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.24),
+    0 8px 18px -6px rgba(28, 75, 54, 0.4);
+}
+
+.btn-emerald::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--emerald-text);
+  transform: translateY(102%);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 260ms var(--ease-out);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #FFFFFF;
+  border: 1.5px solid #630F13;
+  box-shadow:
+    inset 0 -3px 0 rgba(0, 0, 0, 0.25),
+    0 8px 18px -6px rgba(148, 27, 32, 0.42);
+}
+
 .btn-danger::before {
   content: '';
   position: absolute;
   inset: 0;
+  background: #6E1115;
+  transform: translateY(102%);
   z-index: 0;
-  transform: scaleX(0);
-  transform-origin: right center;
-  transition: transform 240ms var(--ease-out);
   pointer-events: none;
+  transition: transform 260ms var(--ease-out);
 }
 
-.btn-accent::before { background: var(--primary); }
-.btn-primary::before { background: var(--accent); }
-.btn-emerald::before { background: var(--emerald-text); }
-.btn-danger::before { background: #6E1115; }
-
-@media (hover: hover) and (pointer: fine) {
-  .btn-accent:hover:not(:disabled)::before,
-  .btn-primary:hover:not(:disabled)::before,
-  .btn-emerald:hover:not(:disabled)::before,
-  .btn-danger:hover:not(:disabled)::before {
-    transform: scaleX(1);
-    transform-origin: left center;
-  }
-  .btn-accent:hover:not(:disabled) {
-    border-color: var(--primary);
-  }
-  .btn-primary:hover:not(:disabled) {
-    border-color: #660E12;
-  }
+.btn-danger-soft {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1.5px solid var(--danger-border);
+  box-shadow: 0 4px 10px -4px rgba(148, 27, 32, 0.16);
 }
 
-/* 2. Architectural Corner-Bracket Outline Buttons (.btn-outline) */
-.btn-outline {
-  overflow: visible;
-}
-
-.btn-outline::before,
-.btn-outline::after {
-  content: '';
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 160ms var(--ease-out), transform 200ms var(--ease-out);
-}
-
-.btn-outline::before {
-  top: -1px;
-  left: -1px;
-  border-top: 2px solid var(--accent);
-  border-left: 2px solid var(--accent);
-  transform: translate(3px, 3px);
-}
-
-.btn-outline::after {
-  right: -1px;
-  bottom: -1px;
-  border-right: 2px solid var(--accent);
-  border-bottom: 2px solid var(--accent);
-  transform: translate(-3px, -3px);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn-outline:hover:not(:disabled)::before,
-  .btn-outline:hover:not(:disabled)::after {
-    opacity: 1;
-    transform: translate(0, 0);
-  }
-}
-
-/* 3. Alert Indicator Dot on Soft Danger Buttons (.btn-danger-soft) */
 .btn-danger-soft::before {
   content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+  position: absolute;
+  inset: 0;
   background: var(--danger);
-  flex-shrink: 0;
-  transition: transform 160ms var(--ease-out);
+  transform: translateY(102%);
+  z-index: 0;
+  pointer-events: none;
+  transition: transform 260ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .btn-emerald:hover:not(:disabled),
+  .btn-danger:hover:not(:disabled),
+  .btn-danger-soft:hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+  .btn-emerald:hover:not(:disabled)::before,
+  .btn-danger:hover:not(:disabled)::before,
   .btn-danger-soft:hover:not(:disabled)::before {
-    transform: scale(1.3);
+    transform: translateY(0);
+  }
+  .btn-danger-soft:hover:not(:disabled) {
+    color: #FFFFFF;
+    border-color: var(--danger);
   }
 }
 
-/* 4. Ringing Bell Micro-Interaction (#btnOpenSavedSearches) */
+/* 5. Lively Circular Icon Buttons (Bell & Mobile Menu) */
+.icon-btn {
+  border-radius: 9999px;
+  border: 1.5px solid var(--border-strong);
+  box-shadow:
+    inset 0 -2px 0 rgba(20, 20, 19, 0.08),
+    0 4px 10px -4px rgba(20, 20, 19, 0.14);
+  transition:
+    transform 180ms var(--ease-out),
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover {
+    background: var(--primary);
+    color: #FFFFFF;
+    border-color: var(--primary);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 18px -6px rgba(20, 20, 19, 0.35);
+  }
+}
+
+.icon-btn:active {
+  transform: translateY(1px) scale(0.94);
+}
+
 @keyframes uiBellRing {
   0% { transform: rotate(0deg); }
-  22% { transform: rotate(14deg); }
-  48% { transform: rotate(-11deg); }
-  74% { transform: rotate(6deg); }
+  20% { transform: rotate(16deg); }
+  45% { transform: rotate(-13deg); }
+  70% { transform: rotate(8deg); }
   100% { transform: rotate(0deg); }
 }
 
@@ -128,11 +401,11 @@
 
 @media (hover: hover) and (pointer: fine) {
   #btnOpenSavedSearches:hover svg {
-    animation: uiBellRing 420ms var(--ease-out) 1;
+    animation: uiBellRing 440ms var(--ease-out) 1;
   }
 }
 
-/* 5. Morphing Hamburger-to-X Mobile Toggle (.ui-burger) */
+/* 6. Morphing Hamburger-to-X Mobile Toggle (.ui-burger) */
 .ui-burger {
   position: relative;
   width: 18px;
@@ -145,11 +418,11 @@
 .ui-burger-bar {
   display: block;
   width: 100%;
-  height: 1.8px;
+  height: 2px;
   background: currentColor;
-  border-radius: 1px;
+  border-radius: 2px;
   transform-origin: center;
-  transition: transform 200ms var(--ease-out), opacity 140ms ease;
+  transition: transform 220ms var(--ease-out), opacity 140ms ease;
 }
 
 .nav-mobile-toggle[aria-expanded="true"] .ui-burger-bar:nth-child(1) {
@@ -165,60 +438,49 @@
   transform: translateY(-6px) rotate(-45deg);
 }
 
-/* 6. Focus-Underline Search Input (.nav-search) */
-.nav-search::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: center;
-  transition: transform 200ms var(--ease-out);
-  pointer-events: none;
-}
-
-.nav-search:focus-within::after {
-  transform: scaleX(1);
+/* 7. Uiverse Focus-Underline Pill Search Bar */
+.nav-search input {
+  border-radius: 9999px;
+  border-width: 1.5px;
+  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), background-color 180ms ease;
 }
 
 .nav-search:focus-within .nav-search-ico {
   color: var(--accent);
 }
 
-/* 7. Custom Drawn-Checkmark Checkbox (.auth-check-row input[type="checkbox"]) */
+/* 8. Uiverse Custom Drawn-Checkmark Checkbox */
 .auth-check-row input[type="checkbox"] {
   -webkit-appearance: none;
   appearance: none;
   position: relative;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 1.5px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: 5px;
   background: var(--surface);
-  transition: background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 160ms var(--ease-out), box-shadow 180ms ease;
 }
 
 .auth-check-row input[type="checkbox"]::after {
   content: '';
   position: absolute;
-  left: 5px;
-  top: 1.5px;
+  left: 6px;
+  top: 2px;
   width: 5px;
-  height: 9px;
+  height: 10px;
   border-right: 2px solid #FFFFFF;
   border-bottom: 2px solid #FFFFFF;
   opacity: 0;
-  transform: rotate(45deg) scale(0.6);
-  transition: opacity 130ms var(--ease-out), transform 160ms var(--ease-out);
+  transform: rotate(45deg) scale(0.5);
+  transition: opacity 140ms var(--ease-out), transform 200ms var(--ease-out);
 }
 
 .auth-check-row input[type="checkbox"]:checked {
   background: var(--accent);
   border-color: var(--accent);
+  box-shadow: 0 4px 10px -3px rgba(130, 19, 24, 0.45);
 }
 
 .auth-check-row input[type="checkbox"]:checked::after {
@@ -227,45 +489,47 @@
 }
 
 .auth-check-row input[type="checkbox"]:active {
-  transform: scale(0.92);
+  transform: scale(0.9);
 }
 
-/* 8. Mechanical Status Toggle Switch (.ui-switch-btn) on Dark Verification Band */
+/* 9. Uiverse Mechanical Pill Toggle Switch (.ui-switch-btn) on 3D Shader Band */
 .ui-switch-btn {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: var(--radius-sm);
-  padding: 7px 12px;
-  color: #EDEDEC;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: 9999px;
+  padding: 7px 14px 7px 9px;
+  color: #FFFFFF;
   font-family: var(--font-body);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out);
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ui-switch-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.42);
+    transform: translateY(-1px);
   }
 }
 
 .ui-switch-btn:active {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .ui-switch-track {
   position: relative;
-  width: 30px;
-  height: 16px;
-  border-radius: 2px;
+  width: 36px;
+  height: 20px;
+  border-radius: 9999px;
   background: var(--accent);
-  transition: background-color 180ms var(--ease-out);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: background-color 200ms var(--ease-out);
   flex-shrink: 0;
 }
 
@@ -273,12 +537,13 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 1px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
   background: #FFFFFF;
-  transform: translateX(14px);
-  transition: transform 200ms var(--ease-out);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+  transform: translateX(16px);
+  transition: transform 220ms var(--ease-out);
 }
 
 .ui-switch-btn[aria-pressed="true"] .ui-switch-track {
@@ -289,13 +554,20 @@
   transform: translateX(0);
 }
 
-/* 9. Tactile Raised Segmented Control (.seg-tab) & Architectural Loading Ring (.ui-loader) */
+/* 10. Pill Segmented Switch & Architectural Loading Ring */
+.auth-mode-tabs,
+.seg-tabs {
+  border-radius: 9999px;
+  padding: 5px;
+}
+
 .seg-tab {
-  position: relative;
+  border-radius: 9999px;
+  transition: background-color 180ms var(--ease-out), color 180ms ease, box-shadow 180ms ease, transform 160ms var(--ease-out);
 }
 
 .seg-tab.active {
-  box-shadow: 0 1px 3px rgba(20, 20, 19, 0.12);
+  box-shadow: 0 3px 8px -2px rgba(20, 20, 19, 0.16);
 }
 
 .ui-loading-row {
@@ -311,28 +583,32 @@
 }
 
 .ui-loader {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  border: 2px solid var(--border);
+  border: 2.5px solid var(--border);
   border-top-color: var(--accent);
   animation: uiSpin 650ms linear infinite;
   flex-shrink: 0;
 }
 
-/* Reduced Motion Overrides */
+/* Reduced Motion Accessibility */
 @media (prefers-reduced-motion: reduce) {
   .btn-accent::before,
+  .btn-accent::after,
   .btn-primary::before,
+  .btn-outline::before,
   .btn-emerald::before,
   .btn-danger::before,
-  .btn-outline::before,
-  .btn-outline::after,
-  .nav-search::after,
+  .btn-danger-soft::before,
+  .btn-orb,
+  .btn-orb svg,
   .ui-burger-bar,
   .ui-switch-thumb {
     transition: opacity 150ms ease;
+    transform: none !important;
   }
+  .btn-seal-dot,
   #btnOpenSavedSearches:hover svg,
   .ui-loader {
     animation: none;
