@@ -345,6 +345,13 @@ function initDatabase() {
       resend_after INTEGER NOT NULL,
       created_at INTEGER NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS waf_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      enabled INTEGER NOT NULL DEFAULT 1,
+      rules_json TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
   `);
 
   const userCount = dbInstance.prepare('SELECT COUNT(*) AS c FROM users').get().c;

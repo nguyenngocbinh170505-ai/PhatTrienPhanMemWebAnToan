@@ -3,17 +3,97 @@
 const { getDb } = require('../db/database');
 const { logSecurityEvent } = require('./siem');
 
+const DEFAULT_RULES_STATE = {
+  sqli: true,
+  xss: true,
+  pathTraversal: true,
+  cmdInjection: true,
+  ssrf: true
+};
+
 const WAF_CONFIG = {
   enabled: true,
-  rules: {
-    sqli: true,
-    xss: true,
-    pathTraversal: true,
-    cmdInjection: true,
-    ssrf: true
-  },
-  mode: 'cloud-hybrid'
+  rules: { ...DEFAULT_RULES_STATE },
+  mode: 'cloud-hybrid',
+  autoBanThreshold: Number(process.env.WAF_AUTOBAN_THRESHOLD || 10),
+  autoBanWindowMs: 10 * 60 * 1000,
+  autoBanDurationMs: 60 * 60 * 1000
 };
+
+let wafLoadedFromDb = false;
+
+function loadWafConfigFromDb() {
+  try {
+    const db = getDb();
+    const row = db.prepare('SELECT enabled, rules_json FROM waf_settings WHERE id = 1').get();
+    if (row) {
+      WAF_CONFIG.enabled = Boolean(row.enabled);
+      const parsed = JSON.parse(row.rules_json || '{}');
+      for (const k of Object.keys(DEFAULT_RULES_STATE)) {
+        if (typeof parsed[k] === 'boolean') WAF_CONFIG.rules[k] = parsed[k];
+      }
+    } else {
+      db.prepare('INSERT OR IGNORE INTO waf_settings (id, enabled, rules_json, updated_at) VALUES (1, ?, ?, ?)')
+        .run(WAF_CONFIG.enabled ? 1 : 0, JSON.stringify(WAF_CONFIG.rules), Date.now());
+    }
+    wafLoadedFromDb = true;
+  } catch (_) {
+    // Fallback to in-memory defaults if DB not initialized yet
+  }
+  return WAF_CONFIG;
+}
+
+function saveWafConfigToDb() {
+  try {
+    const db = getDb();
+    db.prepare(`
+      INSERT INTO waf_settings (id, enabled, rules_json, updated_at)
+      VALUES (1, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled, rules_json = excluded.rules_json, updated_at = excluded.updated_at
+    `).run(WAF_CONFIG.enabled ? 1 : 0, JSON.stringify(WAF_CONFIG.rules), Date.now());
+    wafLoadedFromDb = true;
+  } catch (err) {
+    console.error('[WAF] Failed to persist WAF config:', err.message);
+  }
+}
+
+function maybeAutoBanIp(ip, triggerEvent = 'WAF_VIOLATION') {
+  if (!ip) return false;
+  const threshold = Number(process.env.WAF_AUTOBAN_THRESHOLD || WAF_CONFIG.autoBanThreshold || 10);
+  if (threshold <= 0) return false;
+  try {
+    const db = getDb();
+    const since = Date.now() - WAF_CONFIG.autoBanWindowMs;
+    const row = db.prepare(`
+      SELECT COUNT(*) AS cnt FROM security_events
+      WHERE ip_address = ? AND created_at >= ? AND event_type != 'IP_BLOCKED' AND event_type != 'IP_AUTO_BANNED'
+    `).get(ip, since);
+
+    if (row && row.cnt >= threshold) {
+      const expiresAt = Date.now() + WAF_CONFIG.autoBanDurationMs;
+      const reason = `Tự động chặn (Auto-Ban): ${row.cnt} vi phạm bảo mật (${triggerEvent}) trong 10 phút`;
+      db.prepare(`
+        INSERT INTO blocked_ips (ip_address, reason, expires_at, created_by, created_at)
+        VALUES (?, ?, ?, 'waf-autoban', ?)
+        ON CONFLICT(ip_address) DO UPDATE SET reason = excluded.reason, expires_at = excluded.expires_at, created_by = 'waf-autoban'
+      `).run(ip, reason, expiresAt, Date.now());
+      logSecurityEvent({
+        eventType: 'IP_AUTO_BANNED',
+        severity: 'CRITICAL',
+        ip,
+        method: 'SYSTEM',
+        path: '/waf/autoban',
+        ruleMatched: 'WAF-AUTOBAN-001',
+        payloadSample: reason,
+        actionTaken: 'AUTO_BANNED_1H'
+      });
+      return true;
+    }
+  } catch (err) {
+    console.error('[WAF] Auto-ban check error:', err.message);
+  }
+  return false;
+}
 
 const RULES = [
   {
@@ -90,6 +170,8 @@ function inspectValues(obj, depth = 0, out = []) {
 }
 
 function wafMiddleware(req, res, next) {
+  if (!wafLoadedFromDb) loadWafConfigFromDb();
+
   // 1. Check IP Blocklist (Slide 7: Kiểm soát IP đáng nghi)
   const blocked = isIpBlocked(req.clientIp);
   if (blocked) {
@@ -142,11 +224,13 @@ function wafMiddleware(req, res, next) {
           payloadSample: sample.slice(0, 220),
           actionTaken: 'BLOCKED_403'
         });
+        const autoBanned = maybeAutoBanIp(req.clientIp, rule.eventType);
         return res.json(403, {
           error: `Yêu cầu bị chặn bởi WAF (${rule.id} - ${rule.eventType}): Phát hiện mẫu tấn công nguy hiểm.`,
           waf_blocked: true,
           waf_rule: rule.id,
-          event_type: rule.eventType
+          event_type: rule.eventType,
+          auto_banned: autoBanned
         });
       }
     }
@@ -155,4 +239,4 @@ function wafMiddleware(req, res, next) {
   next();
 }
 
-module.exports = { wafMiddleware, WAF_CONFIG, RULES, isIpBlocked };
+module.exports = { wafMiddleware, WAF_CONFIG, RULES, isIpBlocked, loadWafConfigFromDb, saveWafConfigToDb, maybeAutoBanIp };

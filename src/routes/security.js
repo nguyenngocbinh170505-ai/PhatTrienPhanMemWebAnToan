@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { getDb } = require('../db/database');
 const { requirePermission } = require('../security/auth');
-const { WAF_CONFIG, RULES } = require('../security/waf');
+const { WAF_CONFIG, RULES, loadWafConfigFromDb, saveWafConfigToDb } = require('../security/waf');
 const { getRateLimitStats } = require('../security/rateLimit');
 const { detectAnomalies, logAudit } = require('../security/siem');
 const { createBackup, listBackups, verifyBackupIntegrity, restoreBackup, getBackupFilePath } = require('../security/backup');
@@ -84,6 +84,12 @@ function registerSecurityRoutes(app) {
       ORDER BY count DESC
     `).all();
 
+    loadWafConfigFromDb();
+    const extDeps = Object.keys(pkg.dependencies || {});
+    const minNodeMajor = parseInt(String(pkg.engines?.node || '22').replace(/[^\d]/g, ''), 10) || 22;
+    const currentNodeMajor = parseInt(process.versions.node.split('.')[0], 10) || 0;
+    const nodeCompliant = currentNodeMajor >= minNodeMajor;
+
     res.json(200, {
       waf: {
         ...WAF_CONFIG,
@@ -94,10 +100,13 @@ function registerSecurityRoutes(app) {
         appName: pkg.name,
         appVersion: pkg.version,
         nodeVersion: process.version,
+        nodeEngineRequired: pkg.engines?.node || '>=22.0.0',
+        nodeEngineCompliant: nodeCompliant,
         platform: process.platform,
         uptimeSeconds: Math.floor(process.uptime()),
-        externalDependenciesCount: Object.keys(pkg.dependencies || {}).length,
-        knownVulnerabilities: 0,
+        externalDependenciesCount: extDeps.length,
+        dependencyAuditStatus: extDeps.length === 0 ? 'zero-external-dependencies' : 'manual-audit-required',
+        knownVulnerabilities: extDeps.length === 0 && nodeCompliant ? 0 : null,
         httpsMode: req.isSecure ? 'HTTPS (TLS Active)' : 'HTTP + HTTPS Dual Server Ready',
         lastPatchCheck: new Date().toISOString()
       },
@@ -111,23 +120,25 @@ function registerSecurityRoutes(app) {
     });
   });
 
-  // Toggle WAF or individual WAF rules
+  // Toggle WAF or individual WAF rules (persisted in SQLite)
   app.patch('/api/admin/security/waf', requirePermission('admin:security'), (req, res) => {
+    loadWafConfigFromDb();
     if (typeof req.body.enabled === 'boolean') WAF_CONFIG.enabled = req.body.enabled;
     if (req.body.rules && typeof req.body.rules === 'object') {
       for (const k of Object.keys(WAF_CONFIG.rules)) {
         if (typeof req.body.rules[k] === 'boolean') WAF_CONFIG.rules[k] = req.body.rules[k];
       }
     }
+    saveWafConfigToDb();
     logAudit({
       user: req.user,
       action: 'WAF_CONFIG_CHANGED',
       resource: '/api/admin/security/waf',
       severity: 'HIGH',
       ip: req.clientIp,
-      details: JSON.stringify(WAF_CONFIG)
+      details: JSON.stringify({ enabled: WAF_CONFIG.enabled, rules: WAF_CONFIG.rules })
     });
-    res.json(200, { waf: WAF_CONFIG, message: 'Đã cập nhật cấu hình Tường lửa Ứng dụng Web (WAF).' });
+    res.json(200, { waf: WAF_CONFIG, message: 'Đã cập nhật và lưu bền vững cấu hình Tường lửa Ứng dụng Web (WAF).' });
   });
 
   // Manage IP Blocklist
@@ -189,6 +200,15 @@ function registerSecurityRoutes(app) {
   app.get('/api/admin/security/backups/:id/download', requirePermission('admin:backup'), (req, res) => {
     const found = getBackupFilePath(req.params.id);
     if (!found) return res.json(404, { error: 'Không tìm thấy tệp sao lưu.' });
+    logAudit({
+      user: req.user,
+      action: 'BACKUP_DOWNLOADED',
+      resource: `/api/admin/security/backups/${req.params.id}/download`,
+      severity: 'WARN',
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'],
+      details: `Tải bản sao lưu ngoại tuyến ${found.entry.filename}`
+    });
     const data = fs.readFileSync(found.filePath);
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/octet-stream');

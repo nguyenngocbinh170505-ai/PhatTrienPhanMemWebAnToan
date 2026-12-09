@@ -1,8 +1,9 @@
 'use strict';
 
 const { getDb, createNotification } = require('../db/database');
-const { requirePermission, ROLE_PERMISSIONS, sanitizeUser } = require('../security/auth');
-const { cleanString, toSafeNumber } = require('../security/validator');
+const { requirePermission, requireAnyPermission, ROLE_PERMISSIONS, STAFF_ROLES, sanitizeUser } = require('../security/auth');
+const { generateSecret, getOtpAuthUri } = require('../security/totp');
+const { cleanString, toSafeNumber, escapeHtml } = require('../security/validator');
 const { logAudit } = require('../security/siem');
 const { hydrateProperty } = require('./properties');
 
@@ -145,8 +146,8 @@ function registerAdminRoutes(app) {
     res.json(200, { message: 'Đã xử lý báo cáo vi phạm thành công.' });
   });
 
-  // User Management, RBAC & eKYC Verification
-  app.get('/api/admin/users', requirePermission('admin:panel'), (req, res) => {
+  // User Management, RBAC & eKYC Verification (Least Privilege: restrict to Admin & Moderator eKYC)
+  app.get('/api/admin/users', requireAnyPermission(['admin:users', 'admin:ekyc_review']), (req, res) => {
     const db = getDb();
     const rows = db.prepare('SELECT * FROM users ORDER BY id ASC').all().map(sanitizeUser);
     res.json(200, { items: rows, roleMatrix: ROLE_PERMISSIONS });
@@ -163,17 +164,49 @@ function registerAdminRoutes(app) {
     const target = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
     if (!target) return res.json(404, { error: 'Không tìm thấy người dùng.' });
 
-    // Enforce MFA if promoting to staff role
-    db.prepare('UPDATE users SET role = ?, last_access_review_at = ? WHERE id = ?').run(newRole, Date.now(), id);
+    // Enforce mandatory MFA/2FA immediately when promoting to admin/staff role
+    let mfaEnforced = false;
+    let mfaSecret = target.mfa_secret || '';
+    if (STAFF_ROLES.includes(newRole) && (!target.mfa_enabled || !target.mfa_secret)) {
+      mfaSecret = target.mfa_secret || generateSecret();
+      mfaEnforced = true;
+      db.prepare('UPDATE users SET role = ?, mfa_enabled = 1, mfa_secret = ?, last_access_review_at = ? WHERE id = ?')
+        .run(newRole, mfaSecret, Date.now(), id);
+      createNotification({
+        userId: id,
+        category: 'security',
+        title: `🔐 Đã bật bắt buộc MFA/2FA cho vai trò ${newRole.toUpperCase()}`,
+        body: 'Tài khoản của bạn vừa được phân quyền quản trị/nhân viên. Xác thực 2FA TOTP đã được tự động kích hoạt theo chính sách an toàn.',
+        linkView: 'explore'
+      });
+      logAudit({
+        user: req.user,
+        action: 'MFA_ENFORCED_ON_PROMOTION',
+        resource: `/api/admin/users/${id}/role`,
+        severity: 'HIGH',
+        ip: req.clientIp,
+        details: `Tự động kích hoạt bắt buộc MFA/2FA khi nâng quyền ${target.email} lên ${newRole}`
+      });
+    } else {
+      db.prepare('UPDATE users SET role = ?, last_access_review_at = ? WHERE id = ?').run(newRole, Date.now(), id);
+    }
+
     logAudit({
       user: req.user,
       action: 'RBAC_ROLE_CHANGED',
       resource: `/api/admin/users/${id}/role`,
       severity: 'HIGH',
       ip: req.clientIp,
-      details: `Đổi vai trò ${target.email}: ${target.role} -> ${newRole}`
+      details: `Đổi vai trò ${target.email}: ${target.role} -> ${newRole}${mfaEnforced ? ' (Bắt buộc bật MFA)' : ''}`
     });
-    res.json(200, { message: `Đã cập nhật vai trò cho ${target.email} thành ${newRole}.` });
+    res.json(200, {
+      message: mfaEnforced
+        ? `Đã cập nhật vai trò cho ${target.email} thành ${newRole} và tự động kích hoạt bắt buộc MFA/2FA.`
+        : `Đã cập nhật vai trò cho ${target.email} thành ${newRole}.`,
+      mfa_enforced: mfaEnforced,
+      mfa_secret: mfaEnforced ? mfaSecret : undefined,
+      otpauth_uri: mfaEnforced ? getOtpAuthUri(target.email, mfaSecret) : undefined
+    });
   });
 
   app.patch('/api/admin/users/:id/status', requirePermission('admin:users'), (req, res) => {
@@ -233,7 +266,8 @@ function registerAdminRoutes(app) {
     const content = cleanString(req.body.content, 5000);
     if (title.length < 8 || content.length < 20) return res.json(400, { error: 'Tiêu đề và nội dung bài viết quá ngắn.' });
 
-    const svg = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><rect width="800" height="450" fill="#102C28"/><text x="48" y="230" font-family="Segoe UI, Arial" font-size="28" font-weight="700" fill="#E3B867">${category}</text></svg>`);
+    const safeCategory = escapeHtml(category);
+    const svg = 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450"><rect width="800" height="450" fill="#102C28"/><text x="48" y="230" font-family="Segoe UI, Arial" font-size="28" font-weight="700" fill="#E3B867">${safeCategory}</text></svg>`);
     db.prepare(`
       INSERT INTO news_articles (title, category, summary, content, cover_image, author, views, published_at)
       VALUES (?, ?, ?, ?, ?, ?, 0, ?)
@@ -251,6 +285,7 @@ function registerAdminRoutes(app) {
     const targetUrl = cleanString(req.body.target_url || '#home', 120);
     if (!title) return res.json(400, { error: 'Vui lòng nhập tiêu đề banner.' });
     db.prepare('INSERT INTO banners (title, subtitle, badge, target_url, is_active) VALUES (?, ?, ?, ?, 1)').run(title, subtitle, badge, targetUrl);
+    logAudit({ user: req.user, action: 'BANNER_CREATED', resource: '/api/admin/banners', severity: 'INFO', ip: req.clientIp, details: title });
     res.json(201, { message: 'Đã thêm banner quảng cáo mới.' });
   });
 
@@ -263,6 +298,7 @@ function registerAdminRoutes(app) {
     const lng = toSafeNumber(req.body.lng, 105.8542, -180, 180);
     if (!province || !district || !ward) return res.json(400, { error: 'Nhập đầy đủ Tỉnh/Thành, Quận/Huyện, Phường/Xã.' });
     db.prepare('INSERT INTO locations (province, district, ward, lat, lng) VALUES (?, ?, ?, ?, ?)').run(province, district, ward, lat, lng);
+    logAudit({ user: req.user, action: 'LOCATION_CREATED', resource: '/api/admin/locations', severity: 'INFO', ip: req.clientIp, details: `${ward}, ${district}, ${province}` });
     res.json(201, { message: 'Đã thêm đơn vị hành chính vào dữ liệu gốc.' });
   });
 
@@ -314,6 +350,7 @@ function registerAdminRoutes(app) {
     try {
       db.prepare('INSERT INTO promo_codes (code, discount_percent, max_discount, usage_limit, expires_at) VALUES (?, ?, ?, ?, ?)')
         .run(code, discountPercent, maxDiscount, usageLimit, Date.now() + 60 * 86400000);
+      logAudit({ user: req.user, action: 'PROMO_CREATED', resource: '/api/admin/promos', severity: 'INFO', ip: req.clientIp, details: `Mã ${code} (-${discountPercent}%)` });
       res.json(201, { message: `Đã tạo mã khuyến mãi ${code} (-${discountPercent}%).` });
     } catch {
       res.json(409, { error: 'Mã giảm giá đã tồn tại.' });

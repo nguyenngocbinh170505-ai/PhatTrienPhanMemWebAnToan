@@ -273,6 +273,14 @@ function registerAgentRoutes(app) {
       return res.json(404, { error: 'Không tìm thấy yêu cầu khách hàng.' });
     }
     db.prepare('UPDATE leads SET status = ? WHERE id = ?').run(status, id);
+    logAudit({
+      user: req.user,
+      action: 'LEAD_STATUS_UPDATED',
+      resource: `/api/agent/leads/${id}`,
+      severity: 'INFO',
+      ip: req.clientIp,
+      details: `Cập nhật trạng thái lead #${id}: ${lead.status} -> ${status}`
+    });
     if (lead.customer_id) {
       const labelMap = {
         contacted: 'đã tiếp nhận và sẽ liên hệ tư vấn',

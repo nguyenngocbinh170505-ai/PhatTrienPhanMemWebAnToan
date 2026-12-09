@@ -31,9 +31,10 @@ window.AdminModule = (function () {
     root.innerHTML = '<div class="muted">Đang tải dữ liệu Quản trị &amp; SIEM...</div>';
     try {
       const perms = user.permissions;
+      const canViewUsers = perms.includes('admin:users') || perms.includes('admin:ekyc_review');
       const calls = [
         apiFetch('/api/admin/overview'),
-        apiFetch('/api/admin/users'),
+        canViewUsers ? apiFetch('/api/admin/users') : Promise.resolve({ items: [], roleMatrix: {} }),
         apiFetch('/api/admin/security/overview')
       ];
       if (perms.includes('admin:moderation')) calls.push(apiFetch('/api/admin/moderation'), apiFetch('/api/admin/reports'));
@@ -88,7 +89,7 @@ window.AdminModule = (function () {
       <div class="pill-tabs" style="margin-bottom:16px">
         <button class="pill-tab ${activeTab === 'overview' ? 'active' : ''}" data-action="admin-tab" data-tab="overview">📊 Tổng quan &amp; Biểu đồ</button>
         ${perms.includes('admin:moderation') ? `<button class="pill-tab ${activeTab === 'moderation' ? 'active' : ''}" data-action="admin-tab" data-tab="moderation">✅ Kiểm duyệt &amp; Báo cáo (${k.pendingProperties + k.openReports})</button>` : ''}
-        <button class="pill-tab ${activeTab === 'users' ? 'active' : ''}" data-action="admin-tab" data-tab="users">🔐 Người dùng, RBAC &amp; eKYC</button>
+        ${(perms.includes('admin:users') || perms.includes('admin:ekyc_review')) ? `<button class="pill-tab ${activeTab === 'users' ? 'active' : ''}" data-action="admin-tab" data-tab="users">🔐 Người dùng, RBAC &amp; eKYC</button>` : ''}
         ${perms.includes('admin:revenue') ? `<button class="pill-tab ${activeTab === 'revenue' ? 'active' : ''}" data-action="admin-tab" data-tab="revenue">💰 Doanh thu, Giá &amp; KM</button>` : ''}
         ${perms.includes('admin:master_data') ? `<button class="pill-tab ${activeTab === 'cms' ? 'active' : ''}" data-action="admin-tab" data-tab="cms">🗂 Danh mục, Tin tức &amp; SEO</button>` : ''}
         <button class="pill-tab ${activeTab === 'soc' ? 'active' : ''}" data-action="admin-tab" data-tab="soc">🛡️ An ninh SOC (WAF • SIEM • Backup)</button>
@@ -205,7 +206,7 @@ window.AdminModule = (function () {
                   </td>
                   <td>
                     <span class="tag ${u.mfa_enabled ? 'tag-success' : 'tag-warn'}">${u.mfa_enabled ? '2FA: BẬT' : '2FA: TẮT'}</span>
-                    <div class="muted" style="font-size:0.75rem">MK đổi ${u.password_age_days} ngày trước (Max 90d)</div>
+                    <div class="muted" style="font-size:0.75rem">MK đổi ${u.password_age_days} ngày trước (Max 90d)${u.password_expired ? ' • <strong style="color:var(--danger)">QUÁ HẠN</strong>' : ''}</div>
                   </td>
                   <td>
                     <span class="tag ${u.ekyc_status === 'verified' ? 'tag-verified' : u.ekyc_status === 'pending' ? 'tag-warn' : 'tag-buy'}">${esc(u.ekyc_status.toUpperCase())}</span>
@@ -218,6 +219,7 @@ window.AdminModule = (function () {
                   </td>
                   <td>
                     <div class="muted" style="font-size:0.76rem">${fmtDate(u.last_access_review_at)}</div>
+                    ${u.access_review_overdue ? '<span class="tag tag-danger" style="margin-top:3px">Quá hạn rà soát</span>' : ''}
                     ${canRbac ? `<button class="btn btn-outline btn-sm" style="margin-top:4px" data-action="admin-review-access" data-id="${u.id}">✓ Xác nhận rà soát</button>` : ''}
                   </td>
                   <td>
@@ -433,6 +435,31 @@ window.AdminModule = (function () {
               `).join('')}
             </div>
           </div>
+        </div>
+
+        <!-- Security Incidents Management (Phase 4) -->
+        <h4>🚨 Báo cáo Sự cố An ninh từ Người dùng (Security Incidents — ${(sec.incidents || []).filter((i) => i.status === 'open').length} đang mở)</h4>
+        <div class="table-wrap" style="background:var(--soc-card);border-color:var(--soc-border);margin-bottom:16px;max-height:240px;overflow-y:auto">
+          <table class="soc-table">
+            <thead><tr><th>Thời gian</th><th>Mức độ</th><th>Loại sự cố</th><th>Người báo cáo</th><th>Mô tả chi tiết</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
+            <tbody>
+              ${(sec.incidents || []).length ? sec.incidents.map((inc) => `
+                <tr>
+                  <td class="mono">${fmtDate(inc.created_at)}</td>
+                  <td class="sev-${esc(inc.severity)}">${esc(inc.severity)}</td>
+                  <td><strong>${esc(inc.incident_type)}</strong></td>
+                  <td>${esc(inc.reporter_name)}<br/><span class="mono" style="font-size:0.75rem">${esc(inc.reporter_email)}</span></td>
+                  <td>${esc(inc.description)}</td>
+                  <td><span class="tag ${inc.status === 'open' ? 'tag-danger' : 'tag-success'}">${esc(inc.status.toUpperCase())}</span></td>
+                  <td>
+                    ${inc.status === 'open' && isAdmin
+                      ? `<button class="btn btn-success btn-sm" data-action="soc-resolve-incident" data-id="${inc.id}">✓ Đã xử lý</button>`
+                      : '<span class="muted">—</span>'}
+                  </td>
+                </tr>
+              `).join('') : '<tr><td colspan="7" style="text-align:center;color:#7d9dae">Chưa có báo cáo sự cố an ninh nào.</td></tr>'}
+            </tbody>
+          </table>
         </div>
 
         <!-- SIEM Security Events Feed -->

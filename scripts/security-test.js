@@ -1,6 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const http = require('node:http');
 const https = require('node:https');
 
@@ -9,6 +11,8 @@ process.env.HTTPS_PORT = '3543';
 
 const { startServers } = require('../server');
 const { generateTOTP } = require('../src/security/totp');
+const { getDb } = require('../src/db/database');
+const { WAF_CONFIG, loadWafConfigFromDb } = require('../src/security/waf');
 
 function request({ protocol = 'http', port = 3199, method = 'GET', path = '/', headers = {}, body = null }) {
   return new Promise((resolve, reject) => {
@@ -459,6 +463,203 @@ async function runTests() {
     assert.equal(connectRes.status, 201);
     assert.ok(connectRes.json.lead_id > 0);
     assert.ok(connectRes.json.seller_name);
+  });
+
+  await check('17. Slowloris Timeouts & TRUST_PROXY Anti-IP-Spoofing active', async () => {
+    assert.ok(httpServer.headersTimeout > 0 && httpServer.headersTimeout <= 15000);
+    assert.ok(httpServer.requestTimeout > 0 && httpServer.requestTimeout <= 30000);
+    assert.ok(httpsServer && httpsServer.headersTimeout <= 15000);
+
+    const prevTrust = process.env.TRUST_PROXY;
+    process.env.TRUST_PROXY = 'false';
+    const spoofIp = '198.51.100.99';
+    const db = getDb();
+    db.prepare("INSERT OR REPLACE INTO blocked_ips (ip_address, reason, created_by, created_at) VALUES (?, 'test-spoof', 'test', ?)")
+      .run(spoofIp, Date.now());
+    const r = await request({ path: '/api/auth/me', headers: { 'X-Forwarded-For': spoofIp } });
+    assert.equal(r.status, 200);
+    db.prepare('DELETE FROM blocked_ips WHERE ip_address = ?').run(spoofIp);
+    if (prevTrust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = prevTrust;
+  });
+
+  await check('18. 90-Day Password Expiration enforced (403 until password changed)', async () => {
+    const db = getDb();
+    const cust = db.prepare("SELECT * FROM users WHERE email = 'khachhang@safeland.vn'").get();
+    const origPwdChangedAt = cust.password_changed_at;
+    const origPwdHash = cust.password_hash;
+    db.prepare('UPDATE users SET password_changed_at = ? WHERE id = ?').run(Date.now() - 95 * 86400000, cust.id);
+
+    const eJar = {};
+    const init = await request({ path: '/api/auth/me' });
+    mergeCookies(eJar, init.headers['set-cookie']);
+    const eCsrf = init.json.csrfToken;
+
+    const login = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(eJar), 'X-CSRF-Token': eCsrf },
+      body: { email: 'khachhang@safeland.vn', password: 'Khach@SafeLand2026!' }
+    });
+    assert.equal(login.status, 200);
+    assert.equal(login.json.password_expired, true);
+    mergeCookies(eJar, login.headers['set-cookie']);
+
+    const blocked = await request({ path: '/api/wishlist', headers: { Cookie: cookieHeader(eJar) } });
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.json.password_expired, true);
+
+    const newPwd = `KhachNew@${Date.now()}!`;
+    const chg = await request({
+      method: 'POST',
+      path: '/api/auth/change-password',
+      headers: { Cookie: cookieHeader(eJar), 'X-CSRF-Token': eCsrf },
+      body: { current_password: 'Khach@SafeLand2026!', new_password: newPwd }
+    });
+    assert.equal(chg.status, 200);
+
+    const ok = await request({ path: '/api/wishlist', headers: { Cookie: cookieHeader(eJar) } });
+    assert.equal(ok.status, 200);
+
+    db.prepare('UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?').run(origPwdHash, origPwdChangedAt, cust.id);
+    db.prepare('DELETE FROM password_history WHERE user_id = ? AND password_hash != ?').run(cust.id, origPwdHash);
+  });
+
+  await check('19. Promoting User to Staff Role automatically enforces MFA/2FA', async () => {
+    const db = getDb();
+    const target = db.prepare("SELECT * FROM users WHERE email = 'moigioi2@safeland.vn'").get();
+    const origRole = target.role;
+    const origMfa = target.mfa_enabled;
+    const origSecret = target.mfa_secret;
+
+    const promo = await request({
+      method: 'PATCH',
+      path: `/api/admin/users/${target.id}/role`,
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { role: 'moderator' }
+    });
+    assert.equal(promo.status, 200);
+    assert.equal(promo.json.mfa_enforced, true);
+    assert.ok(promo.json.mfa_secret && promo.json.mfa_secret.length >= 16);
+
+    const mJar = {};
+    const mInit = await request({ path: '/api/auth/me' });
+    mergeCookies(mJar, mInit.headers['set-cookie']);
+    const mLogin = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(mJar), 'X-CSRF-Token': mInit.json.csrfToken },
+      body: { email: 'moigioi2@safeland.vn', password: 'Agent2@SafeLand2026!' }
+    });
+    assert.equal(mLogin.status, 200);
+    assert.equal(mLogin.json.mfa_required, true);
+
+    db.prepare('UPDATE users SET role = ?, mfa_enabled = ?, mfa_secret = ? WHERE id = ?').run(origRole, origMfa, origSecret, target.id);
+  });
+
+  await check('20. RBAC Least Privilege restricts /api/admin/users from Accountant', async () => {
+    const accJar = {};
+    const init = await request({ path: '/api/auth/me' });
+    mergeCookies(accJar, init.headers['set-cookie']);
+    const accCsrf = init.json.csrfToken;
+    const l1 = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(accJar), 'X-CSRF-Token': accCsrf },
+      body: { email: 'ketoan@safeland.vn', password: 'Ketoan@SafeLand2026!' }
+    });
+    const l2 = await request({
+      method: 'POST',
+      path: '/api/auth/verify-mfa',
+      headers: { Cookie: cookieHeader(accJar), 'X-CSRF-Token': accCsrf },
+      body: { challenge_token: l1.json.challenge_token, otp_code: generateTOTP('MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK') }
+    });
+    mergeCookies(accJar, l2.headers['set-cookie']);
+
+    const deniedUsers = await request({ path: '/api/admin/users', headers: { Cookie: cookieHeader(accJar) } });
+    assert.equal(deniedUsers.status, 403);
+
+    const allowedAdmin = await request({ path: '/api/admin/users', headers: { Cookie: cookieHeader(jar) } });
+    assert.equal(allowedAdmin.status, 200);
+  });
+
+  await check('21. WAF Configuration persists across reloads in SQLite (waf_settings)', async () => {
+    const off = await request({
+      method: 'PATCH',
+      path: '/api/admin/security/waf',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { rules: { ssrf: false } }
+    });
+    assert.equal(off.status, 200);
+    WAF_CONFIG.rules.ssrf = true;
+    loadWafConfigFromDb();
+    assert.equal(WAF_CONFIG.rules.ssrf, false);
+
+    const on = await request({
+      method: 'PATCH',
+      path: '/api/admin/security/waf',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { rules: { ssrf: true } }
+    });
+    assert.equal(on.status, 200);
+    assert.equal(WAF_CONFIG.rules.ssrf, true);
+  });
+
+  await check('22. WAF Auto-Ban blocks repeat attacker IP automatically', async () => {
+    const prevTrust = process.env.TRUST_PROXY;
+    const prevThresh = process.env.WAF_AUTOBAN_THRESHOLD;
+    process.env.TRUST_PROXY = 'true';
+    process.env.WAF_AUTOBAN_THRESHOLD = '3';
+    const attackerIp = '203.0.113.77';
+    const db = getDb();
+    db.prepare('DELETE FROM blocked_ips WHERE ip_address = ?').run(attackerIp);
+    db.prepare('DELETE FROM security_events WHERE ip_address = ?').run(attackerIp);
+
+    for (let i = 0; i < 3; i++) {
+      const r = await request({
+        path: '/api/properties?q=' + encodeURIComponent("' OR 1=1--"),
+        headers: { 'X-Forwarded-For': attackerIp }
+      });
+      assert.equal(r.status, 403);
+    }
+
+    const blocked = await request({
+      path: '/api/properties',
+      headers: { 'X-Forwarded-For': attackerIp }
+    });
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.json.waf_rule, 'WAF-IP-BLOCKLIST');
+
+    db.prepare('DELETE FROM blocked_ips WHERE ip_address = ?').run(attackerIp);
+    if (prevTrust === undefined) delete process.env.TRUST_PROXY; else process.env.TRUST_PROXY = prevTrust;
+    if (prevThresh === undefined) delete process.env.WAF_AUTOBAN_THRESHOLD; else process.env.WAF_AUTOBAN_THRESHOLD = prevThresh;
+  });
+
+  await check('23. Security Incident SOC Resolve, Leaflet SRI & Production render.yaml', async () => {
+    const rep = await request({
+      method: 'POST',
+      path: '/api/security/incidents',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { reporter_name: 'Tester', reporter_email: 'tester@safeland.vn', incident_type: 'Phát hiện lỗ hổng bảo mật', severity: 'HIGH', description: 'Kiểm thử luồng tiếp nhận và xử lý sự cố SOC' }
+    });
+    assert.equal(rep.status, 201);
+
+    const soc = await request({ path: '/api/admin/security/overview', headers: { Cookie: cookieHeader(jar) } });
+    assert.equal(soc.status, 200);
+    const inc = soc.json.incidents.find((i) => i.reporter_email === 'tester@safeland.vn' && i.status === 'open');
+    assert.ok(inc, 'Incident must appear in SOC overview');
+
+    const resolved = await request({
+      method: 'POST',
+      path: `/api/admin/security/incidents/${inc.id}/resolve`,
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf }
+    });
+    assert.equal(resolved.status, 200);
+
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    assert.ok(html.includes('integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="'));
+    assert.ok(html.includes('integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="'));
+    const renderYaml = fs.readFileSync(path.join(__dirname, '..', 'render.yaml'), 'utf8');
+    assert.ok(renderYaml.includes('NODE_ENV') && renderYaml.includes('production'));
   });
 
   httpServer.close();

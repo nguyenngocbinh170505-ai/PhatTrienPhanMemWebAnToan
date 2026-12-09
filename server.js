@@ -8,7 +8,7 @@ const path = require('node:path');
 const http = require('node:http');
 const https = require('node:https');
 
-const { AppRouter } = require('./src/router');
+const { AppRouter, isTrustProxy } = require('./src/router');
 const { initDatabase } = require('./src/db/database');
 const { securityHeadersMiddleware } = require('./src/security/headers');
 const { rateLimitMiddleware } = require('./src/security/rateLimit');
@@ -60,18 +60,30 @@ function buildApp() {
   return app;
 }
 
+function applySlowlorisProtection(srv) {
+  // Mitigate Slowloris / slow-body / header-flood DoS attacks
+  srv.headersTimeout = 15 * 1000;
+  srv.requestTimeout = 30 * 1000;
+  srv.keepAliveTimeout = 5 * 1000;
+  srv.maxHeadersCount = 64;
+  return srv;
+}
+
 function startServers() {
   const app = buildApp();
 
-  // Optional HTTP->HTTPS 301 auto-redirect when FORCE_HTTPS=true (Slide 2)
-  const httpServer = http.createServer((req, res) => {
-    if (FORCE_HTTPS && !req.headers['x-forwarded-proto']) {
-      const host = (req.headers.host || 'localhost').split(':')[0];
-      res.writeHead(301, { Location: `https://${host}:${HTTPS_PORT}${req.url}` });
+  // Optional HTTP->HTTPS 301 auto-redirect when FORCE_HTTPS=true (supports reverse proxy X-Forwarded-Proto)
+  const httpServer = applySlowlorisProtection(http.createServer((req, res) => {
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const isAlreadyHttps = Boolean(req.socket?.encrypted) || (isTrustProxy() && forwardedProto === 'https');
+    if (FORCE_HTTPS && !isAlreadyHttps) {
+      const host = String(req.headers.host || 'localhost').split(':')[0];
+      const targetHost = isTrustProxy() || HTTPS_PORT === 443 ? host : `${host}:${HTTPS_PORT}`;
+      res.writeHead(301, { Location: `https://${targetHost}${req.url}` });
       return res.end();
     }
     app.handle(req, res);
-  });
+  }));
 
   const HOST = IS_CLOUD_PAAS ? '0.0.0.0' : '0.0.0.0';
   httpServer.listen(HTTP_PORT, HOST, () => {
@@ -89,7 +101,7 @@ function startServers() {
           cert: fs.readFileSync(certInfo.certPath),
           minVersion: 'TLSv1.2'
         };
-        httpsServer = https.createServer(tlsOptions, (req, res) => app.handle(req, res));
+        httpsServer = applySlowlorisProtection(https.createServer(tlsOptions, (req, res) => app.handle(req, res)));
         httpsServer.listen(HTTPS_PORT, () => {
           console.log(`[HTB Land] HTTPS Server running at https://localhost:${HTTPS_PORT} (TLSv1.2+ & HSTS enabled)`);
         });
@@ -97,7 +109,7 @@ function startServers() {
         console.warn('[HTB Land] HTTPS startup skipped:', err.message);
       }
     } else {
-      console.warn('[HTB Land] OpenSSL not found; running HTTP only. Run deploy/setup-https-letsencrypt.sh in production.');
+      console.warn('[HTB Land] TLS certificate unavailable; running HTTP only. Run deploy/setup-https-letsencrypt.sh in production.');
     }
   }
 

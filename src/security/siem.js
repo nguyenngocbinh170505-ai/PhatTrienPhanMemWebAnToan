@@ -100,6 +100,33 @@ function detectAnomalies() {
     });
   }
 
+  const ninetyDaysAgo = Date.now() - 90 * 86400000;
+  const overdueReviews = db.prepare(`
+    SELECT COUNT(*) AS cnt FROM users
+    WHERE role IN ('admin', 'moderator', 'accountant') AND is_active = 1
+      AND (last_access_review_at IS NULL OR last_access_review_at < ?)
+  `).get(ninetyDaysAgo).cnt;
+  if (overdueReviews > 0) {
+    alerts.push({
+      level: 'WARN',
+      type: 'ACCESS_REVIEW_OVERDUE',
+      message: `Có ${overdueReviews} tài khoản quản trị/nhân viên đã quá hạn rà soát quyền định kỳ (90 ngày).`
+    });
+  }
+
+  const expiredStaffPwds = db.prepare(`
+    SELECT COUNT(*) AS cnt FROM users
+    WHERE role IN ('admin', 'moderator', 'accountant') AND is_active = 1
+      AND password_changed_at < ?
+  `).get(ninetyDaysAgo).cnt;
+  if (expiredStaffPwds > 0) {
+    alerts.push({
+      level: 'HIGH',
+      type: 'PASSWORD_ROTATION_OVERDUE',
+      message: `Có ${expiredStaffPwds} tài khoản quản trị/nhân viên quá hạn đổi mật khẩu 90 ngày.`
+    });
+  }
+
   return alerts;
 }
 
