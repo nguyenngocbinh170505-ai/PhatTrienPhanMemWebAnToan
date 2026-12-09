@@ -271,14 +271,71 @@ window.AgentModule = (function () {
     });
   }
 
+  function sortProvinces(locs) {
+    const pinned = ['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ', 'TP. Huế'];
+    const all = [...new Set((locs || []).map((l) => l.province))];
+    return all.sort((a, b) => {
+      const ia = pinned.indexOf(a);
+      const ib = pinned.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b, 'vi');
+    });
+  }
+
+  function compressImageToDataUrl(file, maxWidth = 1280, quality = 0.85) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Không thể đọc tệp ảnh.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Tệp không phải định dạng ảnh hợp lệ.'));
+        img.onload = () => {
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function renderDraftImagesPreview() {
+    const box = document.getElementById('draftImagesPreview');
+    if (!box) return;
+    const imgs = window.SafeLandState.draftListingImages || [];
+    if (!imgs.length) {
+      box.innerHTML = '<div class="muted" style="font-size:0.8rem">Chưa chọn ảnh nào — nếu để trống hệ thống sẽ tự gắn ảnh minh họa theo loại hình BĐS.</div>';
+      return;
+    }
+    box.innerHTML = imgs.map((url, idx) => `
+      <div style="position:relative;width:104px;height:78px;border-radius:10px;overflow:hidden;border:2px solid ${idx === 0 ? 'var(--accent)' : 'var(--border)'};background:#f4f7f6">
+        <img src="${esc(url)}" alt="Ảnh ${idx + 1}" style="width:100%;height:100%;object-fit:cover" />
+        ${idx === 0 ? '<span style="position:absolute;left:4px;bottom:4px;background:rgba(11,43,38,0.86);color:#f3d28f;font-size:0.64rem;font-weight:700;padding:1px 6px;border-radius:6px">Ảnh bìa</span>' : ''}
+        <button type="button" data-action="remove-draft-img" data-idx="${idx}" title="Xóa ảnh này" style="position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(180,35,24,0.9);color:#fff;font-size:0.72rem;cursor:pointer;line-height:1">✕</button>
+      </div>
+    `).join('');
+  }
+
   function openNewListingModal() {
     const locs = window.SafeLandState.meta.locations || [];
-    const provs = [...new Set(locs.map((l) => l.province))];
+    const provs = sortProvinces(locs);
+    window.SafeLandState.draftListingImages = [];
+    const firstLoc = locs.find((l) => l.province === provs[0]) || { district: 'Cầu Giấy', ward: 'Dịch Vọng Hậu' };
+
     openModal(`
       <h2>+ Đăng tin Bất động sản mới</h2>
       <form id="newListingForm" style="display:flex;flex-direction:column;gap:12px">
         <label>Tiêu đề tin đăng (tối thiểu 10 ký tự)
-          <input name="title" required minlength="10" placeholder="Ví dụ: Căn hộ 3PN view hồ trung tâm Cầu Giấy, sổ đỏ chính chủ" />
+          <input name="title" required minlength="10" placeholder="Ví dụ: Biệt thự sân vườn trung tâm TP. Hải Dương, sổ đỏ chính chủ" />
         </label>
         <div class="form-grid-2" style="margin:0">
           <label>Loại giao dịch
@@ -287,14 +344,14 @@ window.AgentModule = (function () {
           <label>Loại hình BĐS
             <select name="property_type"><option>Căn hộ</option><option>Nhà phố</option><option>Biệt thự</option><option>Đất nền</option><option>Shophouse</option><option>Văn phòng</option><option>Kho xưởng</option><option>Condotel / Nghỉ dưỡng</option><option>Phòng trọ / CCMN</option></select>
           </label>
-          <label>Tỉnh / Thành phố
-            <select name="province">${provs.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
+          <label>Tỉnh / Thành phố (${provs.length} tỉnh thành)
+            <select name="province" id="newListingProvince">${provs.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select>
           </label>
-          <label>Quận / Huyện
-            <input name="district" required value="Cầu Giấy" />
+          <label>Quận / Huyện / TP
+            <input name="district" id="newListingDistrict" required value="${esc(firstLoc.district)}" placeholder="Nhập Quận/Huyện/TP..." />
           </label>
           <label>Phường / Xã
-            <input name="ward" required value="Dịch Vọng Hậu" />
+            <input name="ward" id="newListingWard" required value="${esc(firstLoc.ward)}" placeholder="Nhập Phường/Xã..." />
           </label>
           <label>Địa chỉ cụ thể
             <input name="address" required placeholder="Số nhà, tên đường..." />
@@ -322,12 +379,83 @@ window.AgentModule = (function () {
             </select>
           </label>
         </div>
+
+        <div class="card" style="padding:12px 14px;background:var(--surface-alt);border:1.5px dashed var(--accent)">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+            <div>
+              <strong>📷 Hình ảnh thực tế đính kèm (tối đa 6 ảnh)</strong>
+              <div class="muted" style="font-size:0.78rem">Hỗ trợ JPG, PNG, WebP — tự động nén &amp; kiểm tra chữ ký ảnh an toàn</div>
+            </div>
+            <label class="btn btn-gold btn-sm" style="margin:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+              📤 Chọn ảnh từ máy
+              <input type="file" id="newListingImageInput" accept="image/jpeg,image/png,image/webp" multiple style="display:none" />
+            </label>
+          </div>
+          <div id="draftImagesStatus" class="muted" style="font-size:0.78rem;margin-bottom:6px"></div>
+          <div id="draftImagesPreview" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+        </div>
+
         <label>Mô tả chi tiết
           <textarea name="description" rows="3" required placeholder="Mô tả vị trí, nội thất, tiện ích xung quanh, tiềm năng..."></textarea>
         </label>
-        <button type="submit" class="btn btn-primary">Đăng tin &amp; Gửi kiểm duyệt</button>
+        <button type="submit" class="btn btn-primary" id="btnSubmitNewListing">Đăng tin &amp; Gửi kiểm duyệt</button>
       </form>
     `);
+
+    renderDraftImagesPreview();
+
+    const provSel = document.getElementById('newListingProvince');
+    if (provSel) {
+      provSel.onchange = () => {
+        const match = locs.find((l) => l.province === provSel.value);
+        if (match) {
+          const dEl = document.getElementById('newListingDistrict');
+          const wEl = document.getElementById('newListingWard');
+          if (dEl) dEl.value = match.district;
+          if (wEl) wEl.value = match.ward;
+        }
+      };
+    }
+
+    const fileInput = document.getElementById('newListingImageInput');
+    if (fileInput) {
+      fileInput.onchange = async () => {
+        const files = Array.from(fileInput.files || []);
+        if (!files.length) return;
+        const current = window.SafeLandState.draftListingImages || [];
+        const remaining = 6 - current.length;
+        if (remaining <= 0) {
+          showToast('Đã đạt tối đa 6 ảnh cho mỗi tin đăng.', 'error');
+          fileInput.value = '';
+          return;
+        }
+        const batch = files.slice(0, remaining);
+        const statusEl = document.getElementById('draftImagesStatus');
+        const submitBtn = document.getElementById('btnSubmitNewListing');
+        if (submitBtn) submitBtn.disabled = true;
+        try {
+          for (let i = 0; i < batch.length; i++) {
+            if (statusEl) statusEl.textContent = `⏳ Đang xử lý & tải ảnh ${i + 1}/${batch.length}...`;
+            const dataUrl = await compressImageToDataUrl(batch[i]);
+            const uploaded = await apiFetch('/api/agent/upload-image', {
+              method: 'POST',
+              body: { data_url: dataUrl }
+            });
+            current.push(uploaded.url);
+            window.SafeLandState.draftListingImages = current;
+            renderDraftImagesPreview();
+          }
+          if (statusEl) statusEl.textContent = `✓ Đã tải lên thành công ${current.length} ảnh thực tế!`;
+          showToast(`Đã tải lên ${batch.length} ảnh thực tế an toàn!`, 'success');
+        } catch (err) {
+          if (statusEl) statusEl.textContent = '';
+          showToast(err.message || 'Không thể tải ảnh lên.', 'error');
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+          fileInput.value = '';
+        }
+      };
+    }
   }
 
   function openPromoteModal(id) {
@@ -396,5 +524,5 @@ window.AgentModule = (function () {
     document.getElementById('btnPrintNow').onclick = () => window.print();
   }
 
-  return { render, setTab, openNewListingModal, openPromoteModal, openEkycModal, openInvoiceModal };
+  return { render, setTab, openNewListingModal, openPromoteModal, openEkycModal, openInvoiceModal, renderDraftImagesPreview };
 })();

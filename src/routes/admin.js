@@ -89,7 +89,7 @@ function registerAdminRoutes(app) {
       category: 'moderation',
       title: decision === 'approved' ? `✅ Tin ${prop.code} đã được duyệt hiển thị` : `⚠️ Tin ${prop.code} bị từ chối kiểm duyệt`,
       body: decision === 'approved'
-        ? `Tin "${prop.title}" đã được duyệt và đang hiển thị công khai trên SafeLand Pro.`
+        ? `Tin "${prop.title}" đã được duyệt và đang hiển thị công khai trên HTB Land.`
         : `Tin "${prop.title}" chưa đạt yêu cầu kiểm duyệt.${note ? ' Lý do: ' + note : ''}`,
       linkView: 'agent',
       linkTab: 'listings'

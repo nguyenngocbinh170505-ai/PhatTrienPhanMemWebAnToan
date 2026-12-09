@@ -1,11 +1,49 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const crypto = require('node:crypto');
 const { getDb, createNotification } = require('../db/database');
 const { requirePermission, sanitizeUser } = require('../security/auth');
 const { cleanString, toSafeNumber, isValidSafeUrl } = require('../security/validator');
 const { logAudit } = require('../security/siem');
 const { hydrateProperty } = require('./properties');
+
+const UPLOADS_DIR = path.join(__dirname, '..', '..', 'data', 'uploads');
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+function detectImageTypeByMagicBytes(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF) return { ext: '.jpg', mime: 'image/jpeg' };
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) return { ext: '.png', mime: 'image/png' };
+  // WebP: RIFF....WEBP
+  if (buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') return { ext: '.webp', mime: 'image/webp' };
+  return null;
+}
+
+function defaultRealPhotoForType(propType) {
+  const map = {
+    'Biệt thự': '/images/properties/villa-thaodien.jpg',
+    'Nhà phố': '/images/properties/townhouse-caugiay.jpg',
+    'Đất nền': '/images/properties/land-green.jpg',
+    'Shophouse': '/images/properties/shophouse-q1.jpg',
+    'Văn phòng': '/images/properties/office-grade-a.jpg',
+    'Kho xưởng': '/images/properties/warehouse-industrial.jpg',
+    'Condotel / Nghỉ dưỡng': '/images/properties/condotel-halong.jpg',
+    'Phòng trọ / CCMN': '/images/properties/mini-apartment-rental.jpg'
+  };
+  return map[propType] || '/images/properties/duplex-hotay.jpg';
+}
+
+function defaultVideoForType(propType) {
+  if (propType === 'Biệt thự') return '/videos/villa-garden-pool.mp4';
+  if (propType === 'Condotel / Nghỉ dưỡng') return '/videos/coastal-resort.mp4';
+  if (propType === 'Shophouse' || propType === 'Văn phòng' || propType === 'Kho xưởng') return '/videos/city-shophouse.mp4';
+  if (propType === 'Nhà phố' || propType === 'Đất nền') return '/videos/modern-townhouse.mp4';
+  return '/videos/apartment-interior.mp4';
+}
 
 function genInvoiceCode() {
   const d = new Date();
@@ -21,6 +59,67 @@ function defaultListingSvg(title, sub) {
 }
 
 function registerAgentRoutes(app) {
+  // Securely serve uploaded property images (strict filename regex, zero path traversal, nosniff)
+  app.get('/uploads/:filename', (req, res) => {
+    const filename = String(req.params.filename || '');
+    if (!/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(filename)) {
+      return res.json(400, { error: 'Tên tệp ảnh không hợp lệ.' });
+    }
+    const fullPath = path.join(UPLOADS_DIR, filename);
+    if (!fs.existsSync(fullPath)) {
+      return res.json(404, { error: 'Không tìm thấy ảnh.' });
+    }
+    const ext = path.extname(filename).toLowerCase();
+    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    const data = fs.readFileSync(fullPath);
+    res.statusCode = 200;
+    res.setHeader('Content-Type', mime);
+    res.setHeader('Content-Length', data.length);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.end(data);
+  });
+
+  // Secure Image Upload Endpoint (Magic-byte signature check, max 3.5MB, randomized filename)
+  app.post('/api/agent/upload-image', requirePermission('agent:listings'), (req, res) => {
+    const dataUrl = String(req.body?.data_url || '');
+    const m = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(dataUrl);
+    if (!m) {
+      return res.json(400, { error: 'Định dạng ảnh không hợp lệ (chỉ chấp nhận JPG, PNG, WebP).' });
+    }
+    const buf = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+    if (buf.length < 100 || buf.length > 3.5 * 1024 * 1024) {
+      return res.json(400, { error: 'Kích thước ảnh phải từ 100B đến tối đa 3.5MB.' });
+    }
+    const detected = detectImageTypeByMagicBytes(buf);
+    if (!detected) {
+      logAudit({
+        user: req.user,
+        action: 'UPLOAD_REJECTED_MAGIC_BYTES',
+        resource: '/api/agent/upload-image',
+        severity: 'HIGH',
+        ip: req.clientIp,
+        details: 'Từ chối tệp tải lên có chữ ký nhị phân không phải JPG/PNG/WebP'
+      });
+      return res.json(400, { error: 'Tệp không đạt kiểm tra chữ ký nhị phân ảnh (JPG/PNG/WebP).' });
+    }
+
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    const filename = `${crypto.randomBytes(12).toString('hex')}${detected.ext}`;
+    fs.writeFileSync(path.join(UPLOADS_DIR, filename), buf);
+
+    logAudit({
+      user: req.user,
+      action: 'IMAGE_UPLOADED',
+      resource: `/uploads/${filename}`,
+      severity: 'INFO',
+      ip: req.clientIp,
+      details: `Tải lên ảnh tin đăng ${filename} (${Math.round(buf.length / 1024)} KB)`
+    });
+
+    res.json(201, { url: `/uploads/${filename}`, size: buf.length, mime: detected.mime });
+  });
+
   // List own properties
   app.get('/api/agent/listings', requirePermission('agent:listings'), (req, res) => {
     const db = getDb();
@@ -54,8 +153,15 @@ function registerAgentRoutes(app) {
     const description = cleanString(b.description, 3000);
     const videoUrl = cleanString(b.video_url, 260);
     const vr360Theme = cleanString(b.vr360_theme || 'luxury-living', 40);
-    const lat = toSafeNumber(b.lat, 21.0285, -90, 90);
-    const lng = toSafeNumber(b.lng, 105.8542, -180, 180);
+    // Auto-lookup GPS coordinates for selected province/district when not explicitly provided
+    let lat = b.lat !== undefined && b.lat !== '' ? toSafeNumber(b.lat, 21.0285, -90, 90) : null;
+    let lng = b.lng !== undefined && b.lng !== '' ? toSafeNumber(b.lng, 105.8542, -180, 180) : null;
+    if (lat === null || lng === null) {
+      const loc = db.prepare('SELECT lat, lng FROM locations WHERE province = ? AND district = ? LIMIT 1').get(province, district)
+        || db.prepare('SELECT lat, lng FROM locations WHERE province = ? LIMIT 1').get(province);
+      lat = loc ? loc.lat : 21.0285;
+      lng = loc ? loc.lng : 105.8542;
+    }
     const tier = ['standard', 'vip', 'featured'].includes(b.tier) ? b.tier : 'standard';
 
     if (title.length < 10) return res.json(400, { error: 'Tiêu đề tin đăng phải dài tối thiểu 10 ký tự.' });
@@ -76,7 +182,8 @@ function registerAgentRoutes(app) {
 
     const images = Array.isArray(b.images) && b.images.length > 0
       ? b.images.filter(isValidSafeUrl).slice(0, 8)
-      : [defaultListingSvg(title, `${area}m² • ${district}, ${province}`)];
+      : [defaultRealPhotoForType(propType)];
+    const finalVideoUrl = videoUrl || defaultVideoForType(propType);
     const amenities = Array.isArray(b.amenities)
       ? b.amenities.map((a) => cleanString(a, 50)).filter(Boolean).slice(0, 12)
       : ['An ninh 24/7', 'Pháp lý rõ ràng'];
@@ -96,9 +203,24 @@ function registerAgentRoutes(app) {
     `).run(
       code, req.user.id, title, txType, propType, province, district, ward, address || `${ward}, ${district}, ${province}`,
       price, area, bedrooms, bathrooms, floors, direction, legalStatus, description,
-      JSON.stringify(images), videoUrl, vr360Theme, lat, lng, JSON.stringify(amenities),
+      JSON.stringify(images), finalVideoUrl, vr360Theme, lat, lng, JSON.stringify(amenities),
       tier, modStatus, now, now + 30 * 86400000, now, now
     );
+
+    // Notify all active Moderators & Admins in real-time when a new listing awaits moderation
+    if (modStatus === 'pending') {
+      const reviewers = db.prepare("SELECT id FROM users WHERE role IN ('admin', 'moderator') AND is_active = 1").all();
+      for (const rv of reviewers) {
+        createNotification({
+          userId: rv.id,
+          category: 'moderation',
+          title: `📋 Tin mới chờ duyệt: ${code}`,
+          body: `${req.user.full_name} vừa đăng tin "${title}" (${district}, ${province}) — bấm để xem ảnh và duyệt ngay.`,
+          linkView: 'admin',
+          linkTab: 'moderation'
+        });
+      }
+    }
 
     if (cost > 0) {
       db.prepare('UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?').run(cost, req.user.id);
