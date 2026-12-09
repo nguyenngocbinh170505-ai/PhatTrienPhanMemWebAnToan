@@ -20,11 +20,14 @@ function securityHeadersMiddleware(req, res, next) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
   }
 
-  // Slide 2 & 3: Strict CSP preventing XSS & Mixed Content
+  // Phase 1.1 & 1.2: Strict CSP Level 3 preventing XSS, CSS <style> Injection & Mixed Content
   const csp = [
     "default-src 'self'",
     "script-src 'self' https://unpkg.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com",
+    "script-src-attr 'none'",
+    "style-src 'self' https://fonts.googleapis.com https://unpkg.com",
+    "style-src-elem 'self' https://fonts.googleapis.com https://unpkg.com",
+    "style-src-attr 'unsafe-inline'",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com",
     "media-src 'self' blob:",

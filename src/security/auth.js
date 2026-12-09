@@ -163,6 +163,46 @@ function createMfaChallengeToken(userId) {
   });
 }
 
+const PASSWORD_EXPIRY_EXEMPT_PATHS = new Set([
+  '/api/auth/me',
+  '/api/auth/logout',
+  '/api/auth/change-password',
+  '/api/auth/mfa/setup',
+  '/api/auth/mfa/enable'
+]);
+
+function isPasswordExpired(user) {
+  if (!user) return false;
+  const days = Math.floor((Date.now() - (user.password_changed_at || user.created_at || Date.now())) / 86400000);
+  return days >= PASSWORD_MAX_AGE_DAYS;
+}
+
+function isAccessReviewOverdue(user) {
+  if (!user || !STAFF_ROLES.includes(user.role)) return false;
+  if (!user.last_access_review_at) return true;
+  return (Date.now() - user.last_access_review_at) >= PASSWORD_MAX_AGE_DAYS * 86400000;
+}
+
+function enforcePasswordNotExpired(req, res) {
+  if (req.user && isPasswordExpired(req.user) && !PASSWORD_EXPIRY_EXEMPT_PATHS.has(req.pathname)) {
+    logAudit({
+      user: req.user,
+      action: 'PASSWORD_EXPIRED_BLOCKED',
+      resource: req.pathname,
+      severity: 'WARN',
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'],
+      details: `Chặn truy cập do mật khẩu đã quá hạn ${PASSWORD_MAX_AGE_DAYS} ngày`
+    });
+    res.json(403, {
+      error: `Mật khẩu của bạn đã quá hạn ${PASSWORD_MAX_AGE_DAYS} ngày. Vui lòng đổi mật khẩu mới để tiếp tục sử dụng hệ thống.`,
+      password_expired: true
+    });
+    return false;
+  }
+  return true;
+}
+
 function sanitizeUser(u) {
   if (!u) return null;
   const daysSincePwdChange = Math.floor((Date.now() - (u.password_changed_at || u.created_at)) / 86400000);
@@ -183,6 +223,7 @@ function sanitizeUser(u) {
     password_expiring_soon: daysSincePwdChange >= PASSWORD_MAX_AGE_DAYS - 10,
     password_expired: daysSincePwdChange >= PASSWORD_MAX_AGE_DAYS,
     last_access_review_at: u.last_access_review_at,
+    access_review_overdue: isAccessReviewOverdue(u),
     created_at: u.created_at
   };
 }
@@ -208,6 +249,7 @@ function requireAuth(req, res, next) {
   if (!req.user) {
     return res.json(401, { error: 'Vui lòng đăng nhập để thực hiện thao tác này.' });
   }
+  if (!enforcePasswordNotExpired(req, res)) return;
   next();
 }
 
@@ -216,6 +258,7 @@ function requirePermission(permission) {
     if (!req.user) {
       return res.json(401, { error: 'Yêu cầu xác thực đăng nhập.' });
     }
+    if (!enforcePasswordNotExpired(req, res)) return;
     const perms = ROLE_PERMISSIONS[req.user.role] || [];
     if (!perms.includes(permission)) {
       logAudit({
@@ -235,6 +278,31 @@ function requirePermission(permission) {
   };
 }
 
+function requireAnyPermission(permissions) {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.json(401, { error: 'Yêu cầu xác thực đăng nhập.' });
+    }
+    if (!enforcePasswordNotExpired(req, res)) return;
+    const perms = ROLE_PERMISSIONS[req.user.role] || [];
+    if (!permissions.some((p) => perms.includes(p))) {
+      logAudit({
+        user: req.user,
+        action: 'RBAC_DENIED',
+        resource: req.pathname,
+        severity: 'WARN',
+        ip: req.clientIp,
+        userAgent: req.headers['user-agent'],
+        details: `Thiếu một trong các quyền [${permissions.join(', ')}] (Role hiện tại: ${req.user.role})`
+      });
+      return res.json(403, {
+        error: `Từ chối truy cập (RBAC - Least Privilege): Vai trò '${req.user.role}' không có quyền truy cập tài nguyên này.`
+      });
+    }
+    next();
+  };
+}
+
 module.exports = {
   ROLE_PERMISSIONS,
   STAFF_ROLES,
@@ -245,6 +313,8 @@ module.exports = {
   hashPassword,
   verifyPassword,
   isPasswordReused,
+  isPasswordExpired,
+  isAccessReviewOverdue,
   signToken,
   verifyToken,
   createSessionCookie,
@@ -253,5 +323,6 @@ module.exports = {
   sanitizeUser,
   loadUserMiddleware,
   requireAuth,
-  requirePermission
+  requirePermission,
+  requireAnyPermission
 };

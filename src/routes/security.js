@@ -4,10 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { getDb } = require('../db/database');
 const { requirePermission } = require('../security/auth');
-const { WAF_CONFIG, RULES } = require('../security/waf');
+const { WAF_CONFIG, RULES, loadWafConfigFromDb, saveWafConfigToDb } = require('../security/waf');
 const { getRateLimitStats } = require('../security/rateLimit');
-const { detectAnomalies, logAudit } = require('../security/siem');
-const { createBackup, listBackups, verifyBackupIntegrity, restoreBackup, getBackupFilePath } = require('../security/backup');
+const { detectAnomalies, logAudit, dispatchSecurityAlert, getSiemAlertingStatus, exportLogs, pruneOldLogs } = require('../security/siem');
+const { createBackup, listBackups, getBackupPolicySummary, verifyBackupIntegrity, runRestoreDrill, restoreBackup, getBackupFilePath, syncBackupToCloud } = require('../security/backup');
 const { cleanString, isValidEmail, toSafeNumber } = require('../security/validator');
 
 function registerSecurityRoutes(app) {
@@ -32,8 +32,33 @@ function registerSecurityRoutes(app) {
         'Không bao giờ chia sẻ mật khẩu hoặc mã xác thực 2FA/OTP cho bất kỳ ai, kể cả nhân viên tự xưng quản trị.',
         'Luôn kiểm tra biểu tượng ổ khóa HTTPS và đúng tên miền trước khi đăng nhập hoặc chuyển khoản cọc.',
         'Chỉ giao dịch với môi giới đã có dấu Tích Xanh eKYC và kiểm tra sổ đỏ bản gốc khi đặt cọc.',
-        'Báo cáo ngay cho Đội An ninh SafeLand nếu phát hiện tin đăng giả mạo, liên kết lạ hoặc hành vi đáng ngờ.'
-      ]
+        'Báo cáo ngay cho Đội An ninh HTB Land nếu phát hiện tin đăng giả mạo, liên kết lạ hoặc hành vi đáng ngờ.'
+      ],
+      incident_sla: [
+        { severity: 'CRITICAL', acknowledge: '≤ 15 phút', contain: '≤ 1 giờ', resolve: '≤ 4 giờ', examples: 'Lộ tài khoản Admin, rò rỉ dữ liệu cá nhân, DDoS gián đoạn dịch vụ, ransomware' },
+        { severity: 'HIGH', acknowledge: '≤ 1 giờ', contain: '≤ 4 giờ', resolve: '≤ 24 giờ', examples: 'Đột biến tấn công WAF, Brute-force diện rộng, lỗ hổng SQLi/XSS/IDOR' },
+        { severity: 'MEDIUM', acknowledge: '≤ 4 giờ', contain: '≤ 24 giờ', resolve: '≤ 72 giờ', examples: 'Nghi ngờ lừa đảo / Phishing, quá hạn rà soát quyền / đổi mật khẩu 90 ngày' },
+        { severity: 'LOW', acknowledge: '≤ 24 giờ', contain: '≤ 72 giờ', resolve: '≤ 7 ngày', examples: 'Quét cổng / dò đường dẫn đơn lẻ đã bị WAF chặn' }
+      ],
+      audit_schedule: [
+        { activity: 'Kiểm thử bảo mật tự động (Regression)', cadence: 'Mỗi PR & Hàng tuần', scope: 'Bộ 24 kịch bản kiểm thử tự động OWASP, WAF, RBAC, MFA, HTTPS, Backup' },
+        { activity: 'Audit nội bộ & Rà soát quyền RBAC', cadence: 'Hàng quý (90 ngày/lần)', scope: 'Rà soát tài khoản nhân sự, tuổi mật khẩu 90 ngày, diễn tập phục hồi Backup SHA-256' },
+        { activity: 'Kiểm thử xâm nhập độc lập (Pentest)', cadence: '1–2 lần/năm', scope: 'Đánh giá Black-box/Grey-box bởi bên thứ ba theo OWASP Top 10 (2021) & OWASP ASVS' }
+      ],
+      training_program: [
+        { audience: 'Đội ngũ IT / Dev / SOC', cadence: 'Hàng quý', focus: 'Lập trình an toàn OWASP, phân tích log SIEM, diễn tập ứng cứu sự cố (Tabletop) & phục hồi Backup' },
+        { audience: 'Nhân sự vận hành (Admin, Kiểm duyệt, Kế toán)', cadence: '6 tháng/lần', focus: 'Mật khẩu mạnh + 2FA, chống Phishing/Social Engineering, duyệt eKYC, tuân thủ Nghị định 13/2023/NĐ-CP' },
+        { audience: 'Người dùng cuối (Môi giới & Khách hàng)', cadence: 'Liên tục', focus: 'Phòng tránh lừa đảo cọc BĐS, kiểm tra HTTPS & Tích Xanh eKYC, kênh báo cáo sự cố an ninh' }
+      ],
+      governance_docs: [
+        { file: 'docs/SECURITY_POLICY.md', title: 'Chính sách An toàn Thông tin & Bảo vệ Dữ liệu (NĐ 13/2023/NĐ-CP)' },
+        { file: 'docs/INCIDENT_RESPONSE_PLAN.md', title: 'Quy trình Ứng cứu & Xử lý Sự cố Bảo mật (IRP 6 bước & SLA)' },
+        { file: 'docs/CDN_WAF_DDOS_GUIDE.md', title: 'Hướng dẫn Triển khai Cloudflare CDN, WAF Cloud, Nginx & Anti-DDoS' },
+        { file: 'docs/AUDIT_PENTEST_TRAINING_PLAN.md', title: 'Kế hoạch Audit OWASP, Pentest Bên thứ 3 & Đào tạo Văn hóa Bảo mật' }
+      ].map((d) => ({
+        ...d,
+        available: fs.existsSync(path.join(__dirname, '..', '..', d.file))
+      }))
     });
   });
 
@@ -63,6 +88,17 @@ function registerSecurityRoutes(app) {
       details: `[${severity}] ${type}: ${desc.slice(0, 120)}`
     });
 
+    if (severity === 'CRITICAL' || severity === 'HIGH') {
+      dispatchSecurityAlert({
+        severity,
+        type: 'USER_SECURITY_INCIDENT',
+        title: `Báo cáo sự cố an ninh mới (${type})`,
+        message: `Người báo cáo: ${name} (${email}). Nội dung: ${desc.slice(0, 200)}`,
+        ip: req.clientIp,
+        meta: { incident_type: type }
+      }).catch(() => {});
+    }
+
     res.json(201, { message: 'Đã tiếp nhận báo cáo sự cố an ninh! Đội phản ứng nhanh SOC đã được thông báo.' });
   });
 
@@ -84,6 +120,13 @@ function registerSecurityRoutes(app) {
       ORDER BY count DESC
     `).all();
 
+    loadWafConfigFromDb();
+    const extDeps = Object.keys(pkg.dependencies || {});
+    const majorMatch = String(pkg.engines?.node || '22').match(/(\d+)/);
+    const minNodeMajor = majorMatch ? parseInt(majorMatch[1], 10) : 22;
+    const currentNodeMajor = parseInt(process.versions.node.split('.')[0], 10) || 0;
+    const nodeCompliant = currentNodeMajor >= minNodeMajor;
+
     res.json(200, {
       waf: {
         ...WAF_CONFIG,
@@ -94,10 +137,13 @@ function registerSecurityRoutes(app) {
         appName: pkg.name,
         appVersion: pkg.version,
         nodeVersion: process.version,
+        nodeEngineRequired: pkg.engines?.node || '>=22.0.0',
+        nodeEngineCompliant: nodeCompliant,
         platform: process.platform,
         uptimeSeconds: Math.floor(process.uptime()),
-        externalDependenciesCount: Object.keys(pkg.dependencies || {}).length,
-        knownVulnerabilities: 0,
+        externalDependenciesCount: extDeps.length,
+        dependencyAuditStatus: extDeps.length === 0 ? 'zero-external-dependencies' : 'manual-audit-required',
+        knownVulnerabilities: extDeps.length === 0 && nodeCompliant ? 0 : null,
         httpsMode: req.isSecure ? 'HTTPS (TLS Active)' : 'HTTP + HTTPS Dual Server Ready',
         lastPatchCheck: new Date().toISOString()
       },
@@ -107,27 +153,31 @@ function registerSecurityRoutes(app) {
       auditLogs,
       blockedIps,
       incidents,
-      backups
+      backups,
+      backupPolicy: getBackupPolicySummary(),
+      siemAlerting: getSiemAlertingStatus()
     });
   });
 
-  // Toggle WAF or individual WAF rules
+  // Toggle WAF or individual WAF rules (persisted in SQLite)
   app.patch('/api/admin/security/waf', requirePermission('admin:security'), (req, res) => {
+    loadWafConfigFromDb();
     if (typeof req.body.enabled === 'boolean') WAF_CONFIG.enabled = req.body.enabled;
     if (req.body.rules && typeof req.body.rules === 'object') {
       for (const k of Object.keys(WAF_CONFIG.rules)) {
         if (typeof req.body.rules[k] === 'boolean') WAF_CONFIG.rules[k] = req.body.rules[k];
       }
     }
+    saveWafConfigToDb();
     logAudit({
       user: req.user,
       action: 'WAF_CONFIG_CHANGED',
       resource: '/api/admin/security/waf',
       severity: 'HIGH',
       ip: req.clientIp,
-      details: JSON.stringify(WAF_CONFIG)
+      details: JSON.stringify({ enabled: WAF_CONFIG.enabled, rules: WAF_CONFIG.rules })
     });
-    res.json(200, { waf: WAF_CONFIG, message: 'Đã cập nhật cấu hình Tường lửa Ứng dụng Web (WAF).' });
+    res.json(200, { waf: WAF_CONFIG, message: 'Đã cập nhật và lưu bền vững cấu hình Tường lửa Ứng dụng Web (WAF).' });
   });
 
   // Manage IP Blocklist
@@ -180,6 +230,68 @@ function registerSecurityRoutes(app) {
     res.json(200, { ...result, message: 'Kiểm tra toàn vẹn SHA-256 thành công — Bản sao lưu nguyên vẹn 100%!' });
   });
 
+  // Automated Restore Drill (mount read-only copy & run PRAGMA integrity_check)
+  app.post('/api/admin/security/backups/:id/drill', requirePermission('admin:backup'), (req, res) => {
+    const result = runRestoreDrill(req.params.id, req.user, req.clientIp);
+    if (!result.ok) return res.json(400, result);
+    res.json(200, {
+      ...result,
+      message: `Diễn tập phục hồi thành công! SQLite PRAGMA integrity_check = ${result.integrity} (${result.tableStats.users} users, ${result.tableStats.properties} BĐS).`
+    });
+  });
+
+  // Off-site Cloud Object Storage Sync (S3 Presigned / R2 / WebDAV / Backup Receiver)
+  app.post('/api/admin/security/backups/:id/cloud-sync', requirePermission('admin:backup'), async (req, res) => {
+    const result = await syncBackupToCloud(req.params.id, req.user, req.clientIp);
+    if (!result.ok) return res.json(result.configured ? 502 : 400, result);
+    res.json(200, {
+      ...result,
+      message: `Đã đồng bộ bản sao lưu ${result.filename} lên Cloud Object Storage thành công (HTTP ${result.status})!`
+    });
+  });
+
+  // SIEM Log Export (JSONL for ELK/Splunk/Wazuh or CEF for enterprise SIEM/Syslog)
+  app.get('/api/admin/security/logs/export', requirePermission('admin:audit_read'), (req, res) => {
+    const format = req.query.format === 'cef' ? 'cef' : 'jsonl';
+    const type = ['all', 'security', 'audit'].includes(req.query.type) ? req.query.type : 'all';
+    const limit = toSafeNumber(req.query.limit, 500, 1, 2000);
+    const exported = exportLogs({ format, type, limit });
+
+    logAudit({
+      user: req.user,
+      action: 'SIEM_LOGS_EXPORTED',
+      resource: `/api/admin/security/logs/export?format=${format}&type=${type}`,
+      severity: 'INFO',
+      ip: req.clientIp,
+      details: `Xuất ${exported.count} dòng log SIEM định dạng ${format.toUpperCase()}`
+    });
+
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    const filename = `htbland-siem-${type}-${ts}.${exported.extension}`;
+    const buf = Buffer.from(exported.body, 'utf8');
+    res.statusCode = 200;
+    res.setHeader('Content-Type', exported.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('X-SIEM-Record-Count', String(exported.count));
+    res.setHeader('Content-Length', buf.length);
+    res.end(buf);
+  });
+
+  // SIEM Log Retention Pruning
+  app.post('/api/admin/security/logs/prune', requirePermission('admin:security'), (req, res) => {
+    const days = toSafeNumber(req.body.retention_days, Number(process.env.SIEM_LOG_RETENTION_DAYS || 90), 1, 3650);
+    const result = pruneOldLogs(days);
+    logAudit({
+      user: req.user,
+      action: 'SIEM_LOGS_PRUNED',
+      resource: '/api/admin/security/logs/prune',
+      severity: 'INFO',
+      ip: req.clientIp,
+      details: `Xoay vòng log giữ ${days} ngày (đã dọn ${result.deletedAuditLogs} audit + ${result.deletedSecurityEvents} security events)`
+    });
+    res.json(200, { ...result, message: `Đã dọn log cũ hơn ${days} ngày thành công.` });
+  });
+
   app.post('/api/admin/security/backups/:id/restore', requirePermission('admin:backup'), (req, res) => {
     const result = restoreBackup(req.params.id, req.user, req.clientIp);
     if (!result.ok) return res.json(400, result);
@@ -189,6 +301,15 @@ function registerSecurityRoutes(app) {
   app.get('/api/admin/security/backups/:id/download', requirePermission('admin:backup'), (req, res) => {
     const found = getBackupFilePath(req.params.id);
     if (!found) return res.json(404, { error: 'Không tìm thấy tệp sao lưu.' });
+    logAudit({
+      user: req.user,
+      action: 'BACKUP_DOWNLOADED',
+      resource: `/api/admin/security/backups/${req.params.id}/download`,
+      severity: 'WARN',
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'],
+      details: `Tải bản sao lưu ngoại tuyến ${found.entry.filename}`
+    });
     const data = fs.readFileSync(found.filePath);
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/octet-stream');

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <link rel="stylesheet" href="/css/styles.css?v=8" />
 </head>
 <body>
@@ -222,7 +222,7 @@
           <div>
             <div class="kicker-eyebrow">Tác phẩm kiến trúc tiêu biểu</div>
             <h2>Không gian sống hòa nhịp thiên nhiên &amp; tầm nhìn độc bản</h2>
-            <p class="muted" style="line-height:1.7">Phòng khách thông tầng cao 6,5m mở ra tầm nhìn khoáng đạt, sử dụng vật liệu tự nhiên, hệ kính cách âm Low-E và bể bơi vô cực riêng tư đạt chuẩn nghỉ dưỡng quốc tế.</p>
+            <p class="muted editorial-lead">Phòng khách thông tầng cao 6,5m mở ra tầm nhìn khoáng đạt, sử dụng vật liệu tự nhiên, hệ kính cách âm Low-E và bể bơi vô cực riêng tư đạt chuẩn nghỉ dưỡng quốc tế.</p>
             <div class="editorial-specs-2">
               <div>
                 <small>Vật liệu chủ đạo</small>
@@ -233,7 +233,7 @@
                 <strong>Sổ hồng lâu dài • Minh bạch</strong>
               </div>
             </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <div class="editorial-actions">
               <button class="btn btn-primary" data-action="open-detail" data-id="25">Đặt lịch tham quan riêng</button>
               <button class="btn btn-outline" data-action="open-ai-handover">Tư vấn với môi giới</button>
             </div>
@@ -275,18 +275,18 @@
         <div class="calc-band">
           <div>
             <div class="kicker-eyebrow">Công cụ tài chính</div>
-            <h2 style="margin:4px 0 10px">Ước tính khoản vay &amp; dòng tiền mua nhà</h2>
-            <p class="muted" style="line-height:1.68">Tính nhanh số tiền trả góp hàng tháng khi mua căn hộ, nhà phố hoặc biệt thự với lãi suất ưu đãi từ các ngân hàng đối tác.</p>
+            <h2 class="calc-heading">Ước tính khoản vay &amp; dòng tiền mua nhà</h2>
+            <p class="muted editorial-lead">Tính nhanh số tiền trả góp hàng tháng khi mua căn hộ, nhà phố hoặc biệt thự với lãi suất ưu đãi từ các ngân hàng đối tác.</p>
           </div>
           <div class="calc-card">
-            <div style="display:flex;flex-direction:column;gap:10px">
+            <div class="calc-inputs">
               <label>Giá trị bất động sản (tỷ VNĐ)
                 <input type="number" id="homeLoanPrice" value="12.8" min="0.5" max="200" step="0.5" />
               </label>
               <label>Tỷ lệ vay ngân hàng (<strong id="homeLoanPctLabel">70%</strong>)
                 <input type="range" id="homeLoanPct" min="10" max="85" value="70" />
               </label>
-              <div class="form-grid-2" style="margin:0">
+              <div class="form-grid-2 form-grid-tight">
                 <label>Thời hạn (năm)
                   <input type="number" id="homeLoanYears" value="20" min="1" max="35" />
                 </label>
@@ -296,13 +296,13 @@
               </div>
             </div>
             <div class="calc-result-panel">
-              <div class="kicker-eyebrow" style="margin:0">Trả góp ước tính hàng tháng</div>
+              <div class="kicker-eyebrow kicker-tight">Trả góp ước tính hàng tháng</div>
               <div class="calc-monthly-val" id="homeLoanMonthly">72,2 tr/th</div>
-              <div class="muted" style="font-size:0.8rem;margin-bottom:14px">
-                Số tiền vay: <strong id="homeLoanAmount" style="color:var(--text)">8,96 tỷ VNĐ</strong><br/>
-                Vốn tự có ban đầu: <strong id="homeLoanDown" style="color:var(--text)">3,84 tỷ VNĐ</strong>
+              <div class="muted calc-breakdown">
+                Số tiền vay: <strong id="homeLoanAmount" class="text-strong">8,96 tỷ VNĐ</strong><br/>
+                Vốn tự có ban đầu: <strong id="homeLoanDown" class="text-strong">3,84 tỷ VNĐ</strong>
               </div>
-              <button class="btn btn-primary btn-sm" style="width:100%" data-action="open-ai-handover">Nhận bảng tính chi tiết</button>
+              <button class="btn btn-primary btn-sm btn-full" data-action="open-ai-handover">Nhận bảng tính chi tiết</button>
             </div>
           </div>
         </div>
@@ -324,12 +324,12 @@
                 <div class="specialist-avatar">H</div>
                 <div>
                   <strong>Phạm Gia Huy</strong>
-                  <div class="muted" style="font-size:0.76rem">Chuyên viên BĐS Hạng sang • Hà Nội &amp; TP.HCM</div>
+                  <div class="muted specialist-role">Chuyên viên BĐS Hạng sang • Hà Nội &amp; TP.HCM</div>
                 </div>
               </div>
               <span class="tag tag-verified">eKYC ✓</span>
             </div>
-            <p class="muted" style="margin:0;font-size:0.83rem">10+ năm tư vấn căn hộ Duplex Hồ Tây, Sky Villa Thảo Điền và hồ sơ pháp lý sổ hồng trọn gói.</p>
+            <p class="muted specialist-bio">10+ năm tư vấn căn hộ Duplex Hồ Tây, Sky Villa Thảo Điền và hồ sơ pháp lý sổ hồng trọn gói.</p>
             <div><button class="link-btn" data-action="open-ai-handover">Kết nối chuyên viên →</button></div>
           </div>
           <div class="specialist-card">
@@ -338,12 +338,12 @@
                 <div class="specialist-avatar">L</div>
                 <div>
                   <strong>Đặng Khánh Linh</strong>
-                  <div class="muted" style="font-size:0.76rem">Chuyên viên Nghỉ dưỡng &amp; Cho thuê</div>
+                  <div class="muted specialist-role">Chuyên viên Nghỉ dưỡng &amp; Cho thuê</div>
                 </div>
               </div>
               <span class="tag tag-verified">eKYC ✓</span>
             </div>
-            <p class="muted" style="margin:0;font-size:0.83rem">Chuyên sâu dòng sản phẩm Biệt thự biển Đà Nẵng, Phú Quốc, Condotel Hạ Long và căn hộ dịch vụ dòng tiền.</p>
+            <p class="muted specialist-bio">Chuyên sâu dòng sản phẩm Biệt thự biển Đà Nẵng, Phú Quốc, Condotel Hạ Long và căn hộ dịch vụ dòng tiền.</p>
             <div><button class="link-btn" data-action="open-ai-handover">Kết nối chuyên viên →</button></div>
           </div>
           <div class="specialist-card">
@@ -352,12 +352,12 @@
                 <div class="specialist-avatar">Q</div>
                 <div>
                   <strong>Nguyễn Minh Quân</strong>
-                  <div class="muted" style="font-size:0.76rem">Giám đốc Thẩm định Pháp lý &amp; An ninh</div>
+                  <div class="muted specialist-role">Giám đốc Thẩm định Pháp lý &amp; An ninh</div>
                 </div>
               </div>
               <span class="tag tag-verified">eKYC ✓</span>
             </div>
-            <p class="muted" style="margin:0;font-size:0.83rem">Kiểm định minh bạch quy hoạch, pháp lý dự án, kho xưởng khu công nghiệp và bảo mật giao dịch.</p>
+            <p class="muted specialist-bio">Kiểm định minh bạch quy hoạch, pháp lý dự án, kho xưởng khu công nghiệp và bảo mật giao dịch.</p>
             <div><button class="link-btn" data-action="open-ai-handover">Kết nối chuyên viên →</button></div>
           </div>
         </div>
@@ -383,7 +383,7 @@
           <p>Một số tài sản giá trị cao không niêm yết công khai. Hãy để lại thông tin để chuyên viên cao cấp của HTB Land gửi hồ sơ thẩm định pháp lý và sắp xếp lịch xem nhà bảo mật 1-1.</p>
         </div>
         <form class="concierge-form-card" id="conciergeLeadForm">
-          <div class="form-grid-2" style="margin:0 0 10px">
+          <div class="form-grid-2 concierge-grid">
             <label>Họ và tên
               <input name="customer_name" required placeholder="Nguyễn Minh Khang" />
             </label>
@@ -391,10 +391,10 @@
               <input name="customer_phone" required placeholder="0912 345 678" />
             </label>
           </div>
-          <label style="margin-bottom:12px">Nhu cầu &amp; Khu vực quan tâm
+          <label class="concierge-msg-label">Nhu cầu &amp; Khu vực quan tâm
             <input name="message" required placeholder="Ví dụ: Biệt thự Thảo Điền hoặc Căn hộ Hồ Tây tầm 15 tỷ..." />
           </label>
-          <div style="display:flex;justify-content:flex-end">
+          <div class="concierge-submit-row">
             <button type="submit" class="btn btn-primary">Gửi yêu cầu tư vấn</button>
           </div>
         </form>
@@ -548,8 +548,8 @@
   <!-- Footer -->
   <footer class="footer">
     <div class="footer-inner">
-      <div style="display:flex;align-items:center;gap:12px">
-        <img src="/images/htb-land-logo.svg" alt="HTB Land" width="38" height="38" style="border-radius:10px;flex-shrink:0" />
+      <div class="footer-brand">
+        <img src="/images/htb-land-logo.svg" alt="HTB Land" width="38" height="38" class="footer-brand-logo" />
         <div>
           <strong>HTB Land</strong> — Hệ thống Quản lý &amp; Đăng tin Bất động sản An toàn (Node.js)
           <div class="muted">Đáp ứng toàn diện 10 trụ cột An toàn Web: HTTPS/TLS, HSTS, WAF, Anti-DDoS Rate Limit, Strong Password &amp; MFA 2FA, RBAC Least Privilege, SIEM Audit, Security Policy &amp; Backup SHA-256.</div>
@@ -563,7 +563,7 @@
     </div>
   </footer>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/js/api.js?v=6"></script>
   <script src="/js/vr360.js?v=3"></script>
   <script src="/js/fengshui.js?v=3"></script>

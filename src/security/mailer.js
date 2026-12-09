@@ -326,4 +326,36 @@ async function sendRegistrationOtpEmail({ to, fullName, otp }) {
   });
 }
 
-module.exports = { sendRegistrationOtpEmail, isSmtpConfigured };
+async function sendSecurityAlertEmail({ to, severity = 'HIGH', title, message, ip = '' }) {
+  loadEnv();
+  if (!isSmtpConfigured() || !to) {
+    return { sent: false, mode: 'skipped_no_smtp' };
+  }
+  const safeTitle = String(title || 'Cảnh báo An ninh SIEM').replace(/[<>&"']/g, '');
+  const safeMsg = String(message || '').replace(/[<>&"']/g, '');
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:580px;margin:0 auto;border:1px solid #f5c2c7;border-radius:12px;overflow:hidden;background:#ffffff">
+      <div style="background:#842029;padding:18px 24px;color:#ffffff">
+        <div style="font-size:12px;letter-spacing:1.2px;font-weight:700">HTB LAND SOC • SIEM ALERT [${severity}]</div>
+        <h2 style="margin:6px 0 0;font-size:18px">${safeTitle}</h2>
+      </div>
+      <div style="padding:20px 24px;color:#1b2624;line-height:1.6">
+        <p style="margin-top:0">${safeMsg}</p>
+        ${ip ? `<p><strong>Địa chỉ IP liên quan:</strong> <code>${String(ip).replace(/[<>&"']/g, '')}</code></p>` : ''}
+        <p style="font-size:12px;color:#6c757d">Thời gian: ${new Date().toISOString()} — Vui lòng kiểm tra ngay trong Admin SOC.</p>
+      </div>
+    </div>
+  `;
+  return await sendViaSmtps({
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: process.env.SMTP_PORT || 465,
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+    from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    to,
+    subject: `[HTB Land SOC][${severity}] ${safeTitle}`,
+    html
+  });
+}
+
+module.exports = { sendRegistrationOtpEmail, sendSecurityAlertEmail, isSmtpConfigured };

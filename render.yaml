@@ -8,6 +8,12 @@ services:
     startCommand: npm start
     healthCheckPath: /api/auth/me
     envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "true"
+      - key: FORCE_HTTPS
+        value: "true"
       - key: NODE_VERSION
         value: 24.14.0
       - key: DISABLE_LOCAL_HTTPS

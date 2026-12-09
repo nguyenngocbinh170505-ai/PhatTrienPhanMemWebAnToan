@@ -14,7 +14,8 @@ const {
   requireAuth,
   MAX_FAILED_ATTEMPTS,
   LOCKOUT_MS,
-  STAFF_ROLES
+  STAFF_ROLES,
+  isPasswordExpired
 } = require('../security/auth');
 const { generateSecret, generateTOTP, verifyTOTP, getOtpAuthUri } = require('../security/totp');
 const { sendRegistrationOtpEmail, isSmtpConfigured } = require('../security/mailer');
@@ -39,7 +40,8 @@ function registerAuthRoutes(app) {
       csrfToken,
       user: req.user ? sanitizeUser(req.user) : null,
       protocol: req.isSecure ? 'https' : 'http',
-      smtp_configured: isSmtpConfigured()
+      smtp_configured: isSmtpConfigured(),
+      demo_mode: process.env.NODE_ENV !== 'production'
     });
   });
 
@@ -264,6 +266,13 @@ function registerAuthRoutes(app) {
     db.prepare('UPDATE users SET failed_login_attempts = 0, locked_until = NULL WHERE id = ?').run(user.id);
 
     // Slide 4: Require MFA/2FA for all admin/staff accounts or users with MFA enabled
+    if (STAFF_ROLES.includes(user.role) && (!user.mfa_enabled || !user.mfa_secret)) {
+      const secret = user.mfa_secret || generateSecret();
+      db.prepare('UPDATE users SET mfa_enabled = 1, mfa_secret = ? WHERE id = ?').run(secret, user.id);
+      user.mfa_enabled = 1;
+      user.mfa_secret = secret;
+    }
+
     if (user.mfa_enabled && user.mfa_secret) {
       const challengeToken = createMfaChallengeToken(user.id);
       // Provide current demo OTP ONLY in non-production educational mode so students/teachers can test MFA immediately without scanning QR!
@@ -286,17 +295,24 @@ function registerAuthRoutes(app) {
     }
 
     createSessionCookie(res, user);
+    const pwdExpired = isPasswordExpired(user);
     logAudit({
       user,
-      action: 'LOGIN_SUCCESS',
+      action: pwdExpired ? 'LOGIN_PASSWORD_EXPIRED' : 'LOGIN_SUCCESS',
       resource: '/api/auth/login',
-      severity: 'INFO',
+      severity: pwdExpired ? 'WARN' : 'INFO',
       ip: req.clientIp,
       userAgent: req.headers['user-agent'],
-      details: 'Đăng nhập thành công'
+      details: pwdExpired ? 'Đăng nhập thành công nhưng mật khẩu đã quá hạn 90 ngày — bắt buộc đổi mật khẩu' : 'Đăng nhập thành công'
     });
 
-    res.json(200, { user: sanitizeUser(user), message: 'Đăng nhập thành công!' });
+    res.json(200, {
+      user: sanitizeUser(user),
+      password_expired: pwdExpired,
+      message: pwdExpired
+        ? 'Mật khẩu của bạn đã quá hạn 90 ngày. Vui lòng đổi mật khẩu mới để tiếp tục sử dụng hệ thống!'
+        : 'Đăng nhập thành công!'
+    });
   });
 
   // Verify MFA / 2FA TOTP step 2
@@ -329,17 +345,24 @@ function registerAuthRoutes(app) {
     }
 
     createSessionCookie(res, user);
+    const pwdExpired = isPasswordExpired(user);
     logAudit({
       user,
-      action: 'LOGIN_MFA_SUCCESS',
+      action: pwdExpired ? 'LOGIN_MFA_PASSWORD_EXPIRED' : 'LOGIN_MFA_SUCCESS',
       resource: '/api/auth/verify-mfa',
-      severity: 'INFO',
+      severity: pwdExpired ? 'WARN' : 'INFO',
       ip: req.clientIp,
       userAgent: req.headers['user-agent'],
-      details: 'Xác thực 2FA TOTP thành công'
+      details: pwdExpired ? 'Xác thực 2FA thành công nhưng mật khẩu đã quá hạn 90 ngày — bắt buộc đổi mật khẩu' : 'Xác thực 2FA TOTP thành công'
     });
 
-    res.json(200, { user: sanitizeUser(user), message: 'Xác thực 2FA thành công!' });
+    res.json(200, {
+      user: sanitizeUser(user),
+      password_expired: pwdExpired,
+      message: pwdExpired
+        ? 'Xác thực 2FA thành công! Mật khẩu của bạn đã quá hạn 90 ngày, vui lòng đổi mật khẩu mới ngay.'
+        : 'Xác thực 2FA thành công!'
+    });
   });
 
   // Logout
@@ -439,6 +462,15 @@ function registerAuthRoutes(app) {
     }
     const db = getDb();
     db.prepare('UPDATE users SET mfa_enabled = 0, mfa_secret = "" WHERE id = ?').run(req.user.id);
+    logAudit({
+      user: req.user,
+      action: 'MFA_DISABLED',
+      resource: '/api/auth/mfa/disable',
+      severity: 'WARN',
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'],
+      details: 'Người dùng cá nhân đã tắt xác thực 2FA'
+    });
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
     res.json(200, { user: sanitizeUser(updated), message: 'Đã tắt 2FA cho tài khoản cá nhân.' });
   });
