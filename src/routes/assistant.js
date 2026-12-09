@@ -95,16 +95,66 @@ function postJsonHttps(urlStr, headers, payload, timeoutMs = 9000) {
   });
 }
 
-async function tryCallCloudLLM({ message, history, catalogSummary, contextProp }) {
-  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const groqKey = (process.env.GROQ_API_KEY || '').trim();
-  const openaiKey = (process.env.OPENAI_API_KEY || '').trim();
+function getJsonHttps(urlStr, timeoutMs = 4500) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(urlStr, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        try {
+          resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        } catch (e) {
+          reject(e);
+        }
+      });
+    });
+    req.setTimeout(timeoutMs, () => { req.destroy(); reject(new Error('GET timeout')); });
+    req.on('error', reject);
+  });
+}
+
+async function fetchLiveWeatherIfAsked(message) {
+  const q = normalizeVi(message);
+  if (!/(thời tiết|nhiệt độ|trời mưa|nắng không|dự báo)/.test(q)) return null;
+  let city = { name: 'Hà Nội', lat: 21.0285, lng: 105.8542 };
+  if (/(hồ chí minh|sài gòn|tphcm|hcm|thủ đức)/.test(q)) city = { name: 'TP. Hồ Chí Minh', lat: 10.7769, lng: 106.7009 };
+  else if (/(đà nẵng)/.test(q)) city = { name: 'Đà Nẵng', lat: 16.0544, lng: 108.2022 };
+  else if (/(đà lạt)/.test(q)) city = { name: 'Đà Lạt', lat: 11.9404, lng: 108.4583 };
+  else if (/(nha trang)/.test(q)) city = { name: 'Nha Trang', lat: 12.2388, lng: 109.1967 };
+  else if (/(hải phòng)/.test(q)) city = { name: 'Hải Phòng', lat: 20.8449, lng: 106.6881 };
+
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=Asia%2FHo_Chi_Minh`;
+    const data = await getJsonHttps(url, 4000);
+    const cur = data?.current;
+    if (!cur) return null;
+    const code = cur.weather_code;
+    const desc = code === 0 ? 'Trời quang đãng'
+      : code <= 3 ? 'Có mây rải rác'
+      : code <= 48 ? 'Có sương mù nhẹ'
+      : code <= 67 ? 'Có mưa rào'
+      : code <= 82 ? 'Mưa lớn từng đợt'
+      : 'Có giông';
+    return `${city.name}: ${desc}, nhiệt độ hiện tại ${cur.temperature_2m}°C (cảm giác như ${cur.apparent_temperature}°C), độ ẩm ${cur.relative_humidity_2m}%, gió ${cur.wind_speed_10m} km/h.`;
+  } catch {
+    return null;
+  }
+}
+
+async function tryCallCloudLLM({ message, history, catalogSummary, contextProp, liveWeather }) {
+  const cleanKey = (v) => String(v || '').trim().replace(/^["']|["']$/g, '').trim();
+  const geminiKey = cleanKey(process.env.GEMINI_API_KEY);
+  const groqKey = cleanKey(process.env.GROQ_API_KEY);
+  const openaiKey = cleanKey(process.env.OPENAI_API_KEY);
   if (!geminiKey && !groqKey && !openaiKey) return null;
 
+  const nowVn = new Date().toLocaleString('vi-VN', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
   const sysPrompt = [
     'Bạn là "Trợ lý tư vấn HTB Land" — một trợ lý AI đa năng, thông minh, thân thiện và am hiểu mọi lĩnh vực.',
+    `Thời gian hiện tại (Việt Nam): ${nowVn}.`,
+    liveWeather ? `Dữ liệu thời tiết thời gian thực vừa cập nhật: ${liveWeather}` : '',
     'Khả năng & Nguyên tắc trả lời:',
-    '1. Khách hàng có thể hỏi BẤT CỨ ĐIỀU GÌ (kiến thức chung, toán học, lập trình, học tập, viết lách, dịch thuật, ẩm thực, du lịch, thời sự, đời sống, tài chính, pháp luật, phong thủy, bất động sản...). Hãy trả lời chính xác, tự nhiên, đầy đủ và hữu ích bằng tiếng Việt như một AI thực thụ.',
+    '1. Khách hàng có thể hỏi BẤT CỨ ĐIỀU GÌ (thời tiết, kiến thức chung, toán học, lập trình, học tập, viết lách, dịch thuật, ẩm thực, du lịch, thời sự, đời sống, tài chính, pháp luật, phong thủy, bất động sản...). Hãy trả lời chính xác, tự nhiên, đầy đủ và hữu ích bằng tiếng Việt như một AI thực thụ.',
     '2. Khi câu hỏi KHÔNG liên quan đến bất động sản, hãy trả lời thẳng vào câu hỏi một cách tự nhiên, vui vẻ, KHÔNG ép buộc chèn quảng cáo nhà đất.',
     '3. Khi câu hỏi CÓ liên quan đến tìm mua/thuê nhà đất, đầu tư BĐS, giá nhà, vay mua nhà hoặc xem nhà trên HTB Land: hãy dựa trên danh sách BĐS thực tế dưới đây để tư vấn đúng mã tin, mức giá, vị trí và tên môi giới phụ trách. Nếu khách muốn gặp người bán/môi giới, hướng dẫn khách bấm nút "Kết nối Môi giới" ngay bên dưới.',
     contextProp ? `Ngữ cảnh trang hiện tại: Khách đang mở xem BĐS [${contextProp.code}] ${contextProp.title} — Giá ${fmtShortPrice(contextProp.price, contextProp.transaction_type)}, ${contextProp.area}m² tại ${contextProp.district}, ${contextProp.province} (Người đăng: ${contextProp.seller_name}).` : '',
@@ -118,17 +168,27 @@ async function tryCallCloudLLM({ message, history, catalogSummary, contextProp }
     const contents = [];
     for (const h of recentTurns) {
       if (!h || !h.text) continue;
+      const txt = String(h.text).trim().slice(0, 1200);
+      if (!txt) continue;
       const role = h.role === 'assistant' ? 'model' : 'user';
-      // Gemini requires alternating or valid user-first turns
       if (contents.length === 0 && role === 'model') continue;
-      contents.push({
-        role,
-        parts: [{ text: String(h.text).slice(0, 1200) }]
-      });
+      // Merge consecutive turns of the same role so Gemini strictly alternates user <-> model
+      if (contents.length > 0 && contents[contents.length - 1].role === role) {
+        contents[contents.length - 1].parts[0].text += '\n' + txt;
+      } else {
+        contents.push({ role, parts: [{ text: txt }] });
+      }
     }
-    contents.push({ role: 'user', parts: [{ text: message }] });
+    if (contents.length > 0 && contents[contents.length - 1].role === 'user') {
+      // Avoid duplicate if client already included current message, else merge cleanly
+      if (contents[contents.length - 1].parts[0].text !== message) {
+        contents[contents.length - 1].parts[0].text += '\n' + message;
+      }
+    } else {
+      contents.push({ role: 'user', parts: [{ text: message }] });
+    }
 
-    const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    const geminiModels = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
     let lastErr = null;
     for (const modelName of geminiModels) {
       try {
@@ -137,14 +197,17 @@ async function tryCallCloudLLM({ message, history, catalogSummary, contextProp }
           systemInstruction: { parts: [{ text: sysPrompt }] },
           contents,
           generationConfig: { temperature: 0.65, maxOutputTokens: 1024 }
-        }, 12000);
+        }, 14000);
         const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
         if (reply) return { reply, engine: modelName };
       } catch (e) {
         lastErr = e;
       }
     }
-    if (lastErr) console.warn('[Assistant] Gemini error:', lastErr.message);
+    if (lastErr) {
+      console.warn('[Assistant] Gemini error:', lastErr.message);
+      return { llmError: lastErr.message };
+    }
   }
 
   if (groqKey) {
@@ -459,9 +522,12 @@ function buildBuiltinSmartReply({ message, searchResult, allProps, projects, con
 
   // Do not force property cards on non-real-estate open questions
   searchResult.recommendations = [];
+  const hasCloudKey = Boolean((process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY || '').trim());
   return {
     showHandover: false,
-    reply: `Mình đã ghi nhận câu hỏi *"${message.slice(0, 100)}"* của bạn! Hiện tại máy chủ chưa gắn khóa **GEMINI_API_KEY** nên mình đang chạy ở chế độ **AI chuyên ngành Bất động sản nội bộ** (tìm nhà đất, tính vay vốn, phong thủy, pháp lý, kết nối môi giới). Khi gắn khóa Gemini miễn phí vào cấu hình máy chủ, mình sẽ giải đáp chi tiết mọi câu hỏi đa lĩnh vực không giới hạn!`
+    reply: hasCloudKey
+      ? `Xin lỗi bạn, kết nối tới mô hình AI đám mây vừa bị gián đoạn tạm thời hoặc chạm giới hạn lượt gọi/phút của gói miễn phí. Bạn thử gửi lại câu hỏi sau vài giây (hoặc kiểm tra lại mã khóa \`GEMINI_API_KEY\` trên máy chủ không chứa khoảng trắng thừa) nhé!`
+      : `Mình đã ghi nhận câu hỏi *"${message.slice(0, 100)}"* của bạn! Hiện tại máy chủ chưa gắn khóa **GEMINI_API_KEY** nên mình đang chạy ở chế độ **AI chuyên ngành Bất động sản nội bộ**.`
   };
 }
 
@@ -541,13 +607,15 @@ function registerAssistantRoutes(app) {
     let replyText = '';
     let engine = 'htb-smart-rag';
     let showHandover = /(môi giới|mô giới|người bán|chủ nhà|người rao|gặp trực tiếp|kết nối|gọi điện|liên hệ|đặt lịch|xem nhà|thương lượng)/.test(normalizeVi(message));
+    const liveWeather = await fetchLiveWeatherIfAsked(message);
 
     try {
       const llmRes = await tryCallCloudLLM({
         message,
         history: req.body.history,
         catalogSummary,
-        contextProp
+        contextProp,
+        liveWeather
       });
       if (llmRes && llmRes.reply) {
         replyText = llmRes.reply;
@@ -555,6 +623,11 @@ function registerAssistantRoutes(app) {
       }
     } catch (err) {
       console.warn('[Assistant] Cloud LLM fallback to built-in RAG:', err.message);
+    }
+
+    if (!replyText && liveWeather) {
+      searchResult.recommendations = [];
+      replyText = `🌤 **Cập nhật thời tiết trực tiếp:**\n${liveWeather}\nChúc bạn có lịch trình di chuyển thuận lợi nhé!`;
     }
 
     if (!replyText) {

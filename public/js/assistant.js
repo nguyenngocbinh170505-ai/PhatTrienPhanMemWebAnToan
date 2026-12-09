@@ -288,6 +288,7 @@ window.AssistantWidget = (function () {
     isSending = true;
 
     if (!isOpen) togglePanel(true);
+    const prevHistory = history.slice(-6);
     appendUserBubble(cleaned);
     history.push({ role: 'user', text: cleaned });
 
@@ -297,7 +298,7 @@ window.AssistantWidget = (function () {
         method: 'POST',
         body: {
           message: cleaned,
-          history: history.slice(-6),
+          history: prevHistory,
           context_property_id: window.SafeLandState.currentDetailPropertyId || null
         }
       });
