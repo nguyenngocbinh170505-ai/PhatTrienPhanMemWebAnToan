@@ -59,33 +59,40 @@ window.CustomerModule = (function () {
 
     if (heading) {
       heading.textContent = window.SafeLandState.activeTxType === 'buy'
-        ? 'Bất động sản Mua bán Đã xác thực'
+        ? 'Nhà đất mua bán đã đối chiếu sổ đỏ'
         : window.SafeLandState.activeTxType === 'rent'
-          ? 'Bất động sản Cho thuê Minh bạch'
-          : 'Bất động sản Nổi bật';
+          ? 'Nhà đất cho thuê chính chủ'
+          : 'Danh mục đã đối chiếu pháp lý';
     }
 
     try {
       const data = await apiFetch(`/api/properties${qs ? '?' + qs : ''}`);
       window.SafeLandState.properties = data.items || [];
-      if (summary) {
-        summary.textContent = `Hiển thị ${data.total} bất động sản đã hoàn tất quy trình kiểm duyệt pháp lý và xác thực chủ sở hữu.`;
+      const hasActiveFilter = Boolean(
+        params.q || params.property_type || params.province || params.min_price || params.min_area
+      );
+      if (!hasActiveFilter && !window.SafeLandState.activeTxType) {
+        const heroFact = document.getElementById('heroFactCount');
+        if (heroFact) heroFact.textContent = `${data.total} bất động sản`;
       }
-      renderPropertyGrid(data.items || []);
+      if (summary) {
+        summary.textContent = `${data.total} hồ sơ đang mở lịch xem nhà, đã hoàn tất đối chiếu giấy chứng nhận và định danh người bán.`;
+      }
+      renderPropertyGrid(data.items || [], !hasActiveFilter && !window.SafeLandState.activeTxType);
     } catch (e) {
       if (grid) grid.innerHTML = `<div class="card">Không thể tải dữ liệu: ${esc(e.message)}</div>`;
     }
   }
 
-  function renderPropertyGrid(items) {
+  function renderPropertyGrid(items, allowLeadCard = false) {
     const grid = document.getElementById('propertyGrid');
     if (!grid) return;
     if (!items.length) {
       grid.innerHTML = `
-        <div class="card" style="grid-column:1/-1;text-align:center;padding:42px">
-          <h3 style="margin-top:0">Không tìm thấy bất động sản phù hợp</h3>
-          <p class="muted">Vui lòng thử điều chỉnh khu vực, loại hình hoặc khoảng giá để xem thêm tin đã xác thực.</p>
-          <button class="btn btn-outline btn-sm" id="btnEmptyReset">Xem tất cả tin đăng</button>
+        <div class="card" style="grid-column:1/-1;text-align:center;padding:48px 24px">
+          <h3 style="margin-top:0">Chưa có bất động sản khớp điều kiện lọc</h3>
+          <p class="muted">Thử mở rộng khu vực, loại hình hoặc khoảng giá để xem các hồ sơ đang mở khác.</p>
+          <button type="button" class="btn btn-outline btn-sm" id="btnEmptyReset">Xem toàn bộ danh mục</button>
         </div>
       `;
       const btn = document.getElementById('btnEmptyReset');
@@ -93,24 +100,70 @@ window.CustomerModule = (function () {
       return;
     }
 
-    grid.innerHTML = items.map((p) => {
+    // Balance editorial 2-col lead cards so desktop 3-col grid always closes cleanly with zero orphan rows
+    const leadIndices = new Set();
+    if (allowLeadCard && items.length >= 4) {
+      if (items.length === 15) {
+        leadIndices.add(0);
+        leadIndices.add(12);
+        leadIndices.add(13);
+      } else if (items.length % 3 === 2) {
+        leadIndices.add(0);
+      } else if (items.length % 3 === 1 && items.length >= 7) {
+        leadIndices.add(0);
+        leadIndices.add(items.length - 2);
+      }
+    }
+
+    grid.innerHTML = items.map((p, index) => {
       const cover = (p.images && p.images[0]) || '/images/properties/apt-scandinavian.jpg';
+      const isLead = leadIndices.has(index);
+      const bedText = p.bedrooms > 0 ? ` · ${p.bedrooms} PN` : '';
+      const legalLabel = p.legal_status || 'Đã đối chiếu sổ đỏ';
+
+      if (isLead) {
+        return `
+          <article class="prop-card prop-card--lead" data-action="open-detail" data-id="${p.id}">
+            <div class="prop-media">
+              <img src="${esc(cover)}" alt="${esc(p.title)}" />
+            </div>
+            <div class="prop-body">
+              <div>
+                <div class="prop-meta-top">
+                  <span class="prop-legal-dot">${esc(legalLabel)}</span>
+                  <span class="prop-code">#${esc(p.code)}</span>
+                </div>
+                <h3 class="prop-title" style="margin-top:10px">${esc(p.title)}</h3>
+                <div class="prop-loc" style="margin-top:6px">${esc(p.district)}, ${esc(p.province)} · ${esc(p.property_type)}</div>
+                <p class="prop-lead-excerpt" style="margin-top:14px">${esc(p.description || '')}</p>
+              </div>
+              <div class="prop-foot">
+                <div>
+                  <div class="prop-price">${esc(fmtPrice(p.price, p.transaction_type))}</div>
+                  <div class="prop-specs-inline">${esc(p.area)} m²${bedText}</div>
+                </div>
+                <span class="prop-lead-cta">Xem hồ sơ nhà đất →</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
       return `
         <article class="prop-card" data-action="open-detail" data-id="${p.id}">
           <div class="prop-media">
             <img src="${esc(cover)}" alt="${esc(p.title)}" loading="lazy" />
-            <span class="prop-verified-pill">✓ Đã xác thực Sổ đỏ</span>
-            <span class="prop-watermark">BĐS An Toàn • Đã kiểm duyệt</span>
           </div>
           <div class="prop-body">
-            <div class="prop-price-row">
-              <span class="prop-price">${esc(fmtPrice(p.price, p.transaction_type))}</span>
-              <span class="prop-area">${esc(p.area)} m²</span>
+            <div class="prop-meta-top">
+              <span class="prop-legal-dot">${esc(legalLabel)}</span>
+              <span class="prop-code">#${esc(p.code)}</span>
             </div>
             <h3 class="prop-title">${esc(p.title)}</h3>
-            <div class="prop-loc">📍 ${esc(p.district)}, ${esc(p.province)}</div>
-            <div class="prop-cta-wrap">
-              <button type="button" class="btn btn-outline btn-block btn-sm" data-action="open-detail" data-id="${p.id}">Xem chi tiết</button>
+            <div class="prop-loc">${esc(p.district)}, ${esc(p.province)}</div>
+            <div class="prop-foot">
+              <span class="prop-price">${esc(fmtPrice(p.price, p.transaction_type))}</span>
+              <span class="prop-specs-inline">${esc(p.area)} m²${bedText}</span>
             </div>
           </div>
         </article>
@@ -154,39 +207,38 @@ window.CustomerModule = (function () {
 
         <div class="detail-layout">
           <div>
-            <!-- 16:9 Gallery + Watermark + 4 Thumbs -->
+            <!-- 16:10 Architectural Gallery + Corner Code Watermark + 4 Thumbs -->
             <div class="detail-gallery-main">
               <img id="detailMainImg" src="${esc(imgs[0])}" alt="${esc(p.title)}" />
-              <span class="prop-verified-pill">✓ Đã xác thực Sổ đỏ</span>
-              <span class="detail-watermark-center">🛡 BĐS An Toàn • Bản quyền đã xác thực • #${esc(p.code)}</span>
+              <span class="detail-watermark-corner">BĐS An Toàn · #${esc(p.code)}</span>
             </div>
             <div class="detail-thumbs">
               ${imgs.slice(0, 4).map((src, i) => `
-                <img src="${esc(src)}" alt="Ảnh ${i + 1}" class="${i === 0 ? 'active' : ''}" data-action="switch-thumb" data-src="${esc(src)}" />
+                <img src="${esc(src)}" alt="Góc chụp ${i + 1} của ${esc(p.title)}" class="${i === 0 ? 'active' : ''}" data-action="switch-thumb" data-src="${esc(src)}" />
               `).join('')}
             </div>
 
             <!-- Main Property Info Card -->
             <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                  <span class="chip-emerald">✓ Chính chủ xác thực eKYC</span>
-                  <span class="tag tag-slate">Cập nhật: ${fmtDate(p.pushed_at || p.created_at)}</span>
+                  <span class="chip-emerald">Đã đối chiếu sổ đỏ &amp; eKYC</span>
+                  <span class="tag tag-slate">Cập nhật ${fmtDate(p.pushed_at || p.created_at)}</span>
                 </div>
-                <button type="button" class="btn btn-danger-soft btn-sm" data-action="open-incident-modal" data-code="${esc(p.code)}">🚩 Báo cáo sự cố / Tin lừa đảo</button>
+                <button type="button" class="btn btn-danger-soft btn-sm" data-action="open-incident-modal" data-code="${esc(p.code)}">Báo tin bất thường</button>
               </div>
 
-              <h1 style="margin:0 0 8px;font-size:1.55rem;line-height:1.3">${esc(p.title)}</h1>
-              <div class="muted" style="font-size:0.88rem;margin-bottom:16px">📍 ${esc(p.address)}</div>
+              <h1 style="margin:0 0 8px;font-size:1.75rem;line-height:1.25;font-weight:400">${esc(p.title)}</h1>
+              <div class="muted" style="font-size:0.9375rem;margin-bottom:18px">${esc(p.address)}</div>
 
-              <div style="display:flex;gap:32px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border)">
+              <div style="display:flex;gap:32px;flex-wrap:wrap;padding-top:16px;border-top:1px solid var(--border)">
                 <div>
-                  <div class="muted" style="font-size:0.78rem">${p.transaction_type === 'rent' ? 'Giá thuê niêm yết' : 'Giá bán niêm yết'}</div>
-                  <div style="font-family:var(--font-display);font-size:1.5rem;font-weight:800;color:var(--primary)" class="tabular">${esc(fmtPrice(p.price, p.transaction_type))}</div>
+                  <div class="muted" style="font-size:0.8125rem">${p.transaction_type === 'rent' ? 'Giá thuê niêm yết' : 'Giá bán niêm yết'}</div>
+                  <div style="font-family:var(--font-display);font-size:1.65rem;font-weight:600;color:var(--primary)" class="tabular">${esc(fmtPrice(p.price, p.transaction_type))}</div>
                 </div>
                 <div style="padding-left:24px;border-left:1px solid var(--border)">
-                  <div class="muted" style="font-size:0.78rem">Đơn giá tham chiếu</div>
-                  <div style="font-size:1.05rem;font-weight:600;color:var(--text-body);margin-top:4px" class="tabular">${esc(pricePerM2)}</div>
+                  <div class="muted" style="font-size:0.8125rem">Đơn giá tham chiếu</div>
+                  <div style="font-size:1.0625rem;font-weight:500;color:var(--text-body);margin-top:6px" class="tabular">${esc(pricePerM2)}</div>
                 </div>
               </div>
             </div>
@@ -194,66 +246,60 @@ window.CustomerModule = (function () {
             <!-- 4 Crisp Spec Tiles -->
             <div class="spec-grid-4">
               <div class="spec-tile">
-                <div class="spec-tile-label">📐 Diện tích đất</div>
+                <div class="spec-tile-label">Diện tích</div>
                 <div class="spec-tile-val">${esc(p.area)} m²</div>
-                <div class="spec-tile-sub">${esc(p.direction || 'Đông Nam')}</div>
+                <div class="spec-tile-sub">Hướng ${esc(p.direction || 'Đông Nam')}</div>
               </div>
               <div class="spec-tile">
-                <div class="spec-tile-label">🛏 Phòng ngủ</div>
-                <div class="spec-tile-val">${p.bedrooms > 0 ? `${p.bedrooms} Phòng` : 'Linh hoạt'}</div>
-                <div class="spec-tile-sub">${p.bedrooms >= 3 ? 'Có phòng master' : 'Thiết kế tối ưu'}</div>
+                <div class="spec-tile-label">Phòng ngủ</div>
+                <div class="spec-tile-val">${p.bedrooms > 0 ? `${p.bedrooms} phòng` : 'Theo hiện trạng'}</div>
+                <div class="spec-tile-sub">${esc(p.property_type)}</div>
               </div>
               <div class="spec-tile">
-                <div class="spec-tile-label">🛁 Phòng tắm</div>
-                <div class="spec-tile-val">${p.bathrooms > 0 ? `${p.bathrooms} Phòng` : '—'}</div>
-                <div class="spec-tile-sub">Thiết bị cao cấp</div>
+                <div class="spec-tile-label">Phòng tắm</div>
+                <div class="spec-tile-val">${p.bathrooms > 0 ? `${p.bathrooms} phòng` : '—'}</div>
+                <div class="spec-tile-sub">${p.floors > 0 ? `Tầng / số tầng: ${p.floors}` : 'Bàn giao thực tế'}</div>
               </div>
               <div class="spec-tile">
-                <div class="spec-tile-label" style="color:var(--emerald-text)">✓ Pháp lý</div>
+                <div class="spec-tile-label" style="color:var(--emerald-text)">Pháp lý</div>
                 <div class="spec-tile-val">${esc(p.legal_status || 'Sổ đỏ')}</div>
-                <div class="spec-tile-sub" style="color:var(--emerald-text)">Đã đối chiếu gốc</div>
+                <div class="spec-tile-sub" style="color:var(--emerald-text)">Đã đối chiếu bản gốc</div>
               </div>
             </div>
 
-            <!-- Sanitized Description Card -->
+            <!-- Description Card -->
             <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px">
-                <h3 style="margin:0">Mô tả chi tiết</h3>
-                <span class="tag tag-teal">🛡 Nội dung đã được làm sạch XSS</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+                <h2 style="margin:0;font-size:1.35rem;font-weight:400">Thông tin chi tiết</h2>
+                <span class="tag tag-teal">Hồ sơ đã kiểm duyệt nội dung</span>
               </div>
-              <div style="color:var(--text-body);line-height:1.72;white-space:pre-line">${esc(p.description)}</div>
+              <div style="color:var(--text-body);line-height:1.75;white-space:pre-line">${esc(p.description)}</div>
             </div>
           </div>
 
-          <!-- Sticky Right Sidebar: Agent eKYC + Appointment Form -->
+          <!-- Sticky Right Sidebar: Verified Seller + Appointment Form -->
           <aside class="detail-sidebar">
             <div class="card">
-              <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-                <div class="user-avatar" style="width:46px;height:46px;font-size:1rem;border-radius:10px">${esc(initials || 'MT')}</div>
+              <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+                <div class="user-avatar" style="width:44px;height:44px;font-size:1.05rem">${esc(initials || 'MT')}</div>
                 <div>
-                  <div style="font-weight:700;font-size:0.96rem;display:flex;align-items:center;gap:5px">
-                    ${esc(cleanSellerName)}
-                    ${p.seller_ekyc === 'verified' ? '<span style="color:var(--emerald)">✓</span>' : ''}
-                  </div>
-                  <div class="muted" style="font-size:0.78rem">Chuyên viên Môi giới Cao cấp</div>
+                  <div style="font-weight:600;font-size:1rem">${esc(cleanSellerName)}</div>
+                  <div class="muted" style="font-size:0.8125rem">Người phụ trách hồ sơ · ${p.seller_ekyc === 'verified' ? 'eKYC đã xác thực' : 'Đang xác thực'}</div>
                 </div>
               </div>
-              <div class="chip-emerald" style="width:100%;justify-content:center;padding:8px 10px;border-radius:6px">
-                ✓ Đã xác thực eKYC &amp; Chứng chỉ hành nghề
-              </div>
-              <div class="agent-stats-2">
-                <div class="agent-stat-box"><strong>48</strong><span>Giao dịch thành công</span></div>
-                <div class="agent-stat-box"><strong>4.9 / 5.0</strong><span>Đánh giá khách hàng</span></div>
-              </div>
-              <button type="button" class="btn btn-outline btn-block btn-sm" style="margin-top:12px" data-action="reveal-phone" data-id="${p.id}">
-                📞 Xem số điện thoại (${esc(p.seller_phone_masked || '0988 *** 899')})
+              <dl class="agent-facts-dl">
+                <div><dt>Mã hồ sơ</dt><dd class="mono">#${esc(p.code)}</dd></div>
+                <div><dt>Khu vực</dt><dd>${esc(p.district)}</dd></div>
+              </dl>
+              <button type="button" class="btn btn-outline btn-block btn-sm" style="margin-top:16px" data-action="reveal-phone" data-id="${p.id}">
+                Hiện số điện thoại (${esc(p.seller_phone_masked || '0988 *** 899')})
               </button>
             </div>
 
-            <form class="card" id="leadForm" data-id="${p.id}" style="display:flex;flex-direction:column;gap:12px">
+            <form class="card" id="leadForm" data-id="${p.id}" style="display:flex;flex-direction:column;gap:14px">
               <div>
-                <h3 style="margin:0 0 4px">Đặt lịch xem nhà</h3>
-                <p class="muted" style="margin:0;font-size:0.8rem">Đặt lịch trực tiếp với môi giới đã xác thực, hoàn toàn miễn phí.</p>
+                <h2 style="margin:0 0 4px;font-size:1.35rem;font-weight:400">Đặt lịch xem nhà</h2>
+                <p class="muted" style="margin:0;font-size:0.875rem">Hẹn trực tiếp với người phụ trách đã xác thực, không thu phí xem nhà.</p>
               </div>
               <input type="hidden" name="lead_type" value="appointment" />
               <label>Họ và tên *
@@ -262,7 +308,7 @@ window.CustomerModule = (function () {
               <label>Số điện thoại *
                 <input name="customer_phone" required placeholder="0901 234 567" value="${esc(user?.phone || '')}" />
               </label>
-              <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:8px">
+              <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:10px">
                 <label>Ngày xem *
                   <input type="date" name="appointment_date" required value="2026-12-15" />
                 </label>
@@ -270,14 +316,13 @@ window.CustomerModule = (function () {
                   <input type="time" name="appointment_time" value="09:30" />
                 </label>
               </div>
-              <label>Ghi chú
-                <textarea name="message" rows="3" placeholder="Yêu cầu xem sổ đỏ gốc, hỏi thêm về lộ giới..."></textarea>
+              <label>Ghi chú cho buổi xem
+                <textarea name="message" rows="3" placeholder="Muốn xem bản gốc sổ đỏ, hỏi thêm về quy hoạch lộ giới..."></textarea>
               </label>
-              <button type="submit" class="btn btn-primary btn-block">Xác nhận đặt lịch xem nhà</button>
-              <div style="font-size:0.74rem;color:var(--text-muted);display:flex;flex-direction:column;gap:5px;padding-top:6px;border-top:1px solid var(--border)">
-                <div>🛡 Bảo vệ Rate Limiting chống spam: Giới hạn tần suất trên mỗi phiên truy cập.</div>
-                <div>🔒 Kết nối mã hóa HTTPS (TLS 1.3) — Thông tin cá nhân của bạn được bảo mật tuyệt đối.</div>
-              </div>
+              <button type="submit" class="btn btn-accent btn-block">Gửi lịch hẹn xem nhà</button>
+              <p class="muted" style="margin:0;font-size:0.8125rem;padding-top:10px;border-top:1px solid var(--border);line-height:1.55">
+                Thông tin liên hệ được mã hóa đường truyền và chỉ chuyển riêng tới người phụ trách mã hồ sơ #${esc(p.code)}.
+              </p>
             </form>
           </aside>
         </div>
@@ -312,23 +357,23 @@ window.CustomerModule = (function () {
     await syncNotifications();
     const notifs = window.SafeLandState.notifications || [];
     openModal(`
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px">
-        <h3 style="margin:0">🔔 Thông báo Bảo mật &amp; Lịch hẹn</h3>
-        ${notifs.some((n) => !n.is_read) ? '<button class="btn btn-outline btn-sm" data-action="mark-all-notifs-read">Đánh dấu đã đọc tất cả</button>' : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px">
+        <h3 style="margin:0;font-size:1.35rem;font-weight:400">Thông báo lịch hẹn và tài khoản</h3>
+        ${notifs.some((n) => !n.is_read) ? '<button type="button" class="btn btn-outline btn-sm" data-action="mark-all-notifs-read">Đánh dấu đã đọc</button>' : ''}
       </div>
       ${notifs.length ? notifs.map((n) => `
-        <div class="audit-json-item ${n.category === 'security_alert' ? 'sev-HIGH' : n.category === 'security_login' ? '' : 'sev-WARN'}" style="${n.is_read ? 'opacity:0.75' : 'background:#F8FAFC'}">
+        <div class="audit-json-item ${n.category === 'security_alert' ? 'sev-HIGH' : n.category === 'security_login' ? '' : 'sev-WARN'}" style="${n.is_read ? 'opacity:0.78' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <strong style="font-size:0.86rem">${esc(n.title)}</strong>
-            <span class="mono muted" style="font-size:0.72rem">${fmtDate(n.created_at)}</span>
+            <strong style="font-size:0.9rem">${esc(n.title)}</strong>
+            <span class="mono muted" style="font-size:0.75rem">${fmtDate(n.created_at)}</span>
           </div>
-          <div style="font-size:0.82rem;color:var(--text-body);margin-top:4px">${esc(n.body)}</div>
-          <div style="margin-top:8px;display:flex;gap:6px">
-            ${!n.is_read ? `<button class="btn btn-outline btn-sm" data-action="mark-notif-read" data-id="${n.id}">✓ Đã đọc</button>` : ''}
-            ${n.link_view === 'chat' && n.link_tab ? `<button class="btn btn-primary btn-sm" data-action="open-lead-chat" data-id="${esc(n.link_tab)}">Mở hội thoại</button>` : ''}
+          <div style="font-size:0.875rem;color:var(--text-body);margin-top:4px">${esc(n.body)}</div>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            ${!n.is_read ? `<button type="button" class="btn btn-outline btn-sm" data-action="mark-notif-read" data-id="${n.id}">Đã đọc</button>` : ''}
+            ${n.link_view === 'chat' && n.link_tab ? `<button type="button" class="btn btn-primary btn-sm" data-action="open-lead-chat" data-id="${esc(n.link_tab)}">Mở hội thoại</button>` : ''}
           </div>
         </div>
-      `).join('') : '<div class="muted" style="text-align:center;padding:26px">Chưa có thông báo mới nào.</div>'}
+      `).join('') : '<div class="muted" style="text-align:center;padding:28px">Chưa có thông báo mới.</div>'}
     `);
   }
 
@@ -349,19 +394,19 @@ window.CustomerModule = (function () {
       for (const m of data.messages) all.push(m);
 
       openModal(`
-        <h3 style="margin:0 0 4px">💬 Hội thoại bảo mật (Chống IDOR) — ${esc(data.lead.property_code)}</h3>
-        <div class="muted" style="font-size:0.8rem;margin-bottom:12px">${esc(data.lead.property_title)}</div>
-        <div id="leadChatThread" style="max-height:280px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--bg-canvas);display:flex;flex-direction:column;gap:8px;margin-bottom:12px">
+        <h3 style="margin:0 0 4px;font-size:1.3rem;font-weight:400">Hội thoại lịch hẹn — #${esc(data.lead.property_code)}</h3>
+        <div class="muted" style="font-size:0.875rem;margin-bottom:14px">${esc(data.lead.property_title)}</div>
+        <div id="leadChatThread" style="max-height:280px;overflow-y:auto;border:1px solid var(--border);border-radius:4px;padding:12px;background:var(--bg-canvas);display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
           ${all.map((m) => `
-            <div style="align-self:${me && m.sender_id === me.id ? 'flex-end' : 'flex-start'};max-width:82%;background:${me && m.sender_id === me.id ? 'var(--primary)' : '#FFFFFF'};color:${me && m.sender_id === me.id ? '#FFFFFF' : 'var(--primary)'};border:1px solid var(--border);padding:8px 12px;border-radius:8px;font-size:0.83rem">
-              <div style="font-size:0.7rem;opacity:0.75;margin-bottom:3px">${esc(m.sender_name)} • ${fmtDate(m.created_at)}</div>
+            <div style="align-self:${me && m.sender_id === me.id ? 'flex-end' : 'flex-start'};max-width:82%;background:${me && m.sender_id === me.id ? 'var(--primary)' : 'var(--surface)'};color:${me && m.sender_id === me.id ? 'var(--surface)' : 'var(--primary)'};border:1px solid var(--border);padding:9px 13px;border-radius:4px;font-size:0.875rem">
+              <div style="font-size:0.75rem;opacity:0.75;margin-bottom:3px">${esc(m.sender_name)} · ${fmtDate(m.created_at)}</div>
               <div>${esc(m.content)}</div>
             </div>
           `).join('')}
         </div>
         <form id="leadChatForm" data-id="${leadId}" style="display:flex;gap:8px">
           <input name="content" id="leadChatInput" required placeholder="Nhập tin nhắn trao đổi trực tiếp..." />
-          <button type="submit" class="btn btn-primary btn-sm">Gửi</button>
+          <button type="submit" class="btn btn-primary btn-sm">Gửi tin</button>
         </form>
       `);
     } catch (e) {

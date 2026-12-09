@@ -1,142 +1,211 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-type="service" data-radius="sharp">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BĐS An Toàn — Tìm kiếm Bất động sản Minh bạch &amp; Đã xác thực</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="page-type" content="service" />
+  <meta name="site-kind" content="other" />
+  <meta name="theme-color" content="#F3F0EA" />
+  <title>BĐS An Toàn: Nhà đất có sổ đỏ gốc, xem trực tiếp với chính chủ</title>
   <link rel="icon" type="image/svg+xml" href="/images/htb-land-logo.svg" />
-  <meta name="description" content="BĐS An Toàn — 100% tin đăng bất động sản được kiểm duyệt pháp lý, xác thực Sổ đỏ chính chủ và bảo vệ dữ liệu giao dịch theo chuẩn an ninh mạng OWASP." />
+  <meta name="description" content="Danh mục căn hộ, nhà phố và biệt thự đã đối chiếu sổ đỏ gốc và định danh người đăng tại Hà Nội, TP. Hồ Chí Minh, Đà Nẵng cùng 63 tỉnh thành." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=10" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css?v=13" />
 </head>
 <body>
-  <!-- Clean Sticky Top Navigation (Stitch Corporate Minimalism) -->
+  <a class="skip-link" href="#mainAppContainer">Chuyển tới nội dung chính</a>
+
+  <!-- Opaque Architectural Header -->
   <header class="navbar" id="navbar">
     <div class="nav-inner">
-      <a href="#explore" class="brand" data-nav="explore">
-        <span class="brand-shield" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            <path d="m9 12 2 2 4-4"></path>
+      <a href="#explore" class="brand" data-nav="explore" data-tx-nav="">
+        <span class="brand-seal" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter">
+            <path d="M4 11.5 12 4l8 7.5"></path>
+            <path d="M6.5 9.5V20h11V9.5"></path>
+            <path d="M10 20v-5.5h4V20"></path>
           </svg>
         </span>
         <span class="brand-text">BĐS An Toàn</span>
       </a>
 
-      <div class="nav-search">
-        <span class="nav-search-ico" aria-hidden="true">🔍</span>
-        <input type="text" id="navQuickSearch" placeholder="Tìm nhanh dự án, địa chỉ, mã tin..." autocomplete="off" />
-      </div>
-
-      <nav class="nav-links" id="mainNav">
-        <button class="nav-btn active" data-nav="explore" data-tx-nav="">Trang chủ</button>
-        <button class="nav-btn" data-nav="buy" data-tx-nav="buy">Mua bán</button>
-        <button class="nav-btn" data-nav="rent" data-tx-nav="rent">Cho thuê</button>
-        <button class="nav-btn" data-nav="security">Chính sách bảo mật</button>
+      <nav class="nav-links" id="mainNav" aria-label="Điều hướng chính">
+        <button type="button" class="nav-btn active" data-nav="explore" data-tx-nav="">Trang chủ</button>
+        <button type="button" class="nav-btn" data-nav="buy" data-tx-nav="buy">Mua bán</button>
+        <button type="button" class="nav-btn" data-nav="rent" data-tx-nav="rent">Cho thuê</button>
+        <button type="button" class="nav-btn" data-nav="security">Pháp lý &amp; Bảo mật</button>
       </nav>
 
-      <div class="nav-actions">
-        <span class="https-badge" id="protocolBadge" title="Kết nối mã hóa TLS &amp; bảo vệ WAF">
-          <span class="https-dot"></span>
-          <span id="protocolText">HTTPS/SSL</span>
+      <div class="nav-search">
+        <span class="nav-search-ico" aria-hidden="true">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="9" cy="9" r="5.5"></circle>
+            <path d="m13.5 13.5 3.5 3.5"></path>
+          </svg>
         </span>
-        <button class="icon-btn" id="btnOpenSavedSearches" title="Thông báo bảo mật &amp; Lịch hẹn">
-          🔔 <span class="badge-count" id="savedSearchCount">0</span>
+        <input type="text" id="navQuickSearch" placeholder="Tìm khu vực, dự án, mã tin..." autocomplete="off" aria-label="Tìm nhanh bất động sản" />
+      </div>
+
+      <div class="nav-actions">
+        <button type="button" class="icon-btn" id="btnOpenSavedSearches" aria-label="Thông báo lịch hẹn và tài khoản" title="Thông báo lịch hẹn và tài khoản">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M15 7.5a5 5 0 0 0-10 0c0 4.5-2 5.5-2 5.5h14s-2-1-2-5.5"></path>
+            <path d="M8.7 16.5a1.5 1.5 0 0 0 2.6 0"></path>
+          </svg>
+          <span class="badge-count" id="savedSearchCount">0</span>
         </button>
         <div id="authArea" class="auth-area">
-          <button class="btn btn-outline btn-sm" id="btnOpenAuth">Đăng nhập</button>
+          <button type="button" class="btn-text-nav" id="btnOpenAuth">Đăng nhập</button>
         </div>
-        <button class="btn btn-primary btn-sm" data-nav="agent" id="navAgentBtn">Đăng tin BĐS</button>
+        <button type="button" class="btn btn-primary" data-nav="agent" id="navAgentBtn">Đăng tin nhà đất</button>
       </div>
     </div>
   </header>
 
   <!-- Main SPA Views -->
   <main class="main-container" id="mainAppContainer">
-    <!-- VIEW 1: MARKETPLACE HOME / BUY / RENT -->
+    <!-- VIEW 1: ARCHITECTURAL EDITORIAL MARKETPLACE -->
     <section class="view active" id="view-explore">
-      <div class="hero-clean">
-        <div class="hero-badge-row">
-          <span class="chip-emerald">🛡 Tìm kiếm an toàn • Chống SQLi</span>
+      <!-- First Screen: Editorial Split Hero + Real Architectural Photograph -->
+      <div class="hero-editorial" data-enter>
+        <div class="hero-copy">
+          <p class="hero-kicker">Hà Nội · TP. Hồ Chí Minh · Đà Nẵng · 63 tỉnh thành</p>
+          <h1 class="hero-title" id="heroTitle">Nhà đất có sổ đỏ gốc, xem trực tiếp với chính chủ.</h1>
+          <p class="hero-subtitle">Mỗi bất động sản trên BĐS An Toàn đều đã qua đối chiếu giấy chứng nhận quyền sử dụng đất và định danh người bán trước khi mở lịch hẹn xem nhà.</p>
+          <div class="hero-actions-row">
+            <a href="#catalogAnchor" class="btn btn-accent">Xem danh mục nhà đất</a>
+            <button type="button" class="btn btn-outline" data-nav="agent">Gửi hồ sơ đăng tin</button>
+          </div>
+          <dl class="hero-facts">
+            <div class="hero-fact">
+              <dt>Hồ sơ đang mở</dt>
+              <dd id="heroFactCount">15 bất động sản</dd>
+            </div>
+            <div class="hero-fact">
+              <dt>Phạm vi tra cứu</dt>
+              <dd>63 tỉnh thành</dd>
+            </div>
+            <div class="hero-fact">
+              <dt>Đặt lịch xem nhà</dt>
+              <dd>Trực tiếp, miễn phí</dd>
+            </div>
+          </dl>
         </div>
-        <h1 class="hero-title" id="heroTitle">Tìm kiếm Bất động sản Minh bạch &amp; Đã xác thực</h1>
-        <p class="hero-subtitle">100% tin đăng được kiểm duyệt pháp lý, xác thực Sổ đỏ chính chủ và bảo vệ dữ liệu giao dịch theo chuẩn an ninh mạng.</p>
 
-        <!-- Clean 1-Row Filter Bar (Stitch Spec) -->
-        <div class="filter-bar-card">
-          <div class="filter-field">
-            <label for="filterPropType">Loại hình</label>
-            <select id="filterPropType">
-              <option value="">Tất cả loại hình</option>
-              <option value="Căn hộ">Căn hộ chung cư</option>
-              <option value="Nhà phố">Nhà phố liền kề</option>
-              <option value="Biệt thự">Biệt thự</option>
-              <option value="Đất nền">Đất nền thổ cư</option>
-              <option value="Shophouse">Shophouse</option>
-            </select>
-          </div>
-
-          <div class="filter-field">
-            <label for="filterProvince">Khu vực</label>
-            <select id="filterProvince">
-              <option value="">Toàn quốc</option>
-            </select>
-          </div>
-
-          <div class="filter-field">
-            <label for="filterPriceRange">Khoảng giá</label>
-            <select id="filterPriceRange">
-              <option value="">Mọi mức giá</option>
-              <option value="0-50000000">Dưới 50 triệu (Thuê)</option>
-              <option value="50000000-200000000">50 - 200 triệu (Thuê)</option>
-              <option value="1000000000-5000000000">1 - 5 tỷ</option>
-              <option value="5000000000-15000000000">5 - 15 tỷ</option>
-              <option value="15000000000-999999999999">Trên 15 tỷ</option>
-            </select>
-          </div>
-
-          <div class="filter-field">
-            <label for="filterAreaRange">Diện tích</label>
-            <select id="filterAreaRange">
-              <option value="">Mọi diện tích</option>
-              <option value="0-80">Dưới 80 m²</option>
-              <option value="80-150">80 - 150 m²</option>
-              <option value="150-300">150 - 300 m²</option>
-              <option value="300-99999">Trên 300 m²</option>
-            </select>
-          </div>
-
-          <div class="filter-action">
-            <button class="btn btn-primary btn-search-main" id="btnRunSearch">🔍 Tìm kiếm</button>
-          </div>
+        <div class="hero-figure">
+          <img src="/images/properties/resort-phuquoc.jpg" alt="Biệt thự gỗ mái ngói nhìn ra hồ bơi và mặt biển lúc hoàng hôn" />
         </div>
       </div>
 
-      <!-- Featured Listings Header -->
-      <div class="section-header-clean">
-        <div>
-          <h2 id="listingsHeading">Bất động sản Nổi bật</h2>
-          <p class="muted" id="resultSummary">Các bất động sản đã hoàn tất quy trình kiểm duyệt pháp lý và xác thực chủ sở hữu.</p>
-        </div>
-        <div class="section-tools">
-          <select id="filterSort" class="sort-select" aria-label="Sắp xếp">
-            <option value="featured">Ưu tiên đã xác thực</option>
-            <option value="newest">Mới nhất</option>
-            <option value="price_asc">Giá thấp → cao</option>
-            <option value="price_desc">Giá cao → thấp</option>
-            <option value="area_desc">Diện tích lớn nhất</option>
+      <!-- Integrated Architectural Search & Filter Strip -->
+      <div class="filter-strip" id="catalogAnchor">
+        <div class="filter-field">
+          <label for="filterPropType">Loại hình</label>
+          <select id="filterPropType">
+            <option value="">Tất cả loại hình</option>
+            <option value="Căn hộ">Căn hộ chung cư</option>
+            <option value="Nhà phố">Nhà phố liền kề</option>
+            <option value="Biệt thự">Biệt thự</option>
+            <option value="Đất nền">Đất nền thổ cư</option>
+            <option value="Shophouse">Shophouse</option>
           </select>
-          <button class="btn-link-teal" id="btnResetFilters">Xem tất cả tin đăng →</button>
+        </div>
+
+        <div class="filter-field">
+          <label for="filterProvince">Khu vực</label>
+          <select id="filterProvince">
+            <option value="">Toàn quốc</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="filterPriceRange">Khoảng giá</label>
+          <select id="filterPriceRange">
+            <option value="">Mọi mức giá</option>
+            <option value="0-50000000">Dưới 50 triệu (Thuê)</option>
+            <option value="50000000-200000000">50 – 200 triệu (Thuê)</option>
+            <option value="1000000000-5000000000">1 – 5 tỷ</option>
+            <option value="5000000000-15000000000">5 – 15 tỷ</option>
+            <option value="15000000000-999999999999">Trên 15 tỷ</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="filterAreaRange">Diện tích</label>
+          <select id="filterAreaRange">
+            <option value="">Mọi diện tích</option>
+            <option value="0-80">Dưới 80 m²</option>
+            <option value="80-150">80 – 150 m²</option>
+            <option value="150-300">150 – 300 m²</option>
+            <option value="300-99999">Trên 300 m²</option>
+          </select>
+        </div>
+
+        <div class="filter-action">
+          <button type="button" class="btn btn-primary btn-search-main" id="btnRunSearch">Lọc danh mục</button>
         </div>
       </div>
 
-      <!-- 3-Column Property Grid -->
-      <div class="property-grid" id="propertyGrid"></div>
+      <!-- Curated Listings Section -->
+      <div class="catalog-section">
+        <div class="section-header-clean">
+          <div>
+            <h2 id="listingsHeading">Danh mục đã đối chiếu pháp lý</h2>
+            <p class="muted" id="resultSummary">Các căn nhà, căn hộ và đất nền đã hoàn tất kiểm tra giấy chứng nhận.</p>
+          </div>
+          <div class="section-tools">
+            <label class="sr-only" for="filterSort">Sắp xếp danh sách</label>
+            <select id="filterSort" class="sort-select">
+              <option value="featured">Ưu tiên mới đối chiếu</option>
+              <option value="newest">Mới đăng</option>
+              <option value="price_asc">Giá thấp đến cao</option>
+              <option value="price_desc">Giá cao đến thấp</option>
+              <option value="area_desc">Diện tích lớn nhất</option>
+            </select>
+            <button type="button" class="btn-link-editorial" id="btnResetFilters">Xóa bộ lọc</button>
+          </div>
+        </div>
+
+        <div class="property-grid" id="propertyGrid"></div>
+      </div>
+
+      <!-- Contrasting Warm Obsidian Editorial Process Band -->
+      <div class="process-band">
+        <div class="process-band-inner">
+          <div class="process-head">
+            <h2>Ba bước kiểm định trước khi một căn nhà xuất hiện trên danh mục.</h2>
+            <p>Không đăng tin môi giới trùng lặp, không rao giá ảo. Hồ sơ thiếu sổ hoặc sai chủ sở hữu bị giữ lại ngay từ bước duyệt đầu tiên.</p>
+          </div>
+
+          <ol class="process-steps">
+            <li>
+              <span class="process-num">01</span>
+              <h3>Đối chiếu Sổ đỏ và hiện trạng</h3>
+              <p>Mỗi tin đăng gửi kèm ảnh chụp thực tế và giấy chứng nhận quyền sử dụng đất. Tệp ảnh tải lên được kiểm tra định dạng nhị phân thực tế và lưu theo mã định danh riêng.</p>
+            </li>
+            <li>
+              <span class="process-num">02</span>
+              <h3>Định danh eKYC người đăng</h3>
+              <p>Chủ nhà hoặc môi giới phụ trách đều phải xác thực giấy tờ tùy thân trước khi mở quyền đăng tin, gắn trách nhiệm trực tiếp vào từng mã bất động sản.</p>
+            </li>
+            <li>
+              <span class="process-num">03</span>
+              <h3>Khóa thông tin đặt lịch xem nhà</h3>
+              <p>Số điện thoại và khung giờ hẹn của người mua chỉ chuyển riêng cho người phụ trách căn nhà đó, tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.</p>
+            </li>
+          </ol>
+
+          <div class="process-foot">
+            <button type="button" class="btn-link-light" data-nav="security">Đọc quy chuẩn pháp lý và bảo vệ dữ liệu</button>
+            <button type="button" class="btn-link-light" data-action="open-incident-modal">Báo tin nghi ngờ giả mạo</button>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- VIEW 2: PROPERTY DETAIL & APPOINTMENT BOOKING (Stitch Full Page) -->
+    <!-- VIEW 2: PROPERTY DETAIL & APPOINTMENT BOOKING -->
     <section class="view" id="view-detail">
       <div id="propertyDetailRoot"></div>
     </section>
@@ -146,7 +215,7 @@
       <div id="agentPortalRoot"></div>
     </section>
 
-    <!-- VIEW 4: AUTH PORTAL (LOGIN + MFA TOTP + SUCCESS/FAIL/LOCKOUT ALERTS + RECOVERY) -->
+    <!-- VIEW 4: AUTH PORTAL (LOGIN + MFA TOTP + ALERTS + RECOVERY) -->
     <section class="view" id="view-auth">
       <div id="authPortalRoot"></div>
     </section>
@@ -157,10 +226,10 @@
     </section>
   </main>
 
-  <!-- Universal Modal Container (Incident Report, Notifications, Account Security, Lead Chat) -->
+  <!-- Universal Modal Container -->
   <div class="modal-backdrop hidden" id="modalBackdrop">
     <div class="modal-dialog" id="modalDialog" role="dialog" aria-modal="true">
-      <button class="modal-close" id="btnCloseModal" aria-label="Đóng">✕</button>
+      <button type="button" class="modal-close" id="btnCloseModal" aria-label="Đóng cửa sổ">✕</button>
       <div id="modalBody"></div>
     </div>
   </div>
@@ -168,27 +237,27 @@
   <!-- Toast Notification Stack -->
   <div class="toast-stack" id="toastStack"></div>
 
-  <!-- Minimal Corporate Footer (Stitch Spec) -->
+  <!-- Editorial Footer -->
   <footer class="footer" id="siteFooter">
     <div class="footer-inner">
       <div class="footer-brand">
-        <strong>BĐS An Toàn</strong>
-        <span class="footer-sep">•</span>
-        <span class="muted">© 2026 BĐS An Toàn. Bảo lưu mọi quyền. Bảo mật đa lớp chuẩn OWASP &amp; NĐ 13/2023/NĐ-CP.</span>
+        <strong class="footer-wordmark">BĐS An Toàn</strong>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span class="muted">© 2026 BĐS An Toàn. Dữ liệu cá nhân được xử lý theo Nghị định 13/2023/NĐ-CP.</span>
       </div>
       <div class="footer-links">
-        <button class="link-btn" data-nav="explore" data-tx-nav="">Trang chủ</button>
-        <button class="link-btn" data-nav="buy" data-tx-nav="buy">Mua bán</button>
-        <button class="link-btn" data-nav="rent" data-tx-nav="rent">Cho thuê</button>
-        <button class="link-btn" data-nav="security">Chính sách bảo mật &amp; Bảo vệ dữ liệu cá nhân</button>
-        <button class="link-btn" data-action="open-incident-modal">Báo cáo sự cố</button>
+        <button type="button" class="link-btn" data-nav="explore" data-tx-nav="">Trang chủ</button>
+        <button type="button" class="link-btn" data-nav="buy" data-tx-nav="buy">Mua bán</button>
+        <button type="button" class="link-btn" data-nav="rent" data-tx-nav="rent">Cho thuê</button>
+        <button type="button" class="link-btn" data-nav="security">Pháp lý &amp; Bảo mật</button>
+        <button type="button" class="link-btn" data-action="open-incident-modal">Báo tin bất thường</button>
       </div>
     </div>
   </footer>
 
-  <script src="/js/api.js?v=12"></script>
-  <script src="/js/customer.js?v=12"></script>
-  <script src="/js/agent.js?v=12"></script>
-  <script src="/js/app.js?v=12"></script>
+  <script src="/js/api.js?v=13"></script>
+  <script src="/js/customer.js?v=13"></script>
+  <script src="/js/agent.js?v=13"></script>
+  <script src="/js/app.js?v=13"></script>
 </body>
 </html>

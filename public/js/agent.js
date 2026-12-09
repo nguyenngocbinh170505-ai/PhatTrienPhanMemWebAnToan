@@ -20,11 +20,11 @@ window.AgentModule = (function () {
 
     if (!user || !user.permissions.includes('agent:listings')) {
       root.innerHTML = `
-        <div class="card" style="max-width:620px;margin:28px auto;text-align:center;padding:38px">
-          <span class="chip-emerald">🛡 Cổng Đăng tin Bảo mật • TLS 1.3 &amp; Anti-IDOR</span>
-          <h2 style="margin:14px 0 8px">Cổng Đăng tải Tin &amp; Hồ sơ Sổ đỏ</h2>
-          <p class="muted" style="margin-bottom:20px">Dành cho Môi giới đã xác thực eKYC (hoặc Quản trị viên). Mọi tệp ảnh và nội dung mô tả đều qua kiểm tra Magic Bytes &amp; làm sạch XSS tự động.</p>
-          <button class="btn btn-primary" id="btnAgentLoginPrompt">🔐 Đăng nhập Kênh Môi giới</button>
+        <div class="card" style="max-width:600px;margin:28px auto;padding:36px">
+          <span class="chip-emerald">Kênh đăng tin xác thực eKYC</span>
+          <h1 style="margin:14px 0 8px;font-size:1.85rem;font-weight:400">Đăng tin nhà đất và hồ sơ sổ đỏ</h1>
+          <p class="muted" style="margin:0 0 22px">Dành cho môi giới và chủ nhà đã xác thực danh tính. Tệp ảnh tải lên được kiểm tra định dạng nhị phân thực tế và chuyển qua bộ phận đối chiếu pháp lý trước khi hiển thị.</p>
+          <button type="button" class="btn btn-accent" id="btnAgentLoginPrompt">Đăng nhập kênh môi giới</button>
         </div>
       `;
       document.getElementById('btnAgentLoginPrompt').onclick = () => window.AppController.openAuthView('moigioi@safeland.vn');
@@ -48,24 +48,23 @@ window.AgentModule = (function () {
   function paintPortal(root, user) {
     const brokerCode = `BRK-${88400 + Number(user.id || 1)}-VN`;
     root.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;margin-bottom:20px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;margin-bottom:22px">
         <div>
-          <span class="chip-emerald" style="margin-bottom:8px">🛡 Phiên làm việc được bảo vệ • TLS 1.3 &amp; Anti-IDOR</span>
-          <h1 style="margin:4px 0 4px;font-size:1.65rem">Cổng Đăng tải Tin &amp; Hồ sơ Sổ đỏ</h1>
-          <p class="muted" style="margin:0">Dành cho Môi giới đã xác thực. Mọi tệp tin và nội dung mô tả đều trải qua quy trình kiểm định bảo mật tự động trước khi lưu trữ.</p>
+          <h1 style="margin:0 0 6px;font-size:1.85rem;font-weight:400">Kênh đăng tin và hồ sơ sổ đỏ</h1>
+          <p class="muted" style="margin:0">Mọi tệp ảnh tải lên đều được kiểm tra định dạng nhị phân thực tế và gắn quyền sở hữu theo tài khoản của bạn.</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <span class="tag tag-slate mono">Mã Môi giới: ${esc(brokerCode)}</span>
+          <span class="tag tag-slate mono">Mã môi giới: ${esc(brokerCode)}</span>
           <span class="tag ${user.ekyc_status === 'verified' ? 'tag-verified' : 'tag-warn'}">
-            ${user.ekyc_status === 'verified' ? '✓ eKYC Đã xác thực' : '⏳ eKYC: ' + esc(user.ekyc_status)}
+            ${user.ekyc_status === 'verified' ? 'eKYC đã xác thực' : 'eKYC: ' + esc(user.ekyc_status)}
           </span>
         </div>
       </div>
 
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px">
-        <button class="btn ${activeTab === 'upload' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="upload">⬆ Đăng tin &amp; Hồ sơ Sổ đỏ</button>
-        <button class="btn ${activeTab === 'listings' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="listings">📋 Tin đăng của tôi (${cachedListings.length})</button>
-        <button class="btn ${activeTab === 'leads' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="leads">📅 Lịch hẹn khách hàng (${cachedLeads.length})</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px">
+        <button type="button" class="btn ${activeTab === 'upload' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="upload">Đăng tin mới</button>
+        <button type="button" class="btn ${activeTab === 'listings' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="listings">Tin đăng của tôi (${cachedListings.length})</button>
+        <button type="button" class="btn ${activeTab === 'leads' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="leads">Lịch hẹn xem nhà (${cachedLeads.length})</button>
       </div>
 
       <div id="agentTabContent">${renderTabBody()}</div>
@@ -192,29 +191,27 @@ window.AgentModule = (function () {
               </div>
 
               <label class="dropzone" for="agentImageInput">
-                <div style="font-size:1.8rem;margin-bottom:6px">☁</div>
-                <strong style="color:var(--primary)">Kéo thả ảnh vào đây hoặc nhấn để chọn</strong>
-                <div class="muted" style="font-size:0.78rem;margin-top:4px">Hỗ trợ JPG, PNG, WebP (kiểm tra Magic Bytes thực tế, tối đa 5MB/tệp)</div>
+                <strong style="color:var(--primary)">Chọn hoặc kéo thả ảnh nhà đất vào đây</strong>
+                <div class="muted" style="font-size:0.84rem;margin-top:6px">Định dạng JPG, PNG, WebP (tối đa 5MB mỗi ảnh, tự kiểm tra chữ ký tệp thực tế)</div>
                 <input type="file" id="agentImageInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden" />
               </label>
 
-              <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px;font-size:0.74rem;font-weight:700;color:var(--text-muted)">
-                <span>DANH SÁCH TỆP ĐÃ KIỂM ĐỊNH (${uploadedFiles.length})</span>
-                <span style="color:var(--emerald-text)">✓ An toàn 100%</span>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 6px;font-size:0.8125rem;font-weight:600;color:var(--text-muted)">
+                <span>Tệp đã kiểm định (${uploadedFiles.length})</span>
+                <span style="color:var(--emerald-text)">Hợp lệ</span>
               </div>
               <div id="agentUploadedList">${renderUploadedList()}</div>
             </div>
           </div>
 
-          <!-- Anti-IDOR Bottom Bar -->
           <div class="anti-idor-bar">
             <div style="max-width:740px">
-              <strong style="font-size:0.88rem">🛡 Phân quyền sở hữu chống IDOR (Insecure Direct Object Reference)</strong>
-              <div class="muted" style="font-size:0.8rem;margin-top:3px">Tin đăng và hồ sơ sau khi tải lên sẽ được gắn định danh chủ sở hữu và xác thực chữ ký phiên. Hệ thống từ chối mọi truy cập trái phép hoặc thay đổi ID tài nguyên từ tài khoản khác.</div>
+              <strong style="font-size:0.9375rem">Khóa quyền sở hữu tin đăng theo tài khoản</strong>
+              <div class="muted" style="font-size:0.875rem;margin-top:4px">Tin đăng và hồ sơ tải lên chỉ được chỉnh sửa hoặc xóa bởi chính tài khoản đã gửi. Hệ thống từ chối mọi yêu cầu thay đổi mã tin từ tài khoản khác.</div>
             </div>
             <div style="display:flex;gap:10px">
-              <button type="reset" class="btn btn-outline">Đặt lại</button>
-              <button type="submit" class="btn btn-primary">⬆ Đăng tin &amp; Kiểm duyệt</button>
+              <button type="reset" class="btn btn-outline">Làm mới</button>
+              <button type="submit" class="btn btn-accent">Gửi tin kiểm duyệt</button>
             </div>
           </div>
         </form>

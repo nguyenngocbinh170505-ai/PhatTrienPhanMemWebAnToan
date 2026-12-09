@@ -116,7 +116,7 @@ window.AppController = (function () {
     syncAdminPortalMount(isAdminControl);
 
     if (!u) {
-      authArea.innerHTML = '<button class="btn btn-outline btn-sm" id="btnOpenAuth">Đăng nhập</button>';
+      authArea.innerHTML = '<button type="button" class="btn-text-nav" id="btnOpenAuth">Đăng nhập</button>';
       document.getElementById('btnOpenAuth').onclick = () => openAuthView();
       return;
     }
@@ -127,10 +127,10 @@ window.AppController = (function () {
         <div class="user-avatar">${esc(shortName[0] || 'U')}</div>
         <div class="user-meta">
           <strong>${esc(shortName)}</strong>
-          <span>${esc(u.role.toUpperCase())}${u.mfa_enabled ? ' • 2FA' : ''}</span>
+          <span>${esc(u.role.toUpperCase())}${u.mfa_enabled ? ' · 2FA' : ''}</span>
         </div>
-        <button class="btn-ghost-sm" data-action="open-account-security" title="Bảo mật tài khoản, Đổi mật khẩu & 2FA">⚙</button>
-        <button class="btn-ghost-sm" data-action="logout" title="Đăng xuất">Thoát</button>
+        <button type="button" class="btn-ghost-sm" data-action="open-account-security" title="Đổi mật khẩu và xác thực 2 lớp">Bảo mật</button>
+        <button type="button" class="btn-ghost-sm" data-action="logout" title="Đăng xuất">Thoát</button>
       </div>
     `;
   }
@@ -276,19 +276,23 @@ window.AppController = (function () {
         <div class="auth-card">
           <div class="auth-card-header">
             <div class="auth-card-title-wrap">
-              <div class="auth-shield-lg">${authMode === 'recovery' ? '↻' : '🛡'}</div>
+              <div class="auth-shield-lg" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M4 11.5 12 4l8 7.5"></path>
+                  <path d="M6.5 9.5V20h11V9.5"></path>
+                </svg>
+              </div>
               <div>
-                <h2 style="margin:0;font-size:1.22rem">
-                  ${authMode === 'register' ? 'Đăng ký Tài khoản An toàn' : authMode === 'recovery' ? 'Khôi phục Mật khẩu &amp; MFA' : 'Đăng nhập Hệ thống'}
+                <h2 style="margin:0;font-size:1.45rem;font-weight:400">
+                  ${authMode === 'register' ? 'Tạo tài khoản mới' : authMode === 'recovery' ? 'Khôi phục mật khẩu' : 'Đăng nhập tài khoản'}
                 </h2>
-                <div class="muted" style="font-size:0.79rem;margin-top:2px">
+                <div class="muted" style="font-size:0.85rem;margin-top:2px">
                   ${authMode === 'recovery'
-                    ? 'Quy trình xác minh đa lớp để cấp lại quyền truy cập an toàn'
-                    : 'Bảo vệ bởi mật khẩu mạnh &gt;12 ký tự, khóa Brute-force &amp; MFA/TOTP'}
+                    ? 'Xác minh email tài khoản để nhận hướng dẫn đặt lại truy cập'
+                    : 'Yêu cầu mật khẩu trên 12 ký tự và hỗ trợ xác thực hai lớp (2FA)'}
                 </div>
               </div>
             </div>
-            <span class="tag tag-slate mono">TLS 1.3</span>
           </div>
 
           <div class="auth-card-body">
@@ -334,88 +338,88 @@ window.AppController = (function () {
                     <span data-r="sym">○ Ký tự đặc biệt (!@#$)</span>
                   </div>
                 </div>
-                <button type="submit" class="btn btn-primary btn-block btn-lg" id="btnLoginSubmit">→ Xác thực &amp; Đăng nhập</button>
+                <button type="submit" class="btn btn-accent btn-block btn-lg" id="btnLoginSubmit">Đăng nhập vào tài khoản</button>
                 <div style="text-align:center">
-                  <button type="button" class="btn-link-teal" data-action="auth-tab" data-mode="recovery" style="font-size:0.8rem">Quên mật khẩu hoặc mất thiết bị MFA?</button>
+                  <button type="button" class="btn-link-editorial" data-action="auth-tab" data-mode="recovery" style="font-size:0.85rem">Quên mật khẩu hoặc mất thiết bị 2FA?</button>
                 </div>
               </form>
 
               <form id="mfaVerifyForm" class="hidden" style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
                 <div class="auth-step-head">
-                  <span><span class="step-num">2</span> Xác thực 2 lớp (MFA / TOTP)</span>
-                  <span class="tag tag-warn">🔑 Bảo mật 2 lớp</span>
+                  <span><span class="step-num">2</span> Xác thực hai lớp (TOTP)</span>
+                  <span class="tag tag-warn">Mã 6 chữ số</span>
                 </div>
                 <div class="totp-box-wrap">
-                  <div class="muted" style="font-size:0.8rem;margin-bottom:8px">Nhập mã 6 chữ số từ ứng dụng Authenticator (Google / Microsoft / Authy)</div>
+                  <div class="muted" style="font-size:0.85rem;margin-bottom:8px">Nhập mã 6 chữ số từ ứng dụng Authenticator của bạn.</div>
                   <input type="hidden" name="challenge_token" id="mfaChallengeInput" />
                   <input name="otp_code" id="mfaOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="000000" class="totp-input-lg" />
-                  <div id="mfaDemoHint" class="mono" style="margin-top:8px;font-size:0.78rem;font-weight:700;color:var(--emerald-text)"></div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:0.76rem">
-                    <span style="color:var(--emerald-text)">⏱ Mã làm mới sau mỗi 30 giây</span>
-                    <button type="button" class="btn-link-teal" data-action="auth-tab" data-mode="recovery" style="font-size:0.76rem">Sử dụng mã dự phòng?</button>
+                  <div id="mfaDemoHint" class="mono" style="margin-top:8px;font-size:0.8125rem;font-weight:600;color:var(--emerald-text)"></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:0.8125rem">
+                    <span style="color:var(--text-muted)">Mã thay đổi sau mỗi 30 giây</span>
+                    <button type="button" class="btn-link-editorial" data-action="auth-tab" data-mode="recovery" style="font-size:0.8125rem">Dùng mã dự phòng</button>
                   </div>
                 </div>
-                <button type="submit" class="btn btn-primary btn-block btn-lg">→ Xác thực 2FA &amp; Đăng nhập</button>
+                <button type="submit" class="btn btn-accent btn-block btn-lg">Xác thực mã và đăng nhập</button>
               </form>
             ` : authMode === 'register' ? `
-              <form id="registerStep1Form" style="display:flex;flex-direction:column;gap:11px">
+              <form id="registerStep1Form" style="display:flex;flex-direction:column;gap:12px">
                 <div class="auth-alert auth-alert-warn" style="margin-bottom:4px">
-                  <strong>📧 Xác thực Email OTP 2 bước:</strong> Mật khẩu bắt buộc &gt;12 ký tự (chữ hoa, thường, số, ký tự đặc biệt).
+                  <strong>Xác thực email hai bước:</strong> Mật khẩu cần dài trên 12 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.
                 </div>
                 <label>Họ và tên <input name="full_name" required placeholder="Nguyễn Văn An" /></label>
-                <label>Email nhận mã OTP <input type="email" name="email" required placeholder="email@domain.vn" /></label>
+                <label>Email nhận mã xác thực <input type="email" name="email" required placeholder="email@domain.vn" /></label>
                 <label>Số điện thoại <input name="phone" required placeholder="0912345678" /></label>
-                <label>Vai trò tài khoản
+                <label>Nhu cầu sử dụng
                   <select name="role">
-                    <option value="customer">Khách hàng tìm mua / thuê BĐS</option>
-                    <option value="agent">Môi giới đăng tin BĐS</option>
+                    <option value="customer">Tìm mua hoặc thuê nhà đất</option>
+                    <option value="agent">Môi giới / Chủ nhà đăng tin</option>
                   </select>
                 </label>
-                <label>Mật khẩu mạnh (&gt;12 ký tự) <input type="password" name="password" required minlength="13" placeholder="VD: BdsAnToan@2026!" /></label>
-                <button type="submit" class="btn btn-primary btn-block" id="btnSendRegOtp">📧 Gửi mã OTP 6 số về Email</button>
+                <label>Mật khẩu (trên 12 ký tự) <input type="password" name="password" required minlength="13" placeholder="VD: BdsAnToan@2026!" /></label>
+                <button type="submit" class="btn btn-accent btn-block" id="btnSendRegOtp">Gửi mã OTP về email</button>
               </form>
 
               <form id="registerStep2Form" class="hidden" style="display:flex;flex-direction:column;gap:12px">
                 <div class="auth-alert auth-alert-success" style="margin-bottom:0">
-                  <div class="auth-alert-title">📧 Nhập mã OTP xác thực Email</div>
+                  <div class="auth-alert-title">Nhập mã OTP xác thực email</div>
                   <div id="regOtpStatusText"></div>
-                  <div id="regOtpDemoHint" class="mono" style="margin-top:6px;font-weight:700"></div>
+                  <div id="regOtpDemoHint" class="mono" style="margin-top:6px;font-weight:600"></div>
                 </div>
                 <label>Mã OTP 6 chữ số
                   <input name="otp_code" id="regOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="totp-input-lg" />
                 </label>
-                <button type="submit" class="btn btn-primary btn-block">✓ Xác nhận OTP &amp; Tạo tài khoản</button>
+                <button type="submit" class="btn btn-accent btn-block">Xác nhận và tạo tài khoản</button>
                 <div style="display:flex;justify-content:space-between;align-items:center">
-                  <button type="button" class="btn btn-outline btn-sm" data-action="reg-back-step1">← Sửa thông tin</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-action="reg-back-step1">Quay lại sửa thông tin</button>
                   <button type="button" class="btn-ghost-sm" id="btnResendRegOtp" data-action="reg-resend-otp" disabled>Gửi lại mã (60s)</button>
                 </div>
               </form>
             ` : `
               <form id="recoveryForm" style="display:flex;flex-direction:column;gap:12px">
-                <label>Loại yêu cầu khôi phục
+                <label>Loại yêu cầu
                   <select name="recovery_type">
-                    <option value="password_reset">Quên mật khẩu tài khoản</option>
-                    <option value="mfa_reset">Mất thiết bị MFA / TOTP</option>
+                    <option value="password_reset">Đặt lại mật khẩu</option>
+                    <option value="mfa_reset">Khôi phục thiết bị xác thực 2 lớp</option>
                   </select>
                 </label>
-                <label>Bước 1: Email tài khoản cần khôi phục *
+                <label>Email tài khoản cần khôi phục *
                   <input type="email" name="email" required placeholder="email@bdsantoan.vn" />
                 </label>
-                <label>Bước 2: Mã khôi phục dự phòng (Backup Code — tùy chọn)
+                <label>Mã dự phòng (nếu có)
                   <input name="backup_code" placeholder="XXXX-XXXX-XXXX" class="mono" />
                 </label>
-                <div style="background:var(--bg-canvas);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:0.78rem;color:var(--text-body);display:flex;flex-direction:column;gap:5px">
-                  <div>ℹ Liên kết đặt lại mật khẩu có hiệu lực trong 10 phút và chỉ sử dụng 1 lần.</div>
-                  <div>🛡 Bảo vệ Rate Limiting &amp; ghi nhận đầy đủ vào <strong>audit.log</strong>.</div>
+                <div style="background:var(--bg-canvas);border:1px solid var(--border);border-radius:4px;padding:12px;font-size:0.85rem;color:var(--text-body);display:flex;flex-direction:column;gap:4px">
+                  <div>Liên kết đặt lại mật khẩu có hiệu lực trong 10 phút và chỉ dùng một lần.</div>
+                  <div>Mọi yêu cầu khôi phục đều được ghi nhận nhật ký hệ thống.</div>
                 </div>
-                <button type="submit" class="btn btn-primary btn-block">→ Gửi yêu cầu khôi phục an toàn</button>
-                <button type="button" class="btn btn-outline btn-block btn-sm" data-action="auth-tab" data-mode="login">← Quay lại Đăng nhập</button>
+                <button type="submit" class="btn btn-accent btn-block">Gửi yêu cầu khôi phục</button>
+                <button type="button" class="btn btn-outline btn-block btn-sm" data-action="auth-tab" data-mode="login">Quay lại đăng nhập</button>
               </form>
             `}
           </div>
 
           <div class="auth-card-footer">
-            🛡 Kết nối HTTPS/HSTS • Cookie HttpOnly, Secure, SameSite=Strict • Bảo vệ Brute-force &amp; Rate Limiting
+            Phiên đăng nhập mã hóa HTTPS · Cookie HttpOnly &amp; SameSite=Strict · Tự động khóa sau 5 lần nhập sai
           </div>
         </div>
       </div>
@@ -532,20 +536,17 @@ window.AppController = (function () {
   function openIncidentReportModal(propertyCode = '') {
     const u = window.SafeLandState.user;
     openModal(`
-      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
-        <div style="width:36px;height:36px;border-radius:8px;background:var(--danger-bg);color:var(--danger);display:flex;align-items:center;justify-content:center;font-weight:700">🚩</div>
-        <div>
-          <h3 style="margin:0">Báo cáo sự cố / Tin lừa đảo</h3>
-          <div class="muted" style="font-size:0.78rem">Thông tin được mã hóa TLS 1.3 và chuyển trực tiếp đến bộ phận Kiểm duyệt &amp; An toàn Giao dịch.</div>
-        </div>
+      <div style="margin-bottom:16px">
+        <h3 style="margin:0 0 4px;font-size:1.45rem;font-weight:400">Báo tin bất thường hoặc giả mạo</h3>
+        <div class="muted" style="font-size:0.875rem">Báo cáo được chuyển trực tiếp tới bộ phận Kiểm duyệt &amp; Pháp lý để rà soát hồ sơ.</div>
       </div>
-      <form id="securityIncidentForm" style="display:flex;flex-direction:column;gap:11px">
-        <label>Loại báo cáo
+      <form id="securityIncidentForm" style="display:flex;flex-direction:column;gap:12px">
+        <label>Nhóm vấn đề
           <select name="incident_type">
-            <option>Tin đăng lừa đảo / Giả mạo Sổ đỏ</option>
-            <option>Lỗ hổng bảo mật / Sự cố hệ thống</option>
-            <option>Tài khoản có dấu hiệu bị xâm nhập</option>
-            <option>Rò rỉ thông tin cá nhân</option>
+            <option>Tin đăng sai sự thật / Nghi giả mạo Sổ đỏ</option>
+            <option>Sự cố kỹ thuật hoặc lỗ hổng trang web</option>
+            <option>Tài khoản có dấu hiệu truy cập trái phép</option>
+            <option>Rò rỉ thông tin liên hệ cá nhân</option>
           </select>
         </label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -556,22 +557,19 @@ window.AppController = (function () {
             <input type="email" name="reporter_email" required placeholder="email@domain.vn" value="${esc(u?.email || '')}" />
           </label>
         </div>
-        <label>Mức độ nghiêm trọng
+        <label>Mức độ khẩn cấp
           <select name="severity">
-            <option value="HIGH">CAO (SLA tiếp nhận ≤ 1 giờ)</option>
-            <option value="CRITICAL">KHẨN CẤP (SLA tiếp nhận ≤ 15 phút)</option>
-            <option value="MEDIUM">TRUNG BÌNH (SLA ≤ 4 giờ)</option>
+            <option value="HIGH">Cao (tiếp nhận trong 1 giờ)</option>
+            <option value="CRITICAL">Khẩn cấp (tiếp nhận trong 15 phút)</option>
+            <option value="MEDIUM">Trung bình (tiếp nhận trong 4 giờ)</option>
           </select>
         </label>
-        <label>Mô tả chi tiết sự cố *
-          <textarea name="description" rows="4" required placeholder="Vui lòng mô tả dấu hiệu bất thường, mã tin hoặc lỗ hổng phát hiện...">${propertyCode ? `Liên quan mã tin #${esc(propertyCode)}: ` : ''}</textarea>
+        <label>Chi tiết sự việc *
+          <textarea name="description" rows="4" required placeholder="Ghi rõ mã tin, dấu hiệu sai lệch pháp lý hoặc sự cố bạn gặp phải...">${propertyCode ? `Liên quan mã tin #${esc(propertyCode)}: ` : ''}</textarea>
         </label>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px">
-          <span class="muted" style="font-size:0.74rem">🛡 Bảo vệ Rate Limiting • Tự động làm sạch XSS</span>
-          <div style="display:flex;gap:8px">
-            <button type="button" class="btn btn-outline btn-sm" id="btnCancelInc">Hủy bỏ</button>
-            <button type="submit" class="btn btn-danger btn-sm">Gửi báo cáo khẩn cấp</button>
-          </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:6px">
+          <button type="button" class="btn btn-outline btn-sm" id="btnCancelInc">Đóng</button>
+          <button type="submit" class="btn btn-danger btn-sm">Gửi báo cáo</button>
         </div>
       </form>
     `);
@@ -586,45 +584,43 @@ window.AppController = (function () {
     try {
       const data = await apiFetch('/api/security/policy');
       root.innerHTML = `
-        <div style="margin-bottom:22px">
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
-            <span class="chip-emerald">Tuân thủ Nghị định 13/2023/NĐ-CP &amp; OWASP</span>
-            <span class="tag tag-slate">Phiên bản ${esc(data.version)}</span>
+        <div style="margin-bottom:28px">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+            <span class="chip-emerald">Nghị định 13/2023/NĐ-CP &amp; OWASP</span>
+            <span class="tag tag-slate mono">Phiên bản ${esc(data.version)}</span>
           </div>
-          <h1 style="margin:0 0 6px;font-size:1.85rem">Chính sách Bảo mật &amp; Bảo vệ Dữ liệu Cá nhân</h1>
-          <p class="muted" style="margin:0;max-width:740px">BĐS An Toàn cam kết bảo vệ tuyệt đối thông tin cá nhân, hồ sơ định danh eKYC và tài liệu pháp lý bất động sản của bạn bằng các tiêu chuẩn mã hóa và kiểm soát truy cập nghiêm ngặt nhất.</p>
+          <h1 style="margin:0 0 8px;font-size:clamp(1.85rem,3vw,2.4rem);font-weight:400">Chính sách pháp lý và bảo vệ dữ liệu cá nhân</h1>
+          <p class="muted" style="margin:0;max-width:66ch">Cách BĐS An Toàn thu thập, đối chiếu giấy chứng nhận quyền sử dụng đất, lưu trữ hồ sơ eKYC và giới hạn quyền truy cập dữ liệu người mua nhà.</p>
         </div>
 
         <div class="policy-layout">
-          <!-- Left Sticky TOC + Dark Slate Incident CTA -->
           <aside class="policy-toc">
             <div class="card card-compact">
-              <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px">Mục lục nội dung</div>
-              <a class="policy-toc-link active" href="#pol-sec-1">1. Thu thập &amp; Xử lý Dữ liệu</a>
-              <a class="policy-toc-link" href="#pol-sec-2">2. Mã hóa &amp; Lưu trữ An toàn</a>
-              <a class="policy-toc-link" href="#pol-sec-3">3. Bảo vệ Hình ảnh &amp; Hồ sơ Sổ đỏ</a>
-              <a class="policy-toc-link" href="#pol-sec-4">4. Phân quyền &amp; Kiểm soát Truy cập</a>
-              <a class="policy-toc-link" href="#pol-sec-5">5. Quyền Người dùng, SLA &amp; Audit</a>
+              <div style="font-size:0.8125rem;font-weight:600;color:var(--text-muted);margin-bottom:8px">Mục lục</div>
+              <a class="policy-toc-link active" href="#pol-sec-1">1. Thu thập và xử lý dữ liệu</a>
+              <a class="policy-toc-link" href="#pol-sec-2">2. Mã hóa và sao lưu</a>
+              <a class="policy-toc-link" href="#pol-sec-3">3. Kiểm định ảnh và phòng thủ tấn công</a>
+              <a class="policy-toc-link" href="#pol-sec-4">4. Phân quyền truy cập</a>
+              <a class="policy-toc-link" href="#pol-sec-5">5. Cam kết SLA và tài liệu công khai</a>
             </div>
 
             <div class="policy-dark-cta">
-              <span style="font-size:0.74rem;color:#6EE7B7;font-weight:700">🛡 An toàn Giao dịch 24/7</span>
-              <h4>Phát hiện dấu hiệu bất thường?</h4>
-              <p>Nếu bạn nghi ngờ tin đăng lừa đảo, giả mạo sổ đỏ hoặc lỗ hổng hệ thống, hãy báo ngay cho đội phản ứng nhanh 24/7.</p>
-              <button type="button" class="btn btn-danger btn-block btn-sm" data-action="open-incident-modal">🚩 Báo cáo sự cố / Tin lừa đảo</button>
+              <span style="font-size:0.78rem;color:#D49A8E;font-weight:500">Tiếp nhận phản ánh 24/7</span>
+              <h4>Phát hiện tin đăng sai sự thật?</h4>
+              <p>Gửi mã tin hoặc dấu hiệu giả mạo sổ đỏ để đội ngũ pháp lý tạm khóa và xác minh ngay.</p>
+              <button type="button" class="btn btn-accent btn-block btn-sm" data-action="open-incident-modal">Báo tin bất thường</button>
             </div>
           </aside>
 
-          <!-- Right 5 Numbered Policy Cards + SLA + Docs -->
           <div>
             <section class="policy-section-card" id="pol-sec-1">
-              <div class="policy-num-kicker">MỤC 01</div>
-              <h3 style="margin:0 0 8px">1. Thu thập &amp; Xử lý Dữ liệu</h3>
-              <p class="muted" style="margin:0 0 14px">Chúng tôi chỉ thu thập dữ liệu tối thiểu cần thiết để kết nối giao dịch BĐS minh bạch và chống lừa đảo, tuân thủ đầy đủ Nghị định 13/2023/NĐ-CP.</p>
+              <div class="policy-num-kicker">01</div>
+              <h3 style="margin:0 0 10px;font-size:1.35rem;font-weight:400">Thu thập và xử lý dữ liệu</h3>
+              <p class="muted" style="margin:0 0 16px">Chúng tôi chỉ yêu cầu thông tin cần thiết để xác minh giao dịch nhà đất và kết nối lịch hẹn, tuân thủ Nghị định 13/2023/NĐ-CP.</p>
               <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
-                <div class="spec-tile"><strong style="font-size:0.84rem">📅 Đặt lịch xem nhà</strong><div class="muted" style="font-size:0.76rem;margin-top:4px">Họ tên, SĐT và khung giờ xem được mã hóa TLS và chuyển riêng tới môi giới phụ trách.</div></div>
-                <div class="spec-tile"><strong style="font-size:0.84rem">🪪 Hồ sơ eKYC môi giới</strong><div class="muted" style="font-size:0.76rem;margin-top:4px">CCCD được che mờ khi hiển thị, chỉ sử dụng để xác thực danh tính và cấp tích xanh.</div></div>
-                <div class="spec-tile"><strong style="font-size:0.84rem">📜 Tài liệu pháp lý Sổ đỏ</strong><div class="muted" style="font-size:0.76rem;margin-top:4px">Kiểm tra Magic Bytes thực tế và gắn watermark bản quyền trước khi lưu trữ.</div></div>
+                <div class="spec-tile"><strong style="font-size:0.9rem">Lịch hẹn xem nhà</strong><div class="muted" style="font-size:0.84rem;margin-top:6px">Họ tên, SĐT và khung giờ xem chỉ chuyển riêng tới người phụ trách căn nhà.</div></div>
+                <div class="spec-tile"><strong style="font-size:0.9rem">Hồ sơ eKYC người đăng</strong><div class="muted" style="font-size:0.84rem;margin-top:6px">Số CCCD được che mờ khi hiển thị, chỉ phục vụ đối chiếu danh tính.</div></div>
+                <div class="spec-tile"><strong style="font-size:0.9rem">Ảnh nhà và Sổ đỏ</strong><div class="muted" style="font-size:0.84rem;margin-top:6px">Kiểm tra định dạng nhị phân thực tế và đổi tên tệp ngẫu nhiên trước khi lưu.</div></div>
               </div>
             </section>
 

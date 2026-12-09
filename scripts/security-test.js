@@ -978,6 +978,14 @@ async function runTests() {
     const pub = await request({ path: `/api/properties?province=${encodeURIComponent('Hải Dương')}` });
     assert.equal(pub.status, 200);
     assert.ok(pub.json.items.some((p) => p.code === created.json.code && p.images[0] === okUpload.json.url));
+
+    // 8. Clean up synthetic test listing so storefront stays clean with real photos
+    const del = await request({
+      method: 'DELETE',
+      path: `/api/agent/listings/${created.json.id}`,
+      headers: { Cookie: cookieHeader(agJar), 'X-CSRF-Token': agCsrf }
+    });
+    assert.equal(del.status, 200);
   });
 
   await check('32. Login Success/Failure Notifications (login_notice + in-app Bell) & Recovery Request', async () => {
