@@ -150,23 +150,23 @@ window.CustomerModule = (function () {
           </div>
           <div class="prop-body">
             <div class="prop-price-row">
+              <div class="prop-meta-kicker">${esc(p.property_type)} • ${p.area} m²</div>
               <div class="prop-price">${esc(fmtPrice(p.price, p.transaction_type))}</div>
-              <div class="prop-unit-price">${p.transaction_type === 'buy' ? `~${Math.round(p.price_per_m2 / 1000000)} tr/m²` : `${p.area} m²`}</div>
             </div>
             <h3 class="prop-title" data-action="open-detail" data-id="${p.id}">${esc(p.title)}</h3>
             <div class="prop-loc">📍 ${esc(p.ward)}, ${esc(p.district)}, ${esc(p.province)}</div>
             <div class="prop-specs">
-              <span>📐 ${p.area} m²</span>
-              ${p.bedrooms > 0 ? `<span>🛏 ${p.bedrooms} PN</span>` : ''}
+              ${p.bedrooms > 0 ? `<span>🛏 ${p.bedrooms} PN</span>` : `<span>📐 ${p.area} m²</span>`}
               <span>🧭 ${esc(p.direction)}</span>
               <span>📜 ${esc(p.legal_status)}</span>
+              ${p.transaction_type === 'buy' && p.price_per_m2 > 0 ? `<span class="prop-unit-price">~${Math.round(p.price_per_m2 / 1000000)} tr/m²</span>` : ''}
             </div>
             <div class="prop-footer">
               <div class="seller-mini">
                 <span>${esc(p.seller_name)}</span>
                 ${p.seller_ekyc === 'verified' ? '<span class="verified-tick" title="Môi giới đã xác thực CCCD eKYC">✓ Tích xanh</span>' : ''}
               </div>
-              <button class="btn btn-outline btn-sm" data-action="open-detail" data-id="${p.id}">Chi tiết →</button>
+              <button class="link-btn" data-action="open-detail" data-id="${p.id}">Xem chi tiết →</button>
             </div>
           </div>
         </article>

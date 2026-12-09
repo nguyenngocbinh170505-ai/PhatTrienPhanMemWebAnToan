@@ -46,8 +46,8 @@ window.MapSearchModule = (function () {
     if (!map || useFallback) return;
     if (radiusCircle) map.removeLayer(radiusCircle);
     radiusCircle = window.L.circle([centerLat, centerLng], {
-      color: '#0b2b26',
-      fillColor: '#c89a4b',
+      color: '#5c0e24',
+      fillColor: '#a6763c',
       fillOpacity: 0.14,
       weight: 2,
       radius: radiusKm * 1000
@@ -97,9 +97,9 @@ window.MapSearchModule = (function () {
         const nearbyHtml = (p.nearby || []).slice(0, 3).map((n) => `<li><strong>${esc(n.type)}:</strong> ${esc(n.name)} (${esc(n.distance)})</li>`).join('');
         marker.bindPopup(`
           <div style="min-width:220px;font-family:'Be Vietnam Pro',sans-serif">
-            <div style="font-weight:800;color:#0b2b26;font-size:14px">${esc(fmtPrice(p.price, p.transaction_type))} • ${p.area}m²</div>
+            <div style="font-weight:800;color:#5c0e24;font-size:14px">${esc(fmtPrice(p.price, p.transaction_type))} • ${p.area}m²</div>
             <div style="font-weight:600;margin:4px 0;font-size:13px">${esc(p.title)}</div>
-            <div style="font-size:11px;color:#5a6f6b">${esc(p.address)}</div>
+            <div style="font-size:11px;color:#6e6267">${esc(p.address)}</div>
             ${nearbyHtml ? `<ul style="margin:6px 0 6px 14px;padding:0;font-size:11px">${nearbyHtml}</ul>` : ''}
             <button class="btn btn-primary btn-sm" data-action="open-detail" data-id="${p.id}" style="width:100%;margin-top:4px">Xem chi tiết &amp; VR 360°</button>
           </div>

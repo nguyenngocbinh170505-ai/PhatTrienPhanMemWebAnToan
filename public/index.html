@@ -8,9 +8,9 @@
   <meta name="description" content="HTB Land — Tìm kiếm mua bán, cho thuê bất động sản minh bạch xác thực eKYC, xem VR 360°, tìm trên bản đồ và bảo mật web đa lớp chuẩn OWASP." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <link rel="stylesheet" href="/css/styles.css?v=7" />
+  <link rel="stylesheet" href="/css/styles.css?v=8" />
 </head>
 <body>
   <!-- Top Sticky Glass Navigation -->
@@ -56,17 +56,43 @@
     <!-- VIEW 1: CUSTOMER EXPLORE PORTAL -->
     <section class="view active" id="view-explore">
       <div class="hero">
-        <div class="hero-bg-glow"></div>
-        <div class="hero-content">
-          <div class="hero-kicker">
-            <span class="pill-gold">OWASP • WAF • MFA 2FA • eKYC</span>
-            <span>Nền tảng Bất động sản bảo mật toàn diện</span>
+        <div class="hero-split">
+          <div class="hero-content">
+            <div class="hero-kicker">
+              <span class="pill-gold">OWASP • WAF • MFA 2FA • eKYC</span>
+              <span>Nền tảng Bất động sản bảo mật toàn diện</span>
+            </div>
+            <h1>Tìm kiếm không gian sống lý tưởng trong <span>môi trường số an toàn</span></h1>
+            <p class="hero-sub">Hàng nghìn bất động sản đã xác thực pháp lý, xem trước toàn cảnh VR 360°, lọc theo bán kính bản đồ và giao dịch cùng môi giới đạt Tích Xanh eKYC trên khắp 63 tỉnh thành.</p>
+            <div class="hero-metrics">
+              <div class="hero-metric">
+                <strong>100%</strong>
+                <span>Pháp lý &amp; eKYC</span>
+              </div>
+              <div class="hero-metric">
+                <strong>360° VR</strong>
+                <span>Ảnh &amp; Video thực tế</span>
+              </div>
+              <div class="hero-metric">
+                <strong>9 loại hình</strong>
+                <span>48 BĐS • 63 tỉnh thành</span>
+              </div>
+            </div>
           </div>
-          <h1>Tìm kiếm không gian sống lý tưởng trong <span>môi trường số an toàn</span></h1>
-          <p class="hero-sub">Hơn hàng nghìn bất động sản đã xác thực pháp lý, xem trước toàn cảnh VR 360°, lọc theo bán kính bản đồ và giao dịch cùng môi giới đạt Tích Xanh eKYC.</p>
 
-          <!-- Smart Multi-Criteria Search Card -->
-          <div class="search-panel glass-card">
+          <div class="hero-showcase-card" data-action="open-detail" data-id="26" title="Xem chi tiết Biệt thự Nghỉ dưỡng Phú Quốc">
+            <div class="hero-showcase-media">
+              <img src="/images/properties/resort-phuquoc.jpg" alt="Biệt thự Nghỉ dưỡng Phú Quốc" />
+            </div>
+            <div class="hero-showcase-caption">
+              <div class="hero-showcase-title">Biệt thự Biển Bãi Trường — Phú Quốc</div>
+              <div class="hero-showcase-price">42.0 tỷ VNĐ</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Smart Multi-Criteria Search Card -->
+        <div class="search-panel glass-card">
             <div class="tx-tabs">
               <button class="tx-tab active" data-tx="">Tất cả</button>
               <button class="tx-tab" data-tx="buy">Mua bán nhà đất</button>
@@ -144,7 +170,6 @@
               </select>
               <button class="btn btn-outline btn-sm" id="btnResetFilters">Đặt lại</button>
             </div>
-          </div>
         </div>
       </div>
 
@@ -154,6 +179,7 @@
       <!-- Results Header -->
       <div class="section-header">
         <div>
+          <div class="kicker-eyebrow">Danh mục đa loại hình</div>
           <h2>Bất động sản nổi bật</h2>
           <p class="muted" id="resultSummary">Đang tải danh sách bất động sản...</p>
         </div>
@@ -170,8 +196,209 @@
         </div>
       </div>
 
+      <!-- Quick Category Filter Pills -->
+      <div class="cat-pills-row" id="quickCategoryPills">
+        <button class="cat-pill active" data-action="quick-cat" data-type="">Tất cả</button>
+        <button class="cat-pill" data-action="quick-cat" data-type="Căn hộ">Căn hộ</button>
+        <button class="cat-pill" data-action="quick-cat" data-type="Nhà phố">Nhà phố</button>
+        <button class="cat-pill" data-action="quick-cat" data-type="Biệt thự">Biệt thự</button>
+        <button class="cat-pill" data-action="quick-cat" data-type="Đất nền">Đất nền</button>
+        <button class="cat-pill" data-action="quick-cat" data-type="Shophouse">Shophouse</button>
+        <button class="cat-pill" data-action="quick-cat" data-type="Văn phòng">Văn phòng</button>
+        <button class="cat-pill" data-action="quick-cat" data-type="Kho xưởng">Kho xưởng</button>
+        <button class="cat-pill" data-action="quick-cat" data-type="Condotel / Nghỉ dưỡng">Nghỉ dưỡng</button>
+        <button class="cat-pill" data-action="quick-cat" data-type="Phòng trọ / CCMN">Phòng trọ / CCMN</button>
+      </div>
+
       <!-- Property Grid -->
       <div class="property-grid" id="propertyGrid"></div>
+
+      <!-- Editorial Section 1: Architectural Feature Spotlight -->
+      <div class="editorial-section">
+        <div class="editorial-spotlight">
+          <div class="editorial-spotlight-img">
+            <img src="/images/properties/penthouse-sky-pool.jpg" alt="Không gian sống đẳng cấp HTB Land" loading="lazy" />
+          </div>
+          <div>
+            <div class="kicker-eyebrow">Tác phẩm kiến trúc tiêu biểu</div>
+            <h2>Không gian sống hòa nhịp thiên nhiên &amp; tầm nhìn độc bản</h2>
+            <p class="muted" style="line-height:1.7">Phòng khách thông tầng cao 6,5m mở ra tầm nhìn khoáng đạt, sử dụng vật liệu tự nhiên, hệ kính cách âm Low-E và bể bơi vô cực riêng tư đạt chuẩn nghỉ dưỡng quốc tế.</p>
+            <div class="editorial-specs-2">
+              <div>
+                <small>Vật liệu chủ đạo</small>
+                <strong>Đá Marble Ý &amp; Gỗ Óc Chó</strong>
+              </div>
+              <div>
+                <small>Pháp lý sở hữu</small>
+                <strong>Sổ hồng lâu dài • Minh bạch</strong>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-primary" data-action="open-detail" data-id="25">Đặt lịch tham quan riêng</button>
+              <button class="btn btn-outline" data-action="open-ai-handover">Tư vấn với môi giới</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editorial Section 2: 4 Iconic Destinations -->
+      <div class="editorial-section">
+        <div class="section-header">
+          <div>
+            <div class="kicker-eyebrow">Tọa độ chiến lược</div>
+            <h2>Bốn tọa độ đô thị &amp; duyên hải đắt giá nhất</h2>
+          </div>
+          <button class="btn btn-outline btn-sm" data-nav="map">Mở Bản đồ thông minh →</button>
+        </div>
+        <div class="dest-grid">
+          <div class="dest-card" data-action="quick-province" data-province="Hà Nội">
+            <div class="dest-card-head"><strong>Hà Nội — Hồ Tây</strong><span>→</span></div>
+            <p>Quỹ căn hộ Duplex, nhà phố Hoàn Kiếm và văn phòng hạng A giữa lõi thủ đô di sản.</p>
+          </div>
+          <div class="dest-card" data-action="quick-province" data-province="TP. Hồ Chí Minh">
+            <div class="dest-card-head"><strong>TP.HCM — Thảo Điền</strong><span>→</span></div>
+            <p>Biệt thự compound hồ bơi riêng, Sky Villa ven sông Sài Gòn liền kề tuyến Metro số 1.</p>
+          </div>
+          <div class="dest-card" data-action="quick-province" data-province="Đà Nẵng">
+            <div class="dest-card-head"><strong>Đà Nẵng — Sơn Trà</strong><span>→</span></div>
+            <p>Bất động sản mặt biển Mỹ Khê, biệt thự nghỉ dưỡng và văn phòng view Sông Hàn.</p>
+          </div>
+          <div class="dest-card" data-action="quick-province" data-province="Kiên Giang">
+            <div class="dest-card-head"><strong>Đảo Ngọc Phú Quốc</strong><span>→</span></div>
+            <p>Biệt thự biển ngắm hoàng hôn Bãi Trường và Shophouse du lịch sở hữu lâu dài.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editorial Section 3: Interactive Mortgage Estimator Band -->
+      <div class="editorial-section">
+        <div class="calc-band">
+          <div>
+            <div class="kicker-eyebrow">Công cụ tài chính</div>
+            <h2 style="margin:4px 0 10px">Ước tính khoản vay &amp; dòng tiền mua nhà</h2>
+            <p class="muted" style="line-height:1.68">Tính nhanh số tiền trả góp hàng tháng khi mua căn hộ, nhà phố hoặc biệt thự với lãi suất ưu đãi từ các ngân hàng đối tác.</p>
+          </div>
+          <div class="calc-card">
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <label>Giá trị bất động sản (tỷ VNĐ)
+                <input type="number" id="homeLoanPrice" value="12.8" min="0.5" max="200" step="0.5" />
+              </label>
+              <label>Tỷ lệ vay ngân hàng (<strong id="homeLoanPctLabel">70%</strong>)
+                <input type="range" id="homeLoanPct" min="10" max="85" value="70" />
+              </label>
+              <div class="form-grid-2" style="margin:0">
+                <label>Thời hạn (năm)
+                  <input type="number" id="homeLoanYears" value="20" min="1" max="35" />
+                </label>
+                <label>Lãi suất (%/năm)
+                  <input type="number" id="homeLoanRate" value="7.5" min="3" max="18" step="0.1" />
+                </label>
+              </div>
+            </div>
+            <div class="calc-result-panel">
+              <div class="kicker-eyebrow" style="margin:0">Trả góp ước tính hàng tháng</div>
+              <div class="calc-monthly-val" id="homeLoanMonthly">72,2 tr/th</div>
+              <div class="muted" style="font-size:0.8rem;margin-bottom:14px">
+                Số tiền vay: <strong id="homeLoanAmount" style="color:var(--text)">8,96 tỷ VNĐ</strong><br/>
+                Vốn tự có ban đầu: <strong id="homeLoanDown" style="color:var(--text)">3,84 tỷ VNĐ</strong>
+              </div>
+              <button class="btn btn-primary btn-sm" style="width:100%" data-action="open-ai-handover">Nhận bảng tính chi tiết</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editorial Section 4: Verified eKYC Specialists -->
+      <div class="editorial-section">
+        <div class="section-header">
+          <div>
+            <div class="kicker-eyebrow">Đội ngũ đã xác thực</div>
+            <h2>Chuyên viên đạt Tích Xanh eKYC</h2>
+          </div>
+          <button class="btn btn-outline btn-sm" data-nav="agent">Trở thành Môi giới HTB Land →</button>
+        </div>
+        <div class="specialists-grid">
+          <div class="specialist-card">
+            <div class="specialist-top">
+              <div class="specialist-id">
+                <div class="specialist-avatar">H</div>
+                <div>
+                  <strong>Phạm Gia Huy</strong>
+                  <div class="muted" style="font-size:0.76rem">Chuyên viên BĐS Hạng sang • Hà Nội &amp; TP.HCM</div>
+                </div>
+              </div>
+              <span class="tag tag-verified">eKYC ✓</span>
+            </div>
+            <p class="muted" style="margin:0;font-size:0.83rem">10+ năm tư vấn căn hộ Duplex Hồ Tây, Sky Villa Thảo Điền và hồ sơ pháp lý sổ hồng trọn gói.</p>
+            <div><button class="link-btn" data-action="open-ai-handover">Kết nối chuyên viên →</button></div>
+          </div>
+          <div class="specialist-card">
+            <div class="specialist-top">
+              <div class="specialist-id">
+                <div class="specialist-avatar">L</div>
+                <div>
+                  <strong>Đặng Khánh Linh</strong>
+                  <div class="muted" style="font-size:0.76rem">Chuyên viên Nghỉ dưỡng &amp; Cho thuê</div>
+                </div>
+              </div>
+              <span class="tag tag-verified">eKYC ✓</span>
+            </div>
+            <p class="muted" style="margin:0;font-size:0.83rem">Chuyên sâu dòng sản phẩm Biệt thự biển Đà Nẵng, Phú Quốc, Condotel Hạ Long và căn hộ dịch vụ dòng tiền.</p>
+            <div><button class="link-btn" data-action="open-ai-handover">Kết nối chuyên viên →</button></div>
+          </div>
+          <div class="specialist-card">
+            <div class="specialist-top">
+              <div class="specialist-id">
+                <div class="specialist-avatar">Q</div>
+                <div>
+                  <strong>Nguyễn Minh Quân</strong>
+                  <div class="muted" style="font-size:0.76rem">Giám đốc Thẩm định Pháp lý &amp; An ninh</div>
+                </div>
+              </div>
+              <span class="tag tag-verified">eKYC ✓</span>
+            </div>
+            <p class="muted" style="margin:0;font-size:0.83rem">Kiểm định minh bạch quy hoạch, pháp lý dự án, kho xưởng khu công nghiệp và bảo mật giao dịch.</p>
+            <div><button class="link-btn" data-action="open-ai-handover">Kết nối chuyên viên →</button></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editorial Section 5: Market News & Legal Preview -->
+      <div class="editorial-section">
+        <div class="section-header">
+          <div>
+            <div class="kicker-eyebrow">Tin tức &amp; Cẩm nang</div>
+            <h2>Pháp lý, Thị trường &amp; Phong thủy</h2>
+          </div>
+          <button class="btn btn-outline btn-sm" data-nav="insights">Xem tất cả bài viết →</button>
+        </div>
+        <div class="editorial-news-grid" id="homeNewsPreview"></div>
+      </div>
+
+      <!-- Editorial Section 6: Deep Burgundy Private Concierge Banner -->
+      <div class="concierge-banner">
+        <div>
+          <div class="kicker-eyebrow">Dịch vụ cố vấn riêng tư</div>
+          <h2>Nhận hồ sơ độc quyền &amp; lịch tham quan riêng tư</h2>
+          <p>Một số tài sản giá trị cao không niêm yết công khai. Hãy để lại thông tin để chuyên viên cao cấp của HTB Land gửi hồ sơ thẩm định pháp lý và sắp xếp lịch xem nhà bảo mật 1-1.</p>
+        </div>
+        <form class="concierge-form-card" id="conciergeLeadForm">
+          <div class="form-grid-2" style="margin:0 0 10px">
+            <label>Họ và tên
+              <input name="customer_name" required placeholder="Nguyễn Minh Khang" />
+            </label>
+            <label>Số điện thoại / Zalo
+              <input name="customer_phone" required placeholder="0912 345 678" />
+            </label>
+          </div>
+          <label style="margin-bottom:12px">Nhu cầu &amp; Khu vực quan tâm
+            <input name="message" required placeholder="Ví dụ: Biệt thự Thảo Điền hoặc Căn hộ Hồ Tây tầm 15 tỷ..." />
+          </label>
+          <div style="display:flex;justify-content:flex-end">
+            <button type="submit" class="btn btn-primary">Gửi yêu cầu tư vấn</button>
+          </div>
+        </form>
+      </div>
     </section>
 
     <!-- VIEW 2: INTERACTIVE MAP SEARCH -->
@@ -340,11 +567,11 @@
   <script src="/js/api.js?v=6"></script>
   <script src="/js/vr360.js?v=3"></script>
   <script src="/js/fengshui.js?v=3"></script>
-  <script src="/js/map.js?v=3"></script>
-  <script src="/js/customer.js?v=7"></script>
+  <script src="/js/map.js?v=4"></script>
+  <script src="/js/customer.js?v=8"></script>
   <script src="/js/agent.js?v=4"></script>
   <script src="/js/admin.js?v=6"></script>
   <script src="/js/assistant.js?v=8"></script>
-  <script src="/js/app.js?v=7"></script>
+  <script src="/js/app.js?v=8"></script>
 </body>
 </html>

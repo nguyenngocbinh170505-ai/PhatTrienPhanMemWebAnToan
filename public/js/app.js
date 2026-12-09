@@ -51,6 +51,18 @@ window.AppController = (function () {
       if (meta.seo?.site_title) document.title = meta.seo.site_title;
       window.CustomerModule.populateLocationFilters();
       window.CustomerModule.renderBanners();
+      const news = window.SafeLandState.meta.news || [];
+      const homeNews = document.getElementById('homeNewsPreview');
+      if (homeNews && news.length) {
+        homeNews.innerHTML = news.slice(0, 3).map((n) => `
+          <article class="editorial-news-card">
+            <div class="kicker-eyebrow" style="margin:0">${esc(n.category)} • ${fmtDate(n.published_at).slice(0, 10)}</div>
+            <h3>${esc(n.title)}</h3>
+            <p class="muted" style="margin:0;font-size:0.84rem;line-height:1.55;flex:1">${esc(n.summary)}</p>
+            <div><button class="link-btn" data-action="read-news" data-id="${n.id}">Đọc bài viết →</button></div>
+          </article>
+        `).join('');
+      }
       window.CustomerModule.renderInsights();
     } catch (e) {
       console.error('Meta load failed:', e);
@@ -360,7 +372,12 @@ window.AppController = (function () {
     };
     ['filterPropType', 'filterWard', 'filterPriceRange', 'filterAreaRange', 'filterBedrooms', 'filterDirection', 'filterLegal', 'filterSort'].forEach((id) => {
       const el = document.getElementById(id);
-      if (el) el.onchange = () => window.CustomerModule.loadProperties();
+      if (el) el.onchange = () => {
+        if (id === 'filterPropType') {
+          document.querySelectorAll('#quickCategoryPills .cat-pill').forEach((b) => b.classList.toggle('active', (b.dataset.type || '') === el.value));
+        }
+        window.CustomerModule.loadProperties();
+      };
     });
 
     document.getElementById('btnResetFilters').onclick = () => {
@@ -370,6 +387,7 @@ window.AppController = (function () {
       });
       window.SafeLandState.activeTxType = '';
       document.querySelectorAll('.tx-tab').forEach((b, i) => b.classList.toggle('active', i === 0));
+      document.querySelectorAll('#quickCategoryPills .cat-pill').forEach((b, i) => b.classList.toggle('active', i === 0));
       window.CustomerModule.loadProperties();
     };
 
@@ -401,6 +419,32 @@ window.AppController = (function () {
       };
     });
     document.getElementById('btnCalcFengShui').onclick = () => window.FengShuiTool.render();
+
+    // Homepage live mortgage estimator
+    const updateHomeLoanCalc = () => {
+      const priceTy = Number(document.getElementById('homeLoanPrice')?.value || 12.8);
+      const pct = Number(document.getElementById('homeLoanPct')?.value || 70);
+      const years = Math.max(1, Number(document.getElementById('homeLoanYears')?.value || 20));
+      const rate = Number(document.getElementById('homeLoanRate')?.value || 7.5);
+      const pctLbl = document.getElementById('homeLoanPctLabel');
+      if (pctLbl) pctLbl.textContent = `${pct}%`;
+      const principalVnd = priceTy * 1e9 * (pct / 100);
+      const downVnd = priceTy * 1e9 - principalVnd;
+      const r = rate / 100 / 12;
+      const n = years * 12;
+      const monthly = r > 0 ? (principalVnd * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1) : principalVnd / n;
+      const mEl = document.getElementById('homeLoanMonthly');
+      const aEl = document.getElementById('homeLoanAmount');
+      const dEl = document.getElementById('homeLoanDown');
+      if (mEl) mEl.textContent = `${(monthly / 1e6).toFixed(1).replace('.', ',')} tr/th`;
+      if (aEl) aEl.textContent = `${(principalVnd / 1e9).toFixed(2).replace('.', ',')} tỷ VNĐ`;
+      if (dEl) dEl.textContent = `${(downVnd / 1e9).toFixed(2).replace('.', ',')} tỷ VNĐ`;
+    };
+    ['homeLoanPrice', 'homeLoanPct', 'homeLoanYears', 'homeLoanRate'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', updateHomeLoanCalc);
+    });
+    updateHomeLoanCalc();
   }
 
   function bindDelegatedEvents() {
@@ -420,6 +464,24 @@ window.AppController = (function () {
       if (act === 'open-detail') {
         e.stopPropagation();
         window.CustomerModule.openDetail(Number(el.dataset.id));
+      } else if (act === 'quick-cat') {
+        const typeVal = el.dataset.type || '';
+        const sel = document.getElementById('filterPropType');
+        if (sel) sel.value = typeVal;
+        document.querySelectorAll('#quickCategoryPills .cat-pill').forEach((b) => b.classList.toggle('active', b === el));
+        window.CustomerModule.loadProperties();
+      } else if (act === 'quick-province') {
+        const provVal = el.dataset.province || '';
+        const pSel = document.getElementById('filterProvince');
+        if (pSel) {
+          pSel.value = provVal;
+          window.CustomerModule.updateDistrictFilter();
+        }
+        window.CustomerModule.loadProperties();
+        document.getElementById('propertyGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (act === 'open-ai-handover') {
+        document.getElementById('aiFabBtn')?.click();
+        setTimeout(() => document.getElementById('aiHeaderHandover')?.click(), 180);
       } else if (act === 'toggle-wishlist') {
         e.stopPropagation();
         window.CustomerModule.toggleWishlist(Number(el.dataset.id));
@@ -857,6 +919,18 @@ window.AppController = (function () {
           const res = await apiFetch('/api/admin/security/blocklist', { method: 'POST', body: fd });
           showToast(res.message, 'success');
           window.AdminModule.render();
+        } else if (form.id === 'conciergeLeadForm') {
+          const res = await apiFetch('/api/properties/1/leads', {
+            method: 'POST',
+            body: {
+              lead_type: 'inquiry',
+              customer_name: fd.customer_name,
+              customer_phone: fd.customer_phone,
+              message: `[Tư vấn riêng tư VIP] ${fd.message}`
+            }
+          });
+          showToast(res.message || 'Đã gửi yêu cầu tư vấn riêng tư tới chuyên viên!', 'success');
+          form.reset();
         } else if (form.id === 'securityIncidentForm') {
           const res = await apiFetch('/api/security/incidents', { method: 'POST', body: fd });
           showToast(res.message, 'success');
