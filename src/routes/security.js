@@ -6,8 +6,8 @@ const { getDb } = require('../db/database');
 const { requirePermission } = require('../security/auth');
 const { WAF_CONFIG, RULES, loadWafConfigFromDb, saveWafConfigToDb } = require('../security/waf');
 const { getRateLimitStats } = require('../security/rateLimit');
-const { detectAnomalies, logAudit } = require('../security/siem');
-const { createBackup, listBackups, verifyBackupIntegrity, restoreBackup, getBackupFilePath } = require('../security/backup');
+const { detectAnomalies, logAudit, dispatchSecurityAlert, getSiemAlertingStatus, exportLogs, pruneOldLogs } = require('../security/siem');
+const { createBackup, listBackups, getBackupPolicySummary, verifyBackupIntegrity, runRestoreDrill, restoreBackup, getBackupFilePath } = require('../security/backup');
 const { cleanString, isValidEmail, toSafeNumber } = require('../security/validator');
 
 function registerSecurityRoutes(app) {
@@ -88,6 +88,17 @@ function registerSecurityRoutes(app) {
       details: `[${severity}] ${type}: ${desc.slice(0, 120)}`
     });
 
+    if (severity === 'CRITICAL' || severity === 'HIGH') {
+      dispatchSecurityAlert({
+        severity,
+        type: 'USER_SECURITY_INCIDENT',
+        title: `Báo cáo sự cố an ninh mới (${type})`,
+        message: `Người báo cáo: ${name} (${email}). Nội dung: ${desc.slice(0, 200)}`,
+        ip: req.clientIp,
+        meta: { incident_type: type }
+      }).catch(() => {});
+    }
+
     res.json(201, { message: 'Đã tiếp nhận báo cáo sự cố an ninh! Đội phản ứng nhanh SOC đã được thông báo.' });
   });
 
@@ -141,7 +152,9 @@ function registerSecurityRoutes(app) {
       auditLogs,
       blockedIps,
       incidents,
-      backups
+      backups,
+      backupPolicy: getBackupPolicySummary(),
+      siemAlerting: getSiemAlertingStatus()
     });
   });
 
@@ -214,6 +227,58 @@ function registerSecurityRoutes(app) {
     const result = verifyBackupIntegrity(req.params.id, req.user, req.clientIp);
     if (!result.ok) return res.json(400, result);
     res.json(200, { ...result, message: 'Kiểm tra toàn vẹn SHA-256 thành công — Bản sao lưu nguyên vẹn 100%!' });
+  });
+
+  // Automated Restore Drill (mount read-only copy & run PRAGMA integrity_check)
+  app.post('/api/admin/security/backups/:id/drill', requirePermission('admin:backup'), (req, res) => {
+    const result = runRestoreDrill(req.params.id, req.user, req.clientIp);
+    if (!result.ok) return res.json(400, result);
+    res.json(200, {
+      ...result,
+      message: `Diễn tập phục hồi thành công! SQLite PRAGMA integrity_check = ${result.integrity} (${result.tableStats.users} users, ${result.tableStats.properties} BĐS).`
+    });
+  });
+
+  // SIEM Log Export (JSONL for ELK/Splunk/Wazuh or CEF for enterprise SIEM/Syslog)
+  app.get('/api/admin/security/logs/export', requirePermission('admin:audit_read'), (req, res) => {
+    const format = req.query.format === 'cef' ? 'cef' : 'jsonl';
+    const type = ['all', 'security', 'audit'].includes(req.query.type) ? req.query.type : 'all';
+    const limit = toSafeNumber(req.query.limit, 500, 1, 2000);
+    const exported = exportLogs({ format, type, limit });
+
+    logAudit({
+      user: req.user,
+      action: 'SIEM_LOGS_EXPORTED',
+      resource: `/api/admin/security/logs/export?format=${format}&type=${type}`,
+      severity: 'INFO',
+      ip: req.clientIp,
+      details: `Xuất ${exported.count} dòng log SIEM định dạng ${format.toUpperCase()}`
+    });
+
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+    const filename = `htbland-siem-${type}-${ts}.${exported.extension}`;
+    const buf = Buffer.from(exported.body, 'utf8');
+    res.statusCode = 200;
+    res.setHeader('Content-Type', exported.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('X-SIEM-Record-Count', String(exported.count));
+    res.setHeader('Content-Length', buf.length);
+    res.end(buf);
+  });
+
+  // SIEM Log Retention Pruning
+  app.post('/api/admin/security/logs/prune', requirePermission('admin:security'), (req, res) => {
+    const days = toSafeNumber(req.body.retention_days, Number(process.env.SIEM_LOG_RETENTION_DAYS || 90), 1, 3650);
+    const result = pruneOldLogs(days);
+    logAudit({
+      user: req.user,
+      action: 'SIEM_LOGS_PRUNED',
+      resource: '/api/admin/security/logs/prune',
+      severity: 'INFO',
+      ip: req.clientIp,
+      details: `Xoay vòng log giữ ${days} ngày (đã dọn ${result.deletedAuditLogs} audit + ${result.deletedSecurityEvents} security events)`
+    });
+    res.json(200, { ...result, message: `Đã dọn log cũ hơn ${days} ngày thành công.` });
   });
 
   app.post('/api/admin/security/backups/:id/restore', requirePermission('admin:backup'), (req, res) => {

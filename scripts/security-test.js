@@ -13,6 +13,7 @@ const { startServers } = require('../server');
 const { generateTOTP } = require('../src/security/totp');
 const { getDb } = require('../src/db/database');
 const { WAF_CONFIG, loadWafConfigFromDb } = require('../src/security/waf');
+const { dispatchSecurityAlert } = require('../src/security/siem');
 
 function request({ protocol = 'http', port = 3199, method = 'GET', path = '/', headers = {}, body = null }) {
   return new Promise((resolve, reject) => {
@@ -681,6 +682,97 @@ async function runTests() {
     assert.ok(ddos.includes('Cloudflare') && ddos.includes('limit_req_zone') && ddos.includes('Vietnix'));
     const audit = fs.readFileSync(path.join(rootDir, 'docs', 'AUDIT_PENTEST_TRAINING_PLAN.md'), 'utf8');
     assert.ok(audit.includes('OWASP Top 10') && audit.includes('Pentest') && audit.includes('Phishing'));
+  });
+
+  await check('25. Backup GFS Retention, Multi-Location Mirror & Automated Restore Drill (PRAGMA integrity_check)', async () => {
+    const bk = await request({
+      method: 'POST',
+      path: '/api/admin/security/backups',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf }
+    });
+    assert.equal(bk.status, 201);
+    assert.ok(bk.json.backup.tier);
+    assert.ok(bk.json.backup.mirrorFilename);
+
+    const ver = await request({
+      method: 'POST',
+      path: `/api/admin/security/backups/${bk.json.backup.id}/verify`,
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf }
+    });
+    assert.equal(ver.status, 200);
+    assert.equal(ver.json.ok, true);
+    assert.equal(ver.json.mirrorIntact, true);
+
+    const drill = await request({
+      method: 'POST',
+      path: `/api/admin/security/backups/${bk.json.backup.id}/drill`,
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf }
+    });
+    assert.equal(drill.status, 200);
+    assert.equal(drill.json.ok, true);
+    assert.equal(drill.json.integrity, 'ok');
+    assert.ok(drill.json.tableStats.users >= 6 && drill.json.tableStats.properties >= 10);
+  });
+
+  await check('26. SIEM Log Export (JSONL & CEF) & Outbound Webhook Alert Dispatch', async () => {
+    const jsonlRes = await request({
+      path: '/api/admin/security/logs/export?format=jsonl&type=all&limit=20',
+      headers: { Cookie: cookieHeader(jar) }
+    });
+    assert.equal(jsonlRes.status, 200);
+    const firstJsonLine = jsonlRes.text.trim().split('\n')[0];
+    const parsed = JSON.parse(firstJsonLine);
+    assert.ok(parsed.log_stream && parsed.timestamp && parsed.event_type);
+
+    const cefRes = await request({
+      path: '/api/admin/security/logs/export?format=cef&type=security&limit=20',
+      headers: { Cookie: cookieHeader(jar) }
+    });
+    assert.equal(cefRes.status, 200);
+    assert.ok(cefRes.text.startsWith('CEF:0|HTB Land|SafeLandPro|2.0|'));
+
+    // Spin up ephemeral local webhook receiver to verify real outbound SIEM alert dispatch
+    let receivedPayload = null;
+    const webhookSrv = http.createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        receivedPayload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"received":true}');
+      });
+    });
+    await new Promise((resolve) => webhookSrv.listen(0, '127.0.0.1', resolve));
+    const whPort = webhookSrv.address().port;
+    const prevWh = process.env.SIEM_WEBHOOK_URL;
+    process.env.SIEM_WEBHOOK_URL = `http://127.0.0.1:${whPort}/siem-hook`;
+    try {
+      const alertRes = await dispatchSecurityAlert({
+        severity: 'CRITICAL',
+        type: 'TEST_SIEM_ALERT',
+        title: 'Kiểm thử cảnh báo SIEM ra ngoài',
+        message: 'Xác minh đẩy cảnh báo Webhook thành công',
+        ip: '203.0.113.88',
+        force: true
+      });
+      assert.equal(alertRes.dispatched, true);
+      assert.equal(alertRes.channels.webhook, 'ok_200');
+      assert.equal(receivedPayload?.type, 'TEST_SIEM_ALERT');
+    } finally {
+      webhookSrv.close();
+      if (prevWh === undefined) delete process.env.SIEM_WEBHOOK_URL;
+      else process.env.SIEM_WEBHOOK_URL = prevWh;
+    }
+  });
+
+  await check('27. Reverse Proxy Anti-DDoS Directives (Nginx/Apache) & Weekly CI Security Audit', async () => {
+    const rootDir = path.join(__dirname, '..');
+    const nginx = fs.readFileSync(path.join(rootDir, 'deploy', 'nginx-https.conf'), 'utf8');
+    assert.ok(nginx.includes('limit_req_zone') && nginx.includes('limit_conn_zone') && nginx.includes('client_body_timeout'));
+    const apache = fs.readFileSync(path.join(rootDir, 'deploy', 'apache-https.conf'), 'utf8');
+    assert.ok(apache.includes('RequestReadTimeout') && apache.includes('LimitRequestBody'));
+    const ci = fs.readFileSync(path.join(rootDir, '.github', 'workflows', 'security-audit.yml'), 'utf8');
+    assert.ok(ci.includes('schedule:') && ci.includes('cron:') && ci.includes('npm run test:security'));
   });
 
   httpServer.close();

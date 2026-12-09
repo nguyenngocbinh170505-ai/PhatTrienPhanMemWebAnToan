@@ -1,6 +1,86 @@
 'use strict';
 
 const { getDb } = require('../db/database');
+const { sendSecurityAlertEmail, isSmtpConfigured } = require('./mailer');
+
+const alertCooldowns = new Map();
+const recentAlertDispatches = [];
+
+function recordDispatch(entry) {
+  recentAlertDispatches.unshift(entry);
+  if (recentAlertDispatches.length > 50) recentAlertDispatches.length = 50;
+}
+
+function getAlertDispatchHistory() {
+  return recentAlertDispatches.slice(0, 20);
+}
+
+function getSiemAlertingStatus() {
+  return {
+    webhookConfigured: Boolean(process.env.SIEM_WEBHOOK_URL),
+    emailAlertConfigured: Boolean(process.env.SECURITY_ALERT_EMAIL && isSmtpConfigured()),
+    retentionDays: Number(process.env.SIEM_LOG_RETENTION_DAYS || 90),
+    recentDispatches: getAlertDispatchHistory()
+  };
+}
+
+// Proactive outbound alerting (Webhook compatible with Slack/Discord/ELK/Wazuh + optional SMTP Email)
+async function dispatchSecurityAlert({ severity = 'HIGH', type = 'SECURITY_ALERT', title, message, ip = '', meta = {}, force = false }) {
+  const key = `${type}:${ip}`;
+  const now = Date.now();
+  if (!force && alertCooldowns.has(key) && (now - alertCooldowns.get(key)) < 60 * 1000) {
+    return { dispatched: false, throttled: true };
+  }
+  alertCooldowns.set(key, now);
+
+  const payload = {
+    source: 'HTB Land SOC SIEM',
+    severity,
+    type,
+    title: title || `[${severity}] ${type}`,
+    message: String(message || '').slice(0, 800),
+    ip,
+    timestamp: new Date(now).toISOString(),
+    meta
+  };
+
+  const results = { webhook: 'not_configured', email: 'not_configured' };
+
+  const webhookUrl = process.env.SIEM_WEBHOOK_URL;
+  if (webhookUrl && /^https?:\/\//i.test(webhookUrl)) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      const resp = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'User-Agent': 'HTB-Land-SIEM/2.0' },
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      clearTimeout(timeout);
+      results.webhook = resp.ok ? `ok_${resp.status}` : `http_${resp.status}`;
+    } catch (err) {
+      results.webhook = `error:${err.message}`;
+    }
+  }
+
+  const alertEmail = process.env.SECURITY_ALERT_EMAIL;
+  if (alertEmail && isSmtpConfigured()) {
+    try {
+      await sendSecurityAlertEmail({ to: alertEmail, severity, title: payload.title, message: payload.message, ip });
+      results.email = 'sent';
+    } catch (err) {
+      results.email = `error:${err.message}`;
+    }
+  }
+
+  const dispatchRecord = {
+    ...payload,
+    channels: results
+  };
+  recordDispatch(dispatchRecord);
+  return { dispatched: true, ...dispatchRecord };
+}
 
 function logAudit({ user = null, action, resource, severity = 'INFO', ip = '127.0.0.1', userAgent = '', details = '' }) {
   try {
@@ -42,6 +122,18 @@ function logSecurityEvent({ eventType, severity = 'HIGH', ip = '127.0.0.1', meth
       String(actionTaken).slice(0, 60),
       Date.now()
     );
+
+    // Fire outbound SIEM alert asynchronously for CRITICAL events
+    if (severity === 'CRITICAL' && (process.env.SIEM_WEBHOOK_URL || process.env.SECURITY_ALERT_EMAIL)) {
+      dispatchSecurityAlert({
+        severity,
+        type: eventType,
+        title: `Sự kiện tấn công nghiêm trọng: ${eventType}`,
+        message: `${method} ${path} bị chặn bởi ${ruleMatched} (${actionTaken}). Mẫu: ${String(payloadSample || '').slice(0, 120)}`,
+        ip,
+        meta: { ruleMatched, actionTaken, path }
+      }).catch(() => {});
+    }
   } catch (err) {
     console.error('[SIEM] Security event error:', err.message);
   }
@@ -130,4 +222,126 @@ function detectAnomalies() {
   return alerts;
 }
 
-module.exports = { logAudit, logSecurityEvent, detectAnomalies };
+function cefEscapeHeader(val) {
+  return String(val ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/[\r\n]/g, ' ');
+}
+
+function cefEscapeExt(val) {
+  return String(val ?? '').replace(/\\/g, '\\\\').replace(/=/g, '\\=').replace(/[\r\n]/g, ' ');
+}
+
+function severityToCefNum(sev) {
+  const map = { CRITICAL: 10, HIGH: 8, WARN: 5, MEDIUM: 5, INFO: 2, LOW: 2 };
+  return map[String(sev || 'INFO').toUpperCase()] ?? 3;
+}
+
+// Export SIEM logs in standard JSONL (ELK/Splunk/Wazuh) or CEF (ArcSight/QRadar/Syslog) format
+function exportLogs({ format = 'jsonl', type = 'all', limit = 500 } = {}) {
+  const db = getDb();
+  const safeLimit = Math.min(2000, Math.max(1, Number(limit) || 500));
+  const records = [];
+
+  if (type === 'all' || type === 'security') {
+    const secRows = db.prepare('SELECT * FROM security_events ORDER BY created_at DESC LIMIT ?').all(safeLimit);
+    for (const r of secRows) {
+      records.push({
+        log_stream: 'security_events',
+        timestamp: new Date(r.created_at).toISOString(),
+        created_at: r.created_at,
+        severity: r.severity,
+        event_type: r.event_type,
+        rule_matched: r.rule_matched,
+        ip_address: r.ip_address,
+        method: r.method,
+        path: r.path,
+        action_taken: r.action_taken,
+        payload_sample: r.payload_sample
+      });
+    }
+  }
+
+  if (type === 'all' || type === 'audit') {
+    const auditRows = db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT ?').all(safeLimit);
+    for (const r of auditRows) {
+      records.push({
+        log_stream: 'audit_logs',
+        timestamp: new Date(r.created_at).toISOString(),
+        created_at: r.created_at,
+        severity: r.severity,
+        event_type: r.action,
+        user_email: r.user_email,
+        user_role: r.user_role,
+        ip_address: r.ip_address,
+        path: r.resource,
+        details: r.details
+      });
+    }
+  }
+
+  records.sort((a, b) => b.created_at - a.created_at);
+
+  if (format === 'cef') {
+    const lines = records.map((rec) => {
+      const sigId = cefEscapeHeader(rec.rule_matched || rec.event_type);
+      const name = cefEscapeHeader(rec.event_type);
+      const sev = severityToCefNum(rec.severity);
+      const extParts = [
+        `rt=${rec.created_at}`,
+        `src=${cefEscapeExt(rec.ip_address)}`,
+        `request=${cefEscapeExt(rec.path || '/')}`,
+        `cat=${cefEscapeExt(rec.log_stream)}`
+      ];
+      if (rec.method) extParts.push(`requestMethod=${cefEscapeExt(rec.method)}`);
+      if (rec.action_taken) extParts.push(`act=${cefEscapeExt(rec.action_taken)}`);
+      if (rec.user_email) extParts.push(`suser=${cefEscapeExt(rec.user_email)}`);
+      if (rec.details || rec.payload_sample) extParts.push(`msg=${cefEscapeExt(rec.details || rec.payload_sample)}`);
+      return `CEF:0|HTB Land|SafeLandPro|2.0|${sigId}|${name}|${sev}|${extParts.join(' ')}`;
+    });
+    return {
+      contentType: 'text/plain; charset=utf-8',
+      extension: 'cef',
+      count: lines.length,
+      body: lines.join('\n') + (lines.length ? '\n' : '')
+    };
+  }
+
+  const lines = records.map((rec) => JSON.stringify(rec));
+  return {
+    contentType: 'application/x-ndjson; charset=utf-8',
+    extension: 'jsonl',
+    count: lines.length,
+    body: lines.join('\n') + (lines.length ? '\n' : '')
+  };
+}
+
+function pruneOldLogs(retentionDays = Number(process.env.SIEM_LOG_RETENTION_DAYS || 90)) {
+  const safeDays = Math.min(3650, Math.max(1, Number(retentionDays) || 90));
+  const cutoff = Date.now() - safeDays * 86400000;
+  const db = getDb();
+  const auditDel = db.prepare('DELETE FROM audit_logs WHERE created_at < ?').run(cutoff).changes;
+  const secDel = db.prepare('DELETE FROM security_events WHERE created_at < ?').run(cutoff).changes;
+  return { retentionDays: safeDays, deletedAuditLogs: auditDel, deletedSecurityEvents: secDel };
+}
+
+function startLogRetentionScheduler() {
+  const timer = setInterval(() => {
+    try {
+      pruneOldLogs();
+    } catch (e) {
+      console.error('[SIEM] Log retention prune failed:', e.message);
+    }
+  }, 24 * 60 * 60 * 1000);
+  timer.unref();
+}
+
+module.exports = {
+  logAudit,
+  logSecurityEvent,
+  detectAnomalies,
+  dispatchSecurityAlert,
+  getAlertDispatchHistory,
+  getSiemAlertingStatus,
+  exportLogs,
+  pruneOldLogs,
+  startLogRetentionScheduler
+};

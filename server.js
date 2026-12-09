@@ -16,6 +16,7 @@ const { wafMiddleware } = require('./src/security/waf');
 const { loadUserMiddleware } = require('./src/security/auth');
 const { csrfMiddleware } = require('./src/security/csrf');
 const { startBackupScheduler } = require('./src/security/backup');
+const { startLogRetentionScheduler } = require('./src/security/siem');
 const { ensureSelfSignedCert } = require('./scripts/generate-cert');
 
 const { registerAuthRoutes } = require('./src/routes/auth');
@@ -33,6 +34,7 @@ const IS_CLOUD_PAAS = Boolean(process.env.RENDER || process.env.RAILWAY_ENVIRONM
 function buildApp() {
   initDatabase();
   startBackupScheduler();
+  startLogRetentionScheduler();
 
   const app = new AppRouter();
   app.serveStatic(path.join(__dirname, 'public'));
