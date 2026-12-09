@@ -413,6 +413,54 @@ async function runTests() {
     }
   });
 
+  await check('16. AI Advisory Assistant RAG Chat & Direct Agent Handover', async () => {
+    const aJar = {};
+    const init = await request({ path: '/api/auth/me' });
+    mergeCookies(aJar, init.headers['set-cookie']);
+    const aCsrf = init.json.csrfToken;
+
+    const statusRes = await request({ path: '/api/assistant/status' });
+    assert.equal(statusRes.status, 200);
+    assert.ok(Array.isArray(statusRes.json.agents) && statusRes.json.agents.length >= 1);
+
+    // Natural language property query
+    const chatRes = await request({
+      method: 'POST',
+      path: '/api/assistant/chat',
+      headers: { Cookie: cookieHeader(aJar), 'X-CSRF-Token': aCsrf },
+      body: { message: 'Tìm căn hộ tại Hà Nội dưới 15 tỷ sổ đỏ', history: [] }
+    });
+    assert.equal(chatRes.status, 200);
+    assert.ok(chatRes.json.reply && chatRes.json.reply.length > 20);
+    assert.ok(Array.isArray(chatRes.json.recommendations) && chatRes.json.recommendations.length >= 1);
+
+    // Feng Shui query
+    const fsRes = await request({
+      method: 'POST',
+      path: '/api/assistant/chat',
+      headers: { Cookie: cookieHeader(aJar), 'X-CSRF-Token': aCsrf },
+      body: { message: 'Nam sinh năm 1995 hợp hướng nhà nào?', history: [] }
+    });
+    assert.equal(fsRes.status, 200);
+    assert.ok(fsRes.json.reply.includes('1995'));
+
+    // Connect directly to Seller/Agent from Assistant
+    const connectRes = await request({
+      method: 'POST',
+      path: '/api/assistant/connect-agent',
+      headers: { Cookie: cookieHeader(aJar), 'X-CSRF-Token': aCsrf },
+      body: {
+        property_id: chatRes.json.recommendations[0].id,
+        customer_name: 'Khách Từ Trợ Lý AI',
+        customer_phone: '0987654321',
+        note: 'Tôi muốn xem thực tế căn hộ này'
+      }
+    });
+    assert.equal(connectRes.status, 201);
+    assert.ok(connectRes.json.lead_id > 0);
+    assert.ok(connectRes.json.seller_name);
+  });
+
   httpServer.close();
   if (httpsServer) httpsServer.close();
 

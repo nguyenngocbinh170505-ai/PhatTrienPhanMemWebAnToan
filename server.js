@@ -22,6 +22,7 @@ const { registerPropertyRoutes } = require('./src/routes/properties');
 const { registerAgentRoutes } = require('./src/routes/agent');
 const { registerAdminRoutes } = require('./src/routes/admin');
 const { registerSecurityRoutes } = require('./src/routes/security');
+const { registerAssistantRoutes } = require('./src/routes/assistant');
 
 const HTTP_PORT = Number(process.env.PORT || 3000);
 const HTTPS_PORT = Number(process.env.HTTPS_PORT || 3443);
@@ -53,6 +54,7 @@ function buildApp() {
   registerAgentRoutes(app);
   registerAdminRoutes(app);
   registerSecurityRoutes(app);
+  registerAssistantRoutes(app);
 
   return app;
 }

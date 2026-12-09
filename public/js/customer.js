@@ -168,6 +168,7 @@ window.CustomerModule = (function () {
 
   async function openDetail(id) {
     try {
+      window.SafeLandState.currentDetailPropertyId = Number(id) || null;
       const data = await apiFetch(`/api/properties/${id}`);
       const p = data.item;
       const similar = data.similar || [];

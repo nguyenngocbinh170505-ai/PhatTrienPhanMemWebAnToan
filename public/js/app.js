@@ -9,6 +9,7 @@ window.AppController = (function () {
     await Promise.all([refreshSession(), loadMeta()]);
     await window.CustomerModule.loadProperties();
     renderSecurityPolicyView();
+    if (window.AssistantWidget) window.AssistantWidget.init();
     setInterval(async () => {
       if (!window.SafeLandState.user) return;
       const prevUnread = window.SafeLandState.unreadNotifications || 0;

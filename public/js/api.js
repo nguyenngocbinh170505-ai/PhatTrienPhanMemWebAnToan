@@ -75,6 +75,7 @@ function closeModal() {
   document.body.style.overflow = '';
   if (window.VR360Viewer) window.VR360Viewer.stop();
   if (window.CustomerModule?.stopLeadChatPoll) window.CustomerModule.stopLeadChatPoll();
+  window.SafeLandState.currentDetailPropertyId = null;
 }
 
 async function apiFetch(url, opts = {}) {
