@@ -1,20 +1,146 @@
 'use strict';
 
+const https = require('node:https');
 const tls = require('node:tls');
+const { URL } = require('node:url');
 const { loadEnv } = require('./env');
 
 loadEnv();
 
 function isSmtpConfigured() {
   if (process.env.DISABLE_SMTP === '1') return false;
-  return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
+  return Boolean(
+    (process.env.MAIL_WEBHOOK_URL && process.env.MAIL_WEBHOOK_URL.trim()) ||
+    (process.env.BREVO_API_KEY && process.env.BREVO_API_KEY.trim()) ||
+    (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim()) ||
+    (process.env.SMTP_USER && process.env.SMTP_PASS)
+  );
 }
 
 function encodeMimeWord(text) {
   return `=?UTF-8?B?${Buffer.from(String(text), 'utf8').toString('base64')}?=`;
 }
 
-// Pure Node.js SMTPS (TLS 1.2+ Implicit TLS on port 465) client — zero external npm dependencies!
+// Pure Node.js HTTPS JSON client (port 443, IPv4-first, follows 302 redirects for Google Apps Script)
+function httpsJsonRequest(urlString, { method = 'POST', headers = {}, body = null, timeoutMs = 15000, maxRedirects = 4 } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(urlString);
+    const payload = body !== null ? JSON.stringify(body) : null;
+    const reqHeaders = { ...headers };
+    if (payload !== null) {
+      reqHeaders['Content-Type'] = 'application/json; charset=utf-8';
+      reqHeaders['Content-Length'] = Buffer.byteLength(payload);
+    }
+
+    const req = https.request({
+      hostname: u.hostname,
+      port: u.port || 443,
+      path: u.pathname + u.search,
+      method,
+      family: 4,
+      headers: reqHeaders,
+      timeout: timeoutMs
+    }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && maxRedirects > 0) {
+        res.resume();
+        const nextUrl = new URL(res.headers.location, urlString).toString();
+        const nextMethod = [301, 302, 303].includes(res.statusCode) ? 'GET' : method;
+        httpsJsonRequest(nextUrl, {
+          method: nextMethod,
+          headers: nextMethod === 'GET' ? {} : headers,
+          body: nextMethod === 'GET' ? null : body,
+          timeoutMs,
+          maxRedirects: maxRedirects - 1
+        }).then(resolve, reject);
+        return;
+      }
+
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        let json = null;
+        try { json = JSON.parse(text); } catch {}
+        resolve({ status: res.statusCode, text, json });
+      });
+    });
+
+    req.on('timeout', () => {
+      req.destroy(new Error('Hết thời gian kết nối tới máy chủ gửi Email HTTPS.'));
+    });
+    req.on('error', reject);
+    if (payload !== null) req.write(payload);
+    req.end();
+  });
+}
+
+// Option 1 (HTTPS 443 - Free via Google Apps Script Web App using user's own Gmail)
+async function sendViaWebhook({ webhookUrl, secret, to, subject, html, otp }) {
+  const res = await httpsJsonRequest(webhookUrl.trim(), {
+    method: 'POST',
+    body: {
+      secret: secret || '',
+      to,
+      subject,
+      html,
+      otp,
+      senderName: 'HTB Land Security'
+    }
+  });
+  if (res.status >= 200 && res.status < 300) {
+    if (res.json && res.json.ok === false) {
+      throw new Error(res.json.error || 'Webhook gửi email trả về lỗi.');
+    }
+    return { sent: true, mode: 'https_webhook' };
+  }
+  throw new Error(`HTTPS Mail Webhook lỗi HTTP ${res.status}: ${(res.text || '').slice(0, 140)}`);
+}
+
+// Option 2 (HTTPS 443 - Brevo Transactional Email API, 300 free emails/day)
+async function sendViaBrevo({ apiKey, fromEmail, to, subject, html }) {
+  const res = await httpsJsonRequest('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': apiKey.trim(),
+      'Accept': 'application/json'
+    },
+    body: {
+      sender: { name: 'HTB Land Security', email: fromEmail },
+      to: [{ email: to }],
+      subject,
+      htmlContent: html
+    }
+  });
+  if (res.status >= 200 && res.status < 300) {
+    return { sent: true, mode: 'https_brevo' };
+  }
+  const errMsg = res.json?.message || res.text.slice(0, 140);
+  throw new Error(`Brevo API lỗi (${res.status}): ${errMsg}`);
+}
+
+// Option 3 (HTTPS 443 - Resend API)
+async function sendViaResend({ apiKey, fromEmail, to, subject, html }) {
+  const res = await httpsJsonRequest('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey.trim()}`,
+      'Accept': 'application/json'
+    },
+    body: {
+      from: `HTB Land Security <${fromEmail}>`,
+      to: [to],
+      subject,
+      html
+    }
+  });
+  if (res.status >= 200 && res.status < 300) {
+    return { sent: true, mode: 'https_resend' };
+  }
+  const errMsg = res.json?.message || res.text.slice(0, 140);
+  throw new Error(`Resend API lỗi (${res.status}): ${errMsg}`);
+}
+
+// Option 4: Pure Node.js SMTPS (TLS 1.2+ Implicit TLS on port 465) — works on local/VPS/paid cloud
 function sendViaSmtps({ host, port, user, pass, from, to, subject, html }) {
   return new Promise((resolve, reject) => {
     const socket = tls.connect({
@@ -27,7 +153,7 @@ function sendViaSmtps({ host, port, user, pass, from, to, subject, html }) {
 
     socket.setTimeout(15000, () => {
       socket.destroy();
-      reject(new Error('Hết thời gian kết nối tới máy chủ SMTP.'));
+      reject(new Error('Hết thời gian kết nối tới máy chủ SMTP (một số gói Cloud miễn phí chặn cổng 465/587, hãy dùng MAIL_WEBHOOK_URL hoặc BREVO_API_KEY qua HTTPS 443).'));
     });
 
     let buffer = '';
@@ -80,7 +206,7 @@ function sendViaSmtps({ host, port, user, pass, from, to, subject, html }) {
     socket.once('secureConnect', async () => {
       try {
         await sendCmd(null, [220]);
-        await sendCmd('EHLO safeland.local', [250]);
+        await sendCmd('EHLO htbland.local', [250]);
         await sendCmd('AUTH LOGIN', [334]);
         await sendCmd(Buffer.from(String(user).trim(), 'utf8').toString('base64'), [334]);
         await sendCmd(Buffer.from(String(pass).replace(/\s+/g, ''), 'utf8').toString('base64'), [235]);
@@ -116,6 +242,7 @@ function sendViaSmtps({ host, port, user, pass, from, to, subject, html }) {
 async function sendRegistrationOtpEmail({ to, fullName, otp }) {
   loadEnv();
   const safeName = String(fullName || 'Quý khách').replace(/[<>&"']/g, '');
+  const subject = `[HTB Land] Mã OTP xác thực đăng ký: ${otp}`;
   const html = `
     <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #dce5e2;border-radius:16px;overflow:hidden;background:#ffffff">
       <div style="background:linear-gradient(135deg,#0b2b26,#15473e);padding:24px 28px;color:#ffffff">
@@ -137,8 +264,42 @@ async function sendRegistrationOtpEmail({ to, fullName, otp }) {
   `;
 
   if (!isSmtpConfigured()) {
-    console.log(`[SafeLand Mailer - DEMO MODE] OTP for ${to}: ${otp} (Cấu hình SMTP_USER & SMTP_PASS trong .env để gửi email thật)`);
+    console.log(`[HTB Land Mailer - LOCAL] OTP for ${to}: ${otp}`);
     return { sent: false, mode: 'demo_preview', demoOtp: otp };
+  }
+
+  // Prefer HTTPS (port 443) email channels first so Render Free tier works reliably
+  if (process.env.MAIL_WEBHOOK_URL && process.env.MAIL_WEBHOOK_URL.trim()) {
+    return await sendViaWebhook({
+      webhookUrl: process.env.MAIL_WEBHOOK_URL,
+      secret: process.env.MAIL_WEBHOOK_SECRET || '',
+      to,
+      subject,
+      html,
+      otp
+    });
+  }
+
+  if (process.env.BREVO_API_KEY && process.env.BREVO_API_KEY.trim()) {
+    const fromEmail = (process.env.SMTP_FROM || process.env.SMTP_USER || '').trim();
+    return await sendViaBrevo({
+      apiKey: process.env.BREVO_API_KEY,
+      fromEmail,
+      to,
+      subject,
+      html
+    });
+  }
+
+  if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim()) {
+    const fromEmail = (process.env.RESEND_FROM || process.env.SMTP_FROM || 'onboarding@resend.dev').trim();
+    return await sendViaResend({
+      apiKey: process.env.RESEND_API_KEY,
+      fromEmail,
+      to,
+      subject,
+      html
+    });
   }
 
   return await sendViaSmtps({
@@ -148,7 +309,7 @@ async function sendRegistrationOtpEmail({ to, fullName, otp }) {
     pass: process.env.SMTP_PASS,
     from: process.env.SMTP_FROM || process.env.SMTP_USER,
     to,
-    subject: `[HTB Land] Mã OTP xác thực đăng ký: ${otp}`,
+    subject,
     html
   });
 }

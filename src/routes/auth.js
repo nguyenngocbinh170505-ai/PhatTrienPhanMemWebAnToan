@@ -103,7 +103,7 @@ function registerAuthRoutes(app) {
         cooldown_seconds: Math.floor(OTP_COOLDOWN_MS / 1000),
         expires_minutes: Math.floor(OTP_TTL_MS / 60000),
         demo_email_otp: mailRes.demoOtp, // Only present when SMTP is not configured in .env
-        message: mailRes.mode === 'smtp_tls'
+        message: mailRes.sent
           ? `Đã gửi mã OTP 6 chữ số tới hộp thư ${email}! Vui lòng kiểm tra Email (kể cả mục Spam/Quảng cáo).`
           : `Đã tạo mã OTP xác thực cho ${email} (môi trường cục bộ).`
       });
@@ -115,7 +115,7 @@ function registerAuthRoutes(app) {
         ip: req.clientIp,
         details: `Lỗi gửi SMTP tới ${email}: ${err.message}`
       });
-      res.json(502, { error: `Không thể gửi email qua SMTP: ${err.message}. Hãy kiểm tra lại SMTP_USER / SMTP_PASS (Mật khẩu ứng dụng Gmail) trong tệp .env.` });
+      res.json(502, { error: `Không thể gửi email xác thực: ${err.message}` });
     }
   });
 
