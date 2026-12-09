@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SafeLand Pro — Cổng Bất Động Sản An Toàn &amp; Minh Bạch</title>
+  <meta name="description" content="Tìm kiếm mua bán, cho thuê bất động sản minh bạch xác thực eKYC, xem VR 360°, tìm trên bản đồ và bảo mật web đa lớp chuẩn OWASP." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/css/styles.css?v=3" />
+</head>
+<body>
+  <!-- Top Sticky Glass Navigation -->
+  <header class="navbar" id="navbar">
+    <div class="nav-inner">
+      <a href="#explore" class="brand" data-nav="explore">
+        <span class="brand-mark">
+          <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M16 3L5 7.5V15c0 7.2 4.7 12.6 11 14.5 6.3-1.9 11-7.3 11-14.5V7.5L16 3z" />
+            <path d="M11 16.5l3.2 3.2L21.5 12" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </span>
+        <div>
+          <div class="brand-name">SafeLand <span>Pro</span></div>
+          <div class="brand-sub">BĐS An Toàn Đa Lớp</div>
+        </div>
+      </a>
+
+      <nav class="nav-links" id="mainNav">
+        <button class="nav-btn active" data-nav="explore">Khám phá BĐS</button>
+        <button class="nav-btn" data-nav="map">Bản đồ thông minh</button>
+        <button class="nav-btn" data-nav="insights">Tin tức &amp; Phong thủy</button>
+        <button class="nav-btn" data-nav="agent" id="navAgentBtn">Kênh Môi giới</button>
+        <button class="nav-btn" data-nav="admin" id="navAdminBtn">Quản trị &amp; SOC</button>
+        <button class="nav-btn" data-nav="security">An toàn Web</button>
+      </nav>
+
+      <div class="nav-actions">
+        <span class="sec-pill" id="protocolBadge" title="Trạng thái kết nối mã hóa & WAF">
+          <span class="dot"></span>
+          <span id="protocolText">WAF • TLS</span>
+        </span>
+        <button class="icon-btn" id="btnOpenWishlist" title="Tin yêu thích (Wishlist)">
+          ♥ <span class="badge-count" id="wishlistCount">0</span>
+        </button>
+        <button class="icon-btn" id="btnOpenSavedSearches" title="Bộ lọc đã lưu & Thông báo">
+          🔔 <span class="badge-count" id="savedSearchCount">0</span>
+        </button>
+        <div id="authArea" class="auth-area">
+          <button class="btn btn-primary btn-sm" id="btnOpenAuth">Đăng nhập / Đăng ký</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main SPA Views Container -->
+  <main class="main-container">
+    <!-- VIEW 1: CUSTOMER EXPLORE PORTAL -->
+    <section class="view active" id="view-explore">
+      <div class="hero">
+        <div class="hero-bg-glow"></div>
+        <div class="hero-content">
+          <div class="hero-kicker">
+            <span class="pill-gold">OWASP • WAF • MFA 2FA • eKYC</span>
+            <span>Nền tảng Bất động sản bảo mật toàn diện</span>
+          </div>
+          <h1>Tìm kiếm không gian sống lý tưởng trong <span>môi trường số an toàn</span></h1>
+          <p class="hero-sub">Hơn hàng nghìn bất động sản đã xác thực pháp lý, xem trước toàn cảnh VR 360°, lọc theo bán kính bản đồ và giao dịch cùng môi giới đạt Tích Xanh eKYC.</p>
+
+          <!-- Smart Multi-Criteria Search Card -->
+          <div class="search-panel glass-card">
+            <div class="tx-tabs">
+              <button class="tx-tab active" data-tx="">Tất cả</button>
+              <button class="tx-tab" data-tx="buy">Mua bán nhà đất</button>
+              <button class="tx-tab" data-tx="rent">Cho thuê</button>
+              <div class="tx-spacer"></div>
+              <button class="btn-ghost-sm" id="btnToggleAdvFilters">⚙ Bộ lọc nâng cao</button>
+              <button class="btn-ghost-sm" id="btnSaveCurrentSearch">🔖 Lưu bộ lọc</button>
+            </div>
+
+            <div class="search-row-primary">
+              <div class="input-icon-wrap flex-2">
+                <span>🔍</span>
+                <input type="text" id="filterQ" placeholder="Nhập từ khóa, địa chỉ, tên dự án, mã tin (vd: Hồ Tây, Thảo Điền)..." />
+              </div>
+              <select id="filterPropType">
+                <option value="">Tất cả loại hình</option>
+                <option value="Căn hộ">Căn hộ</option>
+                <option value="Nhà phố">Nhà phố</option>
+                <option value="Biệt thự">Biệt thự</option>
+                <option value="Đất nền">Đất nền</option>
+                <option value="Shophouse">Shophouse</option>
+              </select>
+              <select id="filterProvince"><option value="">Tất cả Tỉnh/Thành</option></select>
+              <select id="filterDistrict"><option value="">Quận/Huyện</option></select>
+              <button class="btn btn-primary" id="btnRunSearch">Tìm kiếm</button>
+            </div>
+
+            <div class="search-row-advanced hidden" id="advFilterBox">
+              <select id="filterWard"><option value="">Phường/Xã</option></select>
+              <select id="filterPriceRange">
+                <option value="">Mọi mức giá</option>
+                <option value="0-50000000">Dưới 50 triệu (Thuê)</option>
+                <option value="50000000-200000000">50 - 200 triệu (Thuê)</option>
+                <option value="1000000000-10000000000">1 - 10 tỷ</option>
+                <option value="10000000000-25000000000">10 - 25 tỷ</option>
+                <option value="25000000000-999999999999">Trên 25 tỷ</option>
+              </select>
+              <select id="filterAreaRange">
+                <option value="">Mọi diện tích</option>
+                <option value="0-80">Dưới 80 m²</option>
+                <option value="80-150">80 - 150 m²</option>
+                <option value="150-300">150 - 300 m²</option>
+                <option value="300-99999">Trên 300 m²</option>
+              </select>
+              <select id="filterBedrooms">
+                <option value="">Số phòng ngủ</option>
+                <option value="1">1+ PN</option>
+                <option value="2">2+ PN</option>
+                <option value="3">3+ PN</option>
+                <option value="4">4+ PN</option>
+              </select>
+              <select id="filterDirection">
+                <option value="">Hướng nhà</option>
+                <option value="Đông">Đông</option>
+                <option value="Tây">Tây</option>
+                <option value="Nam">Nam</option>
+                <option value="Bắc">Bắc</option>
+                <option value="Đông Nam">Đông Nam</option>
+                <option value="Đông Bắc">Đông Bắc</option>
+                <option value="Tây Nam">Tây Nam</option>
+                <option value="Tây Bắc">Tây Bắc</option>
+              </select>
+              <select id="filterLegal">
+                <option value="">Pháp lý</option>
+                <option value="Sổ đỏ / Sổ hồng">Sổ đỏ / Sổ hồng</option>
+                <option value="Hợp đồng mua bán">Hợp đồng mua bán</option>
+                <option value="Đang chờ sổ">Đang chờ sổ</option>
+              </select>
+              <button class="btn btn-outline btn-sm" id="btnResetFilters">Đặt lại</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Promotional Banners -->
+      <div class="banner-strip" id="bannerStrip"></div>
+
+      <!-- Results Header -->
+      <div class="section-header">
+        <div>
+          <h2>Bất động sản nổi bật</h2>
+          <p class="muted" id="resultSummary">Đang tải danh sách bất động sản...</p>
+        </div>
+        <div class="sort-wrap">
+          <label for="filterSort">Sắp xếp:</label>
+          <select id="filterSort">
+            <option value="featured">Ưu tiên VIP &amp; Mới đẩy</option>
+            <option value="newest">Mới đăng nhất</option>
+            <option value="price_asc">Giá thấp → cao</option>
+            <option value="price_desc">Giá cao → thấp</option>
+            <option value="area_desc">Diện tích lớn nhất</option>
+            <option value="views">Xem nhiều nhất</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Property Grid -->
+      <div class="property-grid" id="propertyGrid"></div>
+    </section>
+
+    <!-- VIEW 2: INTERACTIVE MAP SEARCH -->
+    <section class="view" id="view-map">
+      <div class="section-header">
+        <div>
+          <h2>Tìm kiếm trên bản đồ (Map Search)</h2>
+          <p class="muted">Click vào bản đồ để đặt tâm bán kính tìm kiếm và khám phá tiện ích xung quanh (trường học, bệnh viện, siêu thị, giao thông).</p>
+        </div>
+        <div class="map-toolbar">
+          <select id="mapCityPreset">
+            <option value="21.045,105.805">Hà Nội (Tây Hồ / Cầu Giấy / Long Biên)</option>
+            <option value="10.775,106.718">TP. Hồ Chí Minh (Q1 / Thảo Điền / Q7)</option>
+            <option value="16.062,108.238">Đà Nẵng (Sơn Trà / Mỹ An)</option>
+            <option value="11.940,108.458">Đà Lạt (Lâm Đồng)</option>
+            <option value="12.238,109.196">Nha Trang (Khánh Hòa)</option>
+          </select>
+          <label class="radius-control">
+            Bán kính: <strong id="mapRadiusVal">15</strong> km
+            <input type="range" id="mapRadiusSlider" min="1" max="50" value="15" />
+          </label>
+          <button class="btn btn-primary btn-sm" id="btnMapSearchRadius">Khoanh vùng tìm kiếm</button>
+          <button class="btn btn-outline btn-sm" id="btnMapResetRadius">Hiện tất cả</button>
+        </div>
+      </div>
+
+      <div class="map-layout">
+        <div class="map-stage-wrap">
+          <div id="mapContainer" class="map-canvas"></div>
+          <div class="amenity-legend">
+            <span class="leg-chip">🏫 Trường học</span>
+            <span class="leg-chip">🏥 Bệnh viện</span>
+            <span class="leg-chip">🛒 Siêu thị / TTTM</span>
+            <span class="leg-chip">🚇 Metro / Hạ tầng</span>
+          </div>
+        </div>
+        <aside class="map-sidebar" id="mapSidebarList">
+          <div class="muted">Đang tải danh sách trên bản đồ...</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 3: NEWS, PROJECTS & FENG SHUI -->
+    <section class="view" id="view-insights">
+      <div class="section-header">
+        <div>
+          <h2>Tin tức thị trường, Dự án &amp; Công cụ Phong thủy</h2>
+          <p class="muted">Thông tin quy hoạch, luật đất đai, đánh giá dự án lớn và tra cứu phong thủy hướng nhà — tuổi làm nhà.</p>
+        </div>
+        <div class="pill-tabs" id="insightsTabs">
+          <button class="pill-tab active" data-subtab="news">Tin tức &amp; Pháp lý</button>
+          <button class="pill-tab" data-subtab="projects">Review Dự án lớn</button>
+          <button class="pill-tab" data-subtab="fengshui">☯ Xem Phong thủy</button>
+        </div>
+      </div>
+
+      <div class="subtab-panel active" id="subtab-news">
+        <div class="news-grid" id="newsGrid"></div>
+      </div>
+
+      <div class="subtab-panel" id="subtab-projects">
+        <div class="projects-grid" id="projectsGrid"></div>
+      </div>
+
+      <div class="subtab-panel" id="subtab-fengshui">
+        <div class="fengshui-card card">
+          <div class="fs-form-col">
+            <h3>Công cụ Xem Phong Thủy Nhà Ở</h3>
+            <p class="muted">Tính Quái mệnh Bát Trạch, Ngũ hành bản mệnh, 4 hướng nhà cát lành và kiểm tra tuổi xây nhà (Kim Lâu, Hoang Ốc, Tam Tai).</p>
+            <div class="form-grid-2">
+              <label>Năm sinh gia chủ (Dương lịch)
+                <input type="number" id="fsBirthYear" value="1995" min="1940" max="2015" />
+              </label>
+              <label>Giới tính
+                <select id="fsGender">
+                  <option value="male">Nam</option>
+                  <option value="female">Nữ</option>
+                </select>
+              </label>
+              <label>Năm dự kiến mua / xây nhà
+                <input type="number" id="fsBuildYear" value="2026" min="2024" max="2040" />
+              </label>
+              <label>Hướng nhà đang quan tâm
+                <select id="fsHouseDir">
+                  <option value="Đông Nam">Đông Nam</option>
+                  <option value="Đông">Đông</option>
+                  <option value="Nam">Nam</option>
+                  <option value="Bắc">Bắc</option>
+                  <option value="Tây">Tây</option>
+                  <option value="Tây Bắc">Tây Bắc</option>
+                  <option value="Tây Nam">Tây Nam</option>
+                  <option value="Đông Bắc">Đông Bắc</option>
+                </select>
+              </label>
+            </div>
+            <button class="btn btn-primary" id="btnCalcFengShui">☯ Xem kết quả phong thủy</button>
+          </div>
+          <div class="fs-result-col" id="fengShuiResult"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: AGENT / SELLER PORTAL -->
+    <section class="view" id="view-agent">
+      <div id="agentPortalRoot"></div>
+    </section>
+
+    <!-- VIEW 5: ADMIN DASHBOARD & SOC -->
+    <section class="view" id="view-admin">
+      <div id="adminDashboardRoot"></div>
+    </section>
+
+    <!-- VIEW 6: SECURITY POLICY & AWARENESS CENTER -->
+    <section class="view" id="view-security">
+      <div id="securityPolicyRoot"></div>
+    </section>
+  </main>
+
+  <!-- Floating Comparison Dock -->
+  <div class="compare-dock hidden" id="compareDock">
+    <div class="compare-dock-info">
+      <strong>So sánh BĐS (<span id="compareCount">0</span>/3)</strong>
+      <div id="compareChips" class="compare-chips"></div>
+    </div>
+    <div class="compare-dock-actions">
+      <button class="btn btn-primary btn-sm" id="btnOpenCompareModal">So sánh ngay</button>
+      <button class="btn btn-ghost-sm" id="btnClearCompare">Xóa</button>
+    </div>
+  </div>
+
+  <!-- Universal Smooth Modal Container -->
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal-dialog" id="modalDialog" role="dialog" aria-modal="true">
+      <button class="modal-close" id="btnCloseModal" aria-label="Đóng">✕</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-inner">
+      <div>
+        <strong>SafeLand Pro</strong> — Hệ thống Quản lý &amp; Đăng tin Bất động sản An toàn (Node.js)
+        <div class="muted">Đáp ứng toàn diện 10 trụ cột An toàn Web: HTTPS/TLS, HSTS, WAF, Anti-DDoS Rate Limit, Strong Password &amp; MFA 2FA, RBAC Least Privilege, SIEM Audit, Security Policy &amp; Backup SHA-256.</div>
+      </div>
+      <div class="footer-links">
+        <a href="/sitemap.xml" target="_blank" rel="noopener">Sitemap XML</a>
+        <a href="/robots.txt" target="_blank" rel="noopener">Robots.txt</a>
+        <button class="link-btn" data-nav="security">Báo cáo sự cố an ninh</button>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/js/api.js?v=3"></script>
+  <script src="/js/vr360.js?v=3"></script>
+  <script src="/js/fengshui.js?v=3"></script>
+  <script src="/js/map.js?v=3"></script>
+  <script src="/js/customer.js?v=3"></script>
+  <script src="/js/agent.js?v=3"></script>
+  <script src="/js/admin.js?v=3"></script>
+  <script src="/js/app.js?v=3"></script>
+</body>
+</html>

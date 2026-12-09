@@ -1,0 +1,1263 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+
+const DATA_DIR = path.join(__dirname, '..', '..', 'data');
+const DB_PATH = path.join(DATA_DIR, 'safeland.db');
+
+let dbInstance = null;
+
+function hashPasswordSync(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function getDb() {
+  if (!dbInstance) {
+    initDatabase();
+  }
+  return dbInstance;
+}
+
+function closeDatabase() {
+  if (dbInstance) {
+    dbInstance.close();
+    dbInstance = null;
+  }
+}
+
+function reopenDatabase() {
+  closeDatabase();
+  return initDatabase();
+}
+
+function initDatabase() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  dbInstance = new DatabaseSync(DB_PATH);
+  dbInstance.exec('PRAGMA journal_mode = WAL;');
+  dbInstance.exec('PRAGMA foreign_keys = ON;');
+
+  dbInstance.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      email TEXT UNIQUE NOT NULL,
+      full_name TEXT NOT NULL,
+      phone TEXT DEFAULT '',
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'customer',
+      avatar TEXT DEFAULT '',
+      wallet_balance INTEGER NOT NULL DEFAULT 0,
+      membership_plan TEXT NOT NULL DEFAULT 'free',
+      ekyc_status TEXT NOT NULL DEFAULT 'none',
+      ekyc_cccd TEXT DEFAULT '',
+      ekyc_note TEXT DEFAULT '',
+      mfa_enabled INTEGER NOT NULL DEFAULT 0,
+      mfa_secret TEXT DEFAULT '',
+      failed_login_attempts INTEGER NOT NULL DEFAULT 0,
+      locked_until INTEGER DEFAULT NULL,
+      password_changed_at INTEGER NOT NULL,
+      last_access_review_at INTEGER DEFAULT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS password_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      password_hash TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS locations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      province TEXT NOT NULL,
+      district TEXT NOT NULL,
+      ward TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      developer TEXT NOT NULL,
+      province TEXT NOT NULL,
+      district TEXT NOT NULL,
+      price_range TEXT NOT NULL,
+      scale TEXT NOT NULL,
+      status TEXT NOT NULL,
+      rating REAL NOT NULL DEFAULT 4.5,
+      review_summary TEXT NOT NULL,
+      cover_image TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS properties (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL,
+      seller_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      transaction_type TEXT NOT NULL,
+      property_type TEXT NOT NULL,
+      province TEXT NOT NULL,
+      district TEXT NOT NULL,
+      ward TEXT NOT NULL,
+      address TEXT NOT NULL,
+      price INTEGER NOT NULL,
+      price_unit TEXT NOT NULL DEFAULT 'VND',
+      area REAL NOT NULL,
+      bedrooms INTEGER NOT NULL DEFAULT 0,
+      bathrooms INTEGER NOT NULL DEFAULT 0,
+      floors INTEGER NOT NULL DEFAULT 1,
+      direction TEXT NOT NULL DEFAULT 'Đông Nam',
+      legal_status TEXT NOT NULL DEFAULT 'Sổ đỏ / Sổ hồng',
+      description TEXT NOT NULL,
+      images_json TEXT NOT NULL DEFAULT '[]',
+      video_url TEXT DEFAULT '',
+      vr360_theme TEXT DEFAULT 'luxury-living',
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      amenities_json TEXT NOT NULL DEFAULT '[]',
+      nearby_json TEXT NOT NULL DEFAULT '[]',
+      tier TEXT NOT NULL DEFAULT 'standard',
+      sale_status TEXT NOT NULL DEFAULT 'available',
+      moderation_status TEXT NOT NULL DEFAULT 'pending',
+      moderation_note TEXT DEFAULT '',
+      is_visible INTEGER NOT NULL DEFAULT 1,
+      views_count INTEGER NOT NULL DEFAULT 0,
+      phone_clicks INTEGER NOT NULL DEFAULT 0,
+      saves_count INTEGER NOT NULL DEFAULT 0,
+      pushed_at INTEGER NOT NULL,
+      scheduled_push_at INTEGER DEFAULT NULL,
+      expires_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS wishlists (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      property_id INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      UNIQUE(user_id, property_id),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS saved_searches (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      filters_json TEXT NOT NULL,
+      notify_email INTEGER NOT NULL DEFAULT 1,
+      notify_web INTEGER NOT NULL DEFAULT 1,
+      last_matched_count INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS leads (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL,
+      seller_id INTEGER NOT NULL,
+      customer_id INTEGER DEFAULT NULL,
+      lead_type TEXT NOT NULL DEFAULT 'inquiry',
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT NOT NULL,
+      customer_email TEXT DEFAULT '',
+      message TEXT DEFAULT '',
+      appointment_date TEXT DEFAULT '',
+      appointment_time TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'new',
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE,
+      FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS wallet_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      invoice_code TEXT UNIQUE NOT NULL,
+      user_id INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      method TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      discount INTEGER NOT NULL DEFAULT 0,
+      promo_code TEXT DEFAULT '',
+      description TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'completed',
+      reconciled INTEGER NOT NULL DEFAULT 1,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS pricing_plans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL,
+      name TEXT NOT NULL,
+      category TEXT NOT NULL,
+      price INTEGER NOT NULL,
+      duration_days INTEGER NOT NULL,
+      description TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS promo_codes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT UNIQUE NOT NULL,
+      discount_percent INTEGER NOT NULL,
+      max_discount INTEGER NOT NULL DEFAULT 500000,
+      usage_limit INTEGER NOT NULL DEFAULT 100,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      expires_at INTEGER NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS reports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL,
+      reporter_name TEXT NOT NULL,
+      reporter_email TEXT DEFAULT '',
+      reason TEXT NOT NULL,
+      details TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open',
+      resolution_note TEXT DEFAULT '',
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (property_id) REFERENCES properties(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS news_articles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      category TEXT NOT NULL,
+      summary TEXT NOT NULL,
+      content TEXT NOT NULL,
+      cover_image TEXT NOT NULL,
+      author TEXT NOT NULL,
+      views INTEGER NOT NULL DEFAULT 0,
+      published_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS banners (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      subtitle TEXT NOT NULL,
+      badge TEXT NOT NULL,
+      target_url TEXT NOT NULL,
+      is_active INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE IF NOT EXISTS seo_config (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      site_title TEXT NOT NULL,
+      meta_description TEXT NOT NULL,
+      meta_keywords TEXT NOT NULL,
+      canonical_url TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER DEFAULT NULL,
+      user_email TEXT DEFAULT 'anonymous',
+      user_role TEXT DEFAULT 'guest',
+      action TEXT NOT NULL,
+      resource TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'INFO',
+      ip_address TEXT NOT NULL,
+      user_agent TEXT DEFAULT '',
+      details TEXT DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS security_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      ip_address TEXT NOT NULL,
+      method TEXT NOT NULL,
+      path TEXT NOT NULL,
+      rule_matched TEXT NOT NULL,
+      payload_sample TEXT DEFAULT '',
+      action_taken TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS blocked_ips (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ip_address TEXT UNIQUE NOT NULL,
+      reason TEXT NOT NULL,
+      expires_at INTEGER DEFAULT NULL,
+      created_by TEXT NOT NULL DEFAULT 'system',
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS security_incidents (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reporter_name TEXT NOT NULL,
+      reporter_email TEXT NOT NULL,
+      incident_type TEXT NOT NULL,
+      severity TEXT NOT NULL,
+      description TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      category TEXT NOT NULL DEFAULT 'system',
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      link_view TEXT DEFAULT '',
+      link_tab TEXT DEFAULT '',
+      is_read INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS lead_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lead_id INTEGER NOT NULL,
+      sender_id INTEGER DEFAULT NULL,
+      sender_name TEXT NOT NULL,
+      sender_role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE
+    );
+  `);
+
+  const userCount = dbInstance.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+  if (userCount === 0) {
+    seedInitialData(dbInstance);
+  } else {
+    // Backfill notifications for existing unread leads if notifications table was just created
+    const notifCount = dbInstance.prepare('SELECT COUNT(*) AS c FROM notifications').get().c;
+    if (notifCount === 0) {
+      const openLeads = dbInstance.prepare(`
+        SELECT l.*, p.code AS property_code, p.title AS property_title
+        FROM leads l JOIN properties p ON p.id = l.property_id
+        WHERE l.status = 'new'
+        ORDER BY l.created_at DESC
+      `).all();
+      const insNotif = dbInstance.prepare(`
+        INSERT INTO notifications (user_id, category, title, body, link_view, link_tab, is_read, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+      `);
+      for (const l of openLeads) {
+        const isAppt = l.lead_type === 'appointment';
+        insNotif.run(
+          l.seller_id,
+          isAppt ? 'appointment' : 'inquiry',
+          isAppt ? `📅 Lịch hẹn xem nhà mới — ${l.property_code}` : `💬 Tin nhắn tư vấn mới — ${l.property_code}`,
+          `${l.customer_name} (${l.customer_phone})${isAppt && l.appointment_date ? ` hẹn xem ngày ${l.appointment_date} ${l.appointment_time}` : ''}: ${l.message || l.property_title}`,
+          'agent',
+          'leads',
+          l.created_at
+        );
+      }
+    }
+  }
+  return dbInstance;
+}
+
+function createNotification({ userId, category = 'system', title, body, linkView = '', linkTab = '' }) {
+  if (!userId) return null;
+  try {
+    const db = getDb();
+    const info = db.prepare(`
+      INSERT INTO notifications (user_id, category, title, body, link_view, link_tab, is_read, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+    `).run(userId, category, String(title).slice(0, 180), String(body).slice(0, 600), linkView, linkTab, Date.now());
+    return info.lastInsertRowid;
+  } catch (err) {
+    console.error('[Notification] Insert error:', err.message);
+    return null;
+  }
+}
+
+const IMG = {
+  duplexHotay: '/images/properties/duplex-hotay.jpg',
+  villaThaoDien: '/images/properties/villa-thaodien.jpg',
+  townhouseCauGiay: '/images/properties/townhouse-caugiay.jpg',
+  aptScandinavian: '/images/properties/apt-scandinavian.jpg',
+  coastalDanang: '/images/properties/coastal-danang.jpg',
+  shophouseQ1: '/images/properties/shophouse-q1.jpg',
+  penthouseRiver: '/images/properties/penthouse-river.jpg',
+  villaDalat: '/images/properties/villa-dalat.jpg',
+  kitchen: '/images/properties/interior-kitchen.jpg',
+  bedroom: '/images/properties/interior-bedroom.jpg',
+  villaNhaTrang: '/images/properties/villa-nhatrang.jpg',
+  townhouseVinhomes: '/images/properties/townhouse-vinhomes.jpg',
+  aptStudio: '/images/properties/apt-studio.jpg',
+  landGreen: '/images/properties/land-green.jpg'
+};
+
+function seedInitialData(db) {
+  const now = Date.now();
+  const day = 86400000;
+
+  const users = [
+    {
+      email: 'admin@safeland.vn',
+      full_name: 'Nguyễn Minh Quân (Admin)',
+      phone: '0901000111',
+      password: 'Admin@SafeLand2026!',
+      role: 'admin',
+      wallet: 0,
+      plan: 'enterprise',
+      ekyc: 'verified',
+      cccd: '001095001122',
+      mfa: 1,
+      mfa_secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'
+    },
+    {
+      email: 'mod@safeland.vn',
+      full_name: 'Trần Thu Hà (Kiểm duyệt)',
+      phone: '0901000222',
+      password: 'Mod@SafeLand2026!',
+      role: 'moderator',
+      wallet: 0,
+      plan: 'staff',
+      ekyc: 'verified',
+      cccd: '001196002233',
+      mfa: 1,
+      mfa_secret: 'KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU'
+    },
+    {
+      email: 'ketoan@safeland.vn',
+      full_name: 'Lê Hoàng Nam (Kế toán)',
+      phone: '0901000333',
+      password: 'Ketoan@SafeLand2026!',
+      role: 'accountant',
+      wallet: 0,
+      plan: 'staff',
+      ekyc: 'verified',
+      cccd: '001094003344',
+      mfa: 1,
+      mfa_secret: 'MFRGGZDFMZTWQ2LKMFRGGZDFMZTWQ2LK'
+    },
+    {
+      email: 'moigioi@safeland.vn',
+      full_name: 'Phạm Gia Huy (Môi giới Pro)',
+      phone: '0988668899',
+      password: 'Agent@SafeLand2026!',
+      role: 'agent',
+      wallet: 15500000,
+      plan: 'pro_agent',
+      ekyc: 'verified',
+      cccd: '079092008899',
+      mfa: 0,
+      mfa_secret: ''
+    },
+    {
+      email: 'moigioi2@safeland.vn',
+      full_name: 'Đặng Khánh Linh (Chuyên viên BĐS)',
+      phone: '0977554433',
+      password: 'Agent2@SafeLand2026!',
+      role: 'agent',
+      wallet: 4200000,
+      plan: 'starter',
+      ekyc: 'pending',
+      cccd: '048195007766',
+      mfa: 0,
+      mfa_secret: ''
+    },
+    {
+      email: 'khachhang@safeland.vn',
+      full_name: 'Vũ Anh Tuấn (Khách hàng)',
+      phone: '0912345678',
+      password: 'Khach@SafeLand2026!',
+      role: 'customer',
+      wallet: 1000000,
+      plan: 'free',
+      ekyc: 'none',
+      cccd: '',
+      mfa: 0,
+      mfa_secret: ''
+    }
+  ];
+
+  const insUser = db.prepare(`
+    INSERT INTO users (email, full_name, phone, password_hash, role, wallet_balance, membership_plan,
+      ekyc_status, ekyc_cccd, mfa_enabled, mfa_secret, password_changed_at, last_access_review_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insPwdHist = db.prepare('INSERT INTO password_history (user_id, password_hash, created_at) VALUES (?, ?, ?)');
+
+  for (const u of users) {
+    const hash = hashPasswordSync(u.password);
+    const info = insUser.run(
+      u.email, u.full_name, u.phone, hash, u.role, u.wallet, u.plan,
+      u.ekyc, u.cccd, u.mfa, u.mfa_secret, now - 10 * day, now - 5 * day, now - 45 * day
+    );
+    insPwdHist.run(info.lastInsertRowid, hash, now - 10 * day);
+  }
+
+  // Administrative Locations across 7 major Vietnamese cities/provinces
+  const locations = [
+    ['Hà Nội', 'Cầu Giấy', 'Dịch Vọng Hậu', 21.0315, 105.7829],
+    ['Hà Nội', 'Tây Hồ', 'Quảng An', 21.0648, 105.8226],
+    ['Hà Nội', 'Nam Từ Liêm', 'Mỹ Đình 1', 21.0245, 105.7642],
+    ['Hà Nội', 'Long Biên', 'Việt Hưng', 21.0598, 105.9082],
+    ['Hà Nội', 'Ba Đình', 'Liễu Giai', 21.0342, 105.8141],
+    ['Hà Nội', 'Gia Lâm', 'Đa Tốn', 20.9965, 105.9432],
+    ['TP. Hồ Chí Minh', 'TP. Thủ Đức', 'Thảo Điền', 10.8038, 106.7335],
+    ['TP. Hồ Chí Minh', 'TP. Thủ Đức', 'An Phú', 10.7995, 106.7485],
+    ['TP. Hồ Chí Minh', 'Quận 7', 'Tân Phú', 10.7295, 106.7219],
+    ['TP. Hồ Chí Minh', 'Quận 1', 'Bến Nghé', 10.7798, 106.7019],
+    ['TP. Hồ Chí Minh', 'Bình Thạnh', 'Phường 22', 10.7950, 106.7218],
+    ['TP. Hồ Chí Minh', 'Quận 3', 'Võ Thị Sáu', 10.7845, 106.6889],
+    ['Đà Nẵng', 'Sơn Trà', 'An Hải Bắc', 16.0715, 108.2345],
+    ['Đà Nẵng', 'Ngũ Hành Sơn', 'Mỹ An', 16.0504, 108.2465],
+    ['Đà Nẵng', 'Hải Châu', 'Thạch Thang', 16.0772, 108.2215],
+    ['Lâm Đồng', 'TP. Đà Lạt', 'Phường 10', 11.9362, 108.4581],
+    ['Khánh Hòa', 'TP. Nha Trang', 'Lộc Thọ', 12.2388, 109.1967],
+    ['Hải Phòng', 'Hồng Bàng', 'Thượng Lý', 20.8655, 106.6632],
+    ['Bình Dương', 'TP. Thuận An', 'Lái Thiêu', 10.9084, 106.7012]
+  ];
+  const insLoc = db.prepare('INSERT INTO locations (province, district, ward, lat, lng) VALUES (?, ?, ?, ?, ?)');
+  for (const loc of locations) insLoc.run(...loc);
+
+  // Projects (4 major reviewed projects with real photos)
+  const projects = [
+    [
+      'Vinhomes Smart Sanctuary Tây Hồ',
+      'Vingroup',
+      'Hà Nội',
+      'Tây Hồ',
+      '85 - 135 triệu/m²',
+      '18.5 ha • 6 tòa tháp căn hộ & 80 biệt thự ven hồ',
+      'Đang bàn giao',
+      4.9,
+      'Vị trí kim cương view trực diện Hồ Tây, hạ tầng đồng bộ, hệ thống an ninh đa lớp chuẩn quốc tế, tiềm năng tăng giá bền vững.',
+      IMG.duplexHotay,
+      21.0652, 105.8235
+    ],
+    [
+      'The Global Riverside Thảo Điền',
+      'Masterise Homes',
+      'TP. Hồ Chí Minh',
+      'TP. Thủ Đức',
+      '105 - 155 triệu/m²',
+      '12.2 ha • 4 tháp hạng sang ven sông Sài Gòn',
+      'Mở bán giai đoạn 2',
+      4.9,
+      'Không gian sống chuẩn resort ngay trung tâm Thảo Điền, kết nối tuyến Metro số 1 chỉ 5 phút đi bộ, pháp lý minh bạch.',
+      IMG.penthouseRiver,
+      10.8045, 106.7340
+    ],
+    [
+      'Sun Marina Peninsula Đà Nẵng',
+      'Sun Group',
+      'Đà Nẵng',
+      'Sơn Trà',
+      '65 - 95 triệu/m²',
+      '9.8 ha • Tổ hợp căn hộ biển & Shophouse',
+      'Đang thi công',
+      4.7,
+      'Tầm nhìn kép hướng sông Hàn và biển Mỹ Khê, thiết kế hiện đại, tỷ suất khai thác cho thuê du lịch đạt 8-10%/năm.',
+      IMG.coastalDanang,
+      16.0720, 108.2360
+    ],
+    [
+      'Pine Crest Sanctuary Đà Lạt',
+      'Ecopark Highland',
+      'Lâm Đồng',
+      'TP. Đà Lạt',
+      '48 - 72 triệu/m²',
+      '15.4 ha • 65 biệt thự đồi thông phong cách Đông Dương',
+      'Sẵn sàng bàn giao',
+      4.8,
+      'Bao bọc bởi rừng thông nguyên sinh, thiết kế Indochine tinh tế, sổ đỏ sở hữu lâu dài, lý tưởng nghỉ dưỡng và đầu tư dòng tiền.',
+      IMG.villaDalat,
+      11.9365, 108.4590
+    ]
+  ];
+  const insProj = db.prepare(`
+    INSERT INTO projects (name, developer, province, district, price_range, scale, status, rating, review_summary, cover_image, lat, lng, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  for (const p of projects) insProj.run(...p, now - 20 * day);
+
+  // 24 Realistic Vietnamese Real Estate Listings (22 approved + 2 pending moderation)
+  const props = [
+    {
+      code: 'SL-HN001', seller_id: 4,
+      title: 'Căn hộ Duplex 3PN view trọn Hồ Tây, full nội thất Ý nhập khẩu',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'Hà Nội', district: 'Tây Hồ', ward: 'Quảng An',
+      address: 'Số 88 Quảng An, Tây Hồ, Hà Nội',
+      price: 12800000000, area: 145, bedrooms: 3, bathrooms: 3, floors: 18,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn hộ Duplex thông tầng đẳng cấp với ban công rộng 18m² ngắm toàn cảnh Hồ Tây. Trang bị Smarthome, điều hòa trung tâm Daikin, bếp Bosch. Tòa nhà có bể bơi 4 mùa, gym chuẩn 5 sao và hầm gửi xe định danh.',
+      images: [IMG.duplexHotay, IMG.kitchen, IMG.bedroom],
+      video_url: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      vr360_theme: 'luxury-living',
+      lat: 21.0648, lng: 105.8226,
+      amenities: ['Bể bơi 4 mùa', 'An ninh 24/7', 'SmartHome', 'Hầm đỗ xe', 'Gym & Spa'],
+      nearby: [
+        { type: 'Trường học', name: 'Trường Quốc tế UNIS Hà Nội', distance: '1.8 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Đa khoa Thu Cúc', distance: '1.2 km' },
+        { type: 'Siêu thị', name: 'Lotte Mall West Lake', distance: '2.1 km' },
+        { type: 'Giao thông', name: 'Đường Võ Chí Công ra Nội Bài', distance: '0.9 km' }
+      ],
+      tier: 'featured', sale_status: 'available', mod: 'approved', views: 1284, clicks: 94, saves: 67
+    },
+    {
+      code: 'SL-HCM002', seller_id: 4,
+      title: 'Biệt thự đơn lập sân vườn Thảo Điền, hồ bơi riêng 320m²',
+      transaction_type: 'buy', property_type: 'Biệt thự',
+      province: 'TP. Hồ Chí Minh', district: 'TP. Thủ Đức', ward: 'Thảo Điền',
+      address: 'Đường Nguyễn Văn Hưởng, Thảo Điền, TP. Thủ Đức',
+      price: 46500000000, area: 320, bedrooms: 5, bathrooms: 5, floors: 3,
+      direction: 'Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Biệt thự đơn lập khu compound an ninh tuyệt đối 24/7. Khuôn viên sân vườn nhiệt đới, hồ bơi muối khoáng riêng, gara 3 ô tô. Chỉ cách tuyến Metro Bến Thành - Suối Tiên 600m.',
+      images: [IMG.villaThaoDien, IMG.kitchen, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'villa-garden',
+      lat: 10.8038, lng: 106.7335,
+      amenities: ['Hồ bơi riêng', 'Sân vườn', 'Gara 3 ô tô', 'Compound 24/7', 'Phòng rượu'],
+      nearby: [
+        { type: 'Trường học', name: 'British International School (BIS)', distance: '0.5 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Quốc tế Mỹ (AIH)', distance: '1.4 km' },
+        { type: 'Siêu thị', name: 'Vincom Mega Mall Thảo Điền', distance: '0.8 km' },
+        { type: 'Giao thông', name: 'Ga Metro Thảo Điền (Tuyến số 1)', distance: '0.6 km' }
+      ],
+      tier: 'featured', sale_status: 'available', mod: 'approved', views: 1120, clicks: 86, saves: 59
+    },
+    {
+      code: 'SL-DN003', seller_id: 4,
+      title: 'Đất nền ven biển Mỹ Khê - Sơn Trà 120m², đường 10.5m xây khách sạn',
+      transaction_type: 'buy', property_type: 'Đất nền',
+      province: 'Đà Nẵng', district: 'Sơn Trà', ward: 'An Hải Bắc',
+      address: 'Đường Morrison, An Hải Bắc, Sơn Trà, Đà Nẵng',
+      price: 9600000000, area: 120, bedrooms: 0, bathrooms: 0, floors: 0,
+      direction: 'Đông Bắc', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Lô đất vuông vức ngang 6m x 20m cách bãi biển Mỹ Khê chỉ 350m. Khu vực tập trung khách sạn boutique và căn hộ du lịch cao cấp. Sổ đỏ chính chủ sang tên ngay.',
+      images: [IMG.coastalDanang, IMG.landGreen],
+      video_url: '',
+      vr360_theme: 'coastal-view',
+      lat: 16.0715, lng: 108.2345,
+      amenities: ['Đường 10.5m', 'Vỉa hè 5m', 'Cách biển 350m', 'Xây tối đa 9 tầng'],
+      nearby: [
+        { type: 'Trường học', name: 'Trường THCS Phạm Ngọc Thạch', distance: '0.6 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện 199 Bộ Công An', distance: '0.9 km' },
+        { type: 'Siêu thị', name: 'Vincom Plaza Ngô Quyền', distance: '1.1 km' },
+        { type: 'Giao thông', name: 'Cầu Sông Hàn & Cầu Rồng', distance: '1.3 km' }
+      ],
+      tier: 'featured', sale_status: 'available', mod: 'approved', views: 945, clicks: 72, saves: 44
+    },
+    {
+      code: 'SL-HN004', seller_id: 4,
+      title: 'Nhà phố mặt tiền 6m Cầu Giấy, thang máy kính, kinh doanh sầm uất',
+      transaction_type: 'buy', property_type: 'Nhà phố',
+      province: 'Hà Nội', district: 'Cầu Giấy', ward: 'Dịch Vọng Hậu',
+      address: 'Phố Duy Tân, Dịch Vọng Hậu, Cầu Giấy, Hà Nội',
+      price: 21500000000, area: 85, bedrooms: 6, bathrooms: 6, floors: 6,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Nhà phố phân lô vỉa hè rộng 4m, vị trí trung tâm phố văn phòng công nghệ Duy Tân. Thiết kế 6 tầng thông sàn kết hợp ở và cho thuê văn phòng, dòng tiền ổn định 85 triệu/tháng.',
+      images: [IMG.townhouseCauGiay, IMG.kitchen, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'modern-office',
+      lat: 21.0315, lng: 105.7829,
+      amenities: ['Thang máy kính', 'Vỉa hè rộng', 'PCCC tiêu chuẩn', 'Điều hòa âm trần'],
+      nearby: [
+        { type: 'Trường học', name: 'Đại học Quốc gia Hà Nội', distance: '0.7 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện 19-8 Bộ Công An', distance: '1.1 km' },
+        { type: 'Siêu thị', name: 'WinMart Duy Tân', distance: '0.2 km' },
+        { type: 'Giao thông', name: 'Vành đai 3 & Bến xe Mỹ Đình', distance: '0.8 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 792, clicks: 61, saves: 39
+    },
+    {
+      code: 'SL-HCM005', seller_id: 5,
+      title: 'Shophouse mặt tiền Bến Nghé Quận 1, cho thuê làm Showroom/Cafe',
+      transaction_type: 'rent', property_type: 'Shophouse',
+      province: 'TP. Hồ Chí Minh', district: 'Quận 1', ward: 'Bến Nghé',
+      address: 'Đường Lý Tự Trọng, Bến Nghé, Quận 1, TP.HCM',
+      price: 95000000, area: 160, bedrooms: 1, bathrooms: 3, floors: 2,
+      direction: 'Tây Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Mặt bằng thương mại cao cấp 1 trệt 1 lầu ngay lõi trung tâm Quận 1, lưu lượng khách du lịch và nhân viên văn phòng cực lớn. Hỗ trợ thời gian sửa chữa miễn phí 30 ngày.',
+      images: [IMG.shophouseQ1, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'modern-office',
+      lat: 10.7798, lng: 106.7019,
+      amenities: ['Mặt tiền 8m', 'Điện 3 pha', 'Hệ thống PCCC', 'Bãi giữ xe kế bên'],
+      nearby: [
+        { type: 'Trường học', name: 'Trường THPT Trần Đại Nghĩa', distance: '0.3 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Nhi Đồng 2', distance: '0.5 km' },
+        { type: 'Siêu thị', name: 'Vincom Center Đồng Khởi', distance: '0.2 km' },
+        { type: 'Giao thông', name: 'Ga Metro Nhà hát Thành phố', distance: '0.4 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 683, clicks: 54, saves: 31
+    },
+    {
+      code: 'SL-HCM006', seller_id: 4,
+      title: 'Penthouse 4PN view trực diện Sông Sài Gòn & Landmark 81, 215m²',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh', district: 'Bình Thạnh', ward: 'Phường 22',
+      address: '208 Nguyễn Hữu Cảnh, Phường 22, Bình Thạnh, TP.HCM',
+      price: 29800000000, area: 215, bedrooms: 4, bathrooms: 4, floors: 39,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Penthouse độc bản tầng cao với tầm nhìn 270 độ sông Sài Gòn và trung tâm Quận 1. Trần cao 4.2m, nội thất gỗ óc chó và đá Marble nhập khẩu, thang máy sảnh riêng.',
+      images: [IMG.penthouseRiver, IMG.kitchen, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'luxury-living',
+      lat: 10.7950, lng: 106.7218,
+      amenities: ['Sảnh thang máy riêng', 'Công viên 14ha', 'Bệnh viện Vinmec', 'Bến du thuyền'],
+      nearby: [
+        { type: 'Bệnh viện', name: 'Bệnh viện Quốc tế Vinmec', distance: '0.2 km' },
+        { type: 'Siêu thị', name: 'Vincom Landmark 81', distance: '0.1 km' },
+        { type: 'Trường học', name: 'Vinschool Central Park', distance: '0.3 km' },
+        { type: 'Giao thông', name: 'Ga Metro Tân Cảng', distance: '0.5 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 874, clicks: 68, saves: 51
+    },
+    {
+      code: 'SL-DL007', seller_id: 4,
+      title: 'Biệt thự đồi thông Indochine Đà Lạt 280m², sân vườn hoa cẩm tú cầu',
+      transaction_type: 'buy', property_type: 'Biệt thự',
+      province: 'Lâm Đồng', district: 'TP. Đà Lạt', ward: 'Phường 10',
+      address: 'Đường Khe Sanh, Phường 10, TP. Đà Lạt, Lâm Đồng',
+      price: 18500000000, area: 280, bedrooms: 4, bathrooms: 4, floors: 2,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Biệt thự nghỉ dưỡng view thung lũng rừng thông tuyệt đẹp, thiết kế kiến trúc Đông Dương tinh tế với lò sưởi gỗ tự nhiên, hiên kính ngắm bình minh và vườn hoa rộng 120m².',
+      images: [IMG.villaDalat, IMG.bedroom, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'villa-garden',
+      lat: 11.9362, lng: 108.4581,
+      amenities: ['View đồi thông', 'Sân vườn 120m²', 'Lò sưởi gỗ', 'Sổ đỏ thổ cư 100%'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Quảng trường Lâm Viên & GO! Đà Lạt', distance: '2.1 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Đa khoa Lâm Đồng', distance: '3.2 km' },
+        { type: 'Giao thông', name: 'Đèo Mimosa đi sân bay Liên Khương', distance: '1.5 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 721, clicks: 59, saves: 48
+    },
+    {
+      code: 'SL-NT008', seller_id: 4,
+      title: 'Biệt thự biển Hồ bơi vô cực Vịnh Nha Trang, sổ đỏ sở hữu lâu dài',
+      transaction_type: 'buy', property_type: 'Biệt thự',
+      province: 'Khánh Hòa', district: 'TP. Nha Trang', ward: 'Lộc Thọ',
+      address: 'Đường Trần Phú nối dài, Lộc Thọ, TP. Nha Trang',
+      price: 34200000000, area: 265, bedrooms: 4, bathrooms: 5, floors: 2,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Biệt thự nghỉ dưỡng mặt tiền biển với hồ bơi vô cực tràn bờ nhìn thẳng ra Vịnh Nha Trang. Khai thác cho thuê du lịch cao cấp đạt 250 triệu/tháng vào mùa cao điểm.',
+      images: [IMG.villaNhaTrang, IMG.bedroom, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'coastal-view',
+      lat: 12.2388, lng: 109.1967,
+      amenities: ['Hồ bơi vô cực', 'Bãi tắm riêng', 'Quản lý vận hành 5*', 'Sổ đỏ lâu dài'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Vincom Plaza Trần Phú', distance: '1.8 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Quốc tế Vinmec Nha Trang', distance: '2.4 km' },
+        { type: 'Giao thông', name: 'Bến du thuyền Ana Marina', distance: '4.5 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'approved', views: 645, clicks: 49, saves: 41
+    },
+    {
+      code: 'SL-HCM009', seller_id: 5,
+      title: 'Cho thuê Căn hộ 2PN Phú Mỹ Hưng Quận 7, nội thất tối giản Bắc Âu',
+      transaction_type: 'rent', property_type: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh', district: 'Quận 7', ward: 'Tân Phú',
+      address: 'Đường Nguyễn Lương Bằng, Tân Phú, Quận 7, TP.HCM',
+      price: 22000000, area: 78, bedrooms: 2, bathrooms: 2, floors: 12,
+      direction: 'Đông Nam', legal_status: 'Hợp đồng mua bán',
+      description: 'Căn hộ mới bàn giao, thiết kế phong cách Scandinavian ấm cúng, đầy đủ máy rửa bát, máy giặt sấy, smart TV 65 inch. Xách vali vào ở ngay, miễn phí quản lý năm đầu.',
+      images: [IMG.aptScandinavian, IMG.kitchen, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 10.7295, lng: 106.7219,
+      amenities: ['Công viên nội khu', 'Hồ bơi tràn bờ', 'Thẻ từ thang máy', 'Khu BBQ'],
+      nearby: [
+        { type: 'Trường học', name: 'Trường Quốc tế Nam Sài Gòn (SSIS)', distance: '0.9 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện FV Pháp Việt', distance: '0.6 km' },
+        { type: 'Siêu thị', name: 'Crescent Mall Quận 7', distance: '0.7 km' },
+        { type: 'Giao thông', name: 'Đại lộ Nguyễn Văn Linh', distance: '0.4 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 516, clicks: 48, saves: 29
+    },
+    {
+      code: 'SL-HN010', seller_id: 4,
+      title: 'Liền kề Tân Cổ Điển Vinhomes Riverside Long Biên 110m², đường 15m',
+      transaction_type: 'buy', property_type: 'Nhà phố',
+      province: 'Hà Nội', district: 'Long Biên', ward: 'Việt Hưng',
+      address: 'KĐT Vinhomes Riverside, Việt Hưng, Long Biên, Hà Nội',
+      price: 24900000000, area: 110, bedrooms: 4, bathrooms: 5, floors: 4,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Nhà liền kề kiến trúc Tân Cổ Điển châu Âu, mặt tiền 6m, trước nhà công viên cây xanh và sông đào điều hòa. Khu dân cư văn minh, an ninh 3 lớp chốt trực 24/7.',
+      images: [IMG.townhouseVinhomes, IMG.kitchen, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'luxury-living',
+      lat: 21.0598, lng: 105.9082,
+      amenities: ['An ninh 3 lớp', 'Công viên khủng long', 'Trường BIS Hà Nội', 'TTTM Vincom'],
+      nearby: [
+        { type: 'Trường học', name: 'Trường Quốc tế BIS Long Biên', distance: '0.6 km' },
+        { type: 'Siêu thị', name: 'Vincom Plaza Long Biên', distance: '0.9 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Đa khoa Tâm Anh', distance: '2.8 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 590, clicks: 44, saves: 33
+    },
+    {
+      code: 'SL-HN011', seller_id: 4,
+      title: 'Căn hộ 3PN góc Mỹ Đình 1, ban công Đông Nam nhìn ra Công viên',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'Hà Nội', district: 'Nam Từ Liêm', ward: 'Mỹ Đình 1',
+      address: 'Đường Hàm Nghi, Mỹ Đình 1, Nam Từ Liêm, Hà Nội',
+      price: 6450000000, area: 108, bedrooms: 3, bathrooms: 2, floors: 15,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn góc 2 mặt thoáng tất cả các phòng đều đón ánh sáng tự nhiên. Chủ nhà để lại toàn bộ nội thất gỗ óc chó cao cấp. Phù hợp gia đình trẻ cần gần trường học chất lượng cao.',
+      images: [IMG.bedroom, IMG.kitchen, IMG.aptScandinavian],
+      video_url: '',
+      vr360_theme: 'luxury-living',
+      lat: 21.0245, lng: 105.7642,
+      amenities: ['Công viên 14ha', 'Trường liên cấp', 'Bể bơi ngoài trời', 'Sân Pickleball'],
+      nearby: [
+        { type: 'Trường học', name: 'Trường Liên cấp Đoàn Thị Điểm', distance: '0.4 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Hồng Ngọc Mỹ Đình', distance: '1.3 km' },
+        { type: 'Siêu thị', name: 'Vincom Plaza Skylake', distance: '1.5 km' }
+      ],
+      tier: 'standard', sale_status: 'deposited', mod: 'approved', views: 412, clicks: 33, saves: 22
+    },
+    {
+      code: 'SL-HCM012', seller_id: 5,
+      title: 'Cho thuê Căn hộ Studio thông minh Quận 3, đầy đủ nội thất cao cấp',
+      transaction_type: 'rent', property_type: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh', district: 'Quận 3', ward: 'Võ Thị Sáu',
+      address: 'Đường Nam Kỳ Khởi Nghĩa, Võ Thị Sáu, Quận 3, TP.HCM',
+      price: 13500000, area: 42, bedrooms: 1, bathrooms: 1, floors: 9,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn hộ Studio phong cách Boutique dành cho chuyên gia và nhân sự công nghệ, có bàn làm việc chuẩn ergonomic, cửa khóa vân tay, ban công thoáng và dịch vụ dọn phòng 2 lần/tuần.',
+      images: [IMG.aptStudio, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 10.7845, lng: 106.6889,
+      amenities: ['Khóa vân tay', 'Dọn phòng 2 lần/tuần', 'Wi-Fi tốc độ cao', 'Hầm xe miễn phí'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Co.opmart Nguyễn Đình Chiểu', distance: '0.4 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Da Liễu TP.HCM', distance: '0.7 km' },
+        { type: 'Giao thông', name: 'Trục sân bay Tân Sơn Nhất', distance: '0.2 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 468, clicks: 52, saves: 34
+    },
+    {
+      code: 'SL-HN013', seller_id: 4,
+      title: 'Đất nền Khu đô thị Xanh Gia Lâm 100m², mặt tiền 5m đối diện hồ điều hòa',
+      transaction_type: 'buy', property_type: 'Đất nền',
+      province: 'Hà Nội', district: 'Gia Lâm', ward: 'Đa Tốn',
+      address: 'KĐT sinh thái Đa Tốn, Gia Lâm, Hà Nội',
+      price: 6800000000, area: 100, bedrooms: 0, bathrooms: 0, floors: 0,
+      direction: 'Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Lô đất đấu giá hạ tầng đồng bộ, điện nước ngầm, vỉa hè lát đá rộng 4m nhìn trực diện công viên hồ điều hòa. Kết nối nhanh cao tốc Hà Nội - Hải Phòng chỉ 3 phút.',
+      images: [IMG.landGreen, IMG.townhouseVinhomes],
+      video_url: '',
+      vr360_theme: 'villa-garden',
+      lat: 20.9965, lng: 105.9432,
+      amenities: ['Điện nước ngầm', 'Đối diện hồ điều hòa', 'Sổ đỏ thổ cư', 'Đường nhựa 13m'],
+      nearby: [
+        { type: 'Trường học', name: 'Đại học VinUni', distance: '1.5 km' },
+        { type: 'Siêu thị', name: 'Vincom Mega Mall Ocean Park', distance: '1.8 km' },
+        { type: 'Giao thông', name: 'Cao tốc Hà Nội - Hải Phòng', distance: '1.2 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 530, clicks: 41, saves: 27
+    },
+    {
+      code: 'SL-DN014', seller_id: 5,
+      title: 'Cho thuê Villa nghỉ dưỡng Mỹ An 4PN có hồ bơi gần biển Mỹ Khê',
+      transaction_type: 'rent', property_type: 'Biệt thự',
+      province: 'Đà Nẵng', district: 'Ngũ Hành Sơn', ward: 'Mỹ An',
+      address: 'Khu phố Tây An Thượng, Mỹ An, Ngũ Hành Sơn, Đà Nẵng',
+      price: 45000000, area: 240, bedrooms: 4, bathrooms: 4, floors: 2,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Biệt thự nghỉ dưỡng phong cách hiện đại tại trung tâm khu phố Tây An Thượng, đầy đủ tiện nghi cao cấp, hồ bơi ngoài trời, sân BBQ. Hợp đồng dài hạn linh hoạt.',
+      images: [IMG.villaThaoDien, IMG.bedroom, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'villa-garden',
+      lat: 16.0504, lng: 108.2465,
+      amenities: ['Hồ bơi riêng', 'Sân BBQ', 'Khu phố Tây', 'Wi-Fi tốc độ cao'],
+      nearby: [
+        { type: 'Trường học', name: 'Đại học Kinh tế Đà Nẵng', distance: '0.8 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Phụ sản - Nhi Đà Nẵng', distance: '1.9 km' },
+        { type: 'Giao thông', name: 'Bãi biển Mỹ Khê', distance: '0.4 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 340, clicks: 27, saves: 18
+    },
+    {
+      code: 'SL-HN015', seller_id: 4,
+      title: 'Cho thuê Căn hộ cao cấp 3PN Ba Đình view Lotte Center, full đồ châu Âu',
+      transaction_type: 'rent', property_type: 'Căn hộ',
+      province: 'Hà Nội', district: 'Ba Đình', ward: 'Liễu Giai',
+      address: '29 Liễu Giai, Ba Đình, Hà Nội',
+      price: 38000000, area: 118, bedrooms: 3, bathrooms: 2, floors: 26,
+      direction: 'Tây Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn hộ hạng sang ngay trung tâm ngoại giao đoàn Ba Đình, phù hợp chuyên gia Nhật Bản/Hàn Quốc. Đầy đủ máy lọc không khí, bồn tắm nằm, bể bơi bốn mùa và siêu thị ngay khối đế.',
+      images: [IMG.kitchen, IMG.duplexHotay, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'luxury-living',
+      lat: 21.0342, lng: 105.8141,
+      amenities: ['Bể bơi 4 mùa', 'TTTM khối đế', 'Lễ tân 24/7', 'Phòng Gym chuẩn 5*'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Lotte Center Hà Nội', distance: '0.2 km' },
+        { type: 'Trường học', name: 'Trường Quốc tế Singapore', distance: '0.5 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Quân y 354', distance: '0.9 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 482, clicks: 39, saves: 25
+    },
+    {
+      code: 'SL-HCM016', seller_id: 4,
+      title: 'Căn hộ 2PN An Phú Thủ Đức cách ga Metro 300m, sổ hồng sẵn sàng',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh', district: 'TP. Thủ Đức', ward: 'An Phú',
+      address: 'Xa lộ Hà Nội, An Phú, TP. Thủ Đức, TP.HCM',
+      price: 5400000000, area: 76, bedrooms: 2, bathrooms: 2, floors: 19,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn hộ tầng trung thoáng mát, không bị chắn view, bàn giao bếp đảo đá marble và toàn bộ tủ gỗ An Cường. Kết nối trung tâm Quận 1 chỉ 12 phút qua tuyến Metro số 1.',
+      images: [IMG.aptScandinavian, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 10.7995, lng: 106.7485,
+      amenities: ['Hồ bơi Olympic', 'Sân Tennis', 'Gần ga Metro', 'Công viên ven sông'],
+      nearby: [
+        { type: 'Giao thông', name: 'Ga Metro An Phú', distance: '0.3 km' },
+        { type: 'Siêu thị', name: 'Estella Place & Mega Market', distance: '0.5 km' },
+        { type: 'Trường học', name: 'Trường Quốc tế Úc (AIS)', distance: '1.1 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 445, clicks: 36, saves: 24
+    },
+    {
+      code: 'SL-HP017', seller_id: 4,
+      title: 'Shophouse thương mại 5 tầng Vinhomes Imperia Hải Phòng, mặt đường lớn',
+      transaction_type: 'buy', property_type: 'Shophouse',
+      province: 'Hải Phòng', district: 'Hồng Bàng', ward: 'Thượng Lý',
+      address: 'KĐT Vinhomes Imperia, Thượng Lý, Hồng Bàng, Hải Phòng',
+      price: 16800000000, area: 105, bedrooms: 4, bathrooms: 5, floors: 5,
+      direction: 'Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn Shophouse góc 2 mặt thoáng ngay trục đại lộ chính khu đô thị đẳng cấp nhất Hải Phòng. Đang có hợp đồng thuê ngân hàng 45 triệu/tháng, pháp lý sổ đỏ trao tay.',
+      images: [IMG.shophouseQ1, IMG.townhouseVinhomes],
+      video_url: '',
+      vr360_theme: 'modern-office',
+      lat: 20.8655, lng: 106.6632,
+      amenities: ['2 mặt tiền thoáng', 'Sẵn hợp đồng thuê', 'Quảng trường ánh sáng', 'An ninh 24/7'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Vincom Plaza Imperia', distance: '0.3 km' },
+        { type: 'Trường học', name: 'Vinschool Imperia', distance: '0.4 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Hữu nghị Việt Tiệp', distance: '2.1 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 378, clicks: 28, saves: 19
+    },
+    {
+      code: 'SL-BD018', seller_id: 5,
+      title: 'Đất nền trung tâm Lái Thiêu Bình Dương 90m², sổ hồng riêng gần AEON Mall',
+      transaction_type: 'buy', property_type: 'Đất nền',
+      province: 'Bình Dương', district: 'TP. Thuận An', ward: 'Lái Thiêu',
+      address: 'Đại lộ Bình Dương, Lái Thiêu, TP. Thuận An, Bình Dương',
+      price: 3150000000, area: 90, bedrooms: 0, bathrooms: 0, floors: 0,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Đất thổ cư 100% xây dựng tự do ngay trung tâm TP. Thuận An, cách AEON Mall Canary chỉ 1.2km và KCN VSIP 1 khoảng 5 phút. Thích hợp an cư hoặc xây căn hộ dịch vụ cho thuê.',
+      images: [IMG.landGreen, IMG.townhouseCauGiay],
+      video_url: '',
+      vr360_theme: 'villa-garden',
+      lat: 10.9084, lng: 106.7012,
+      amenities: ['Thổ cư 100%', 'Đường nhựa 12m', 'Gần KCN VSIP 1', 'Xây dựng tự do'],
+      nearby: [
+        { type: 'Siêu thị', name: 'AEON Mall Bình Dương Canary', distance: '1.2 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Quốc tế Becamex', distance: '0.8 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 319, clicks: 26, saves: 15
+    },
+    {
+      code: 'SL-DN019', seller_id: 4,
+      title: 'Nhà phố mặt tiền Hải Châu Đà Nẵng 4 tầng view Sông Hàn, kinh doanh tốt',
+      transaction_type: 'buy', property_type: 'Nhà phố',
+      province: 'Đà Nẵng', district: 'Hải Châu', ward: 'Thạch Thang',
+      address: 'Đường Bạch Đằng nối dài, Thạch Thang, Hải Châu, Đà Nẵng',
+      price: 15900000000, area: 92, bedrooms: 5, bathrooms: 5, floors: 4,
+      direction: 'Đông', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Nhà phố hiện đại ngay trung tâm hành chính quận Hải Châu, 4 tầng kiên cố có thang máy gia đình, mặt tiền thoáng rộng 5.5m phù hợp ở kết hợp văn phòng đại diện hoặc homestay.',
+      images: [IMG.townhouseCauGiay, IMG.bedroom, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'modern-office',
+      lat: 16.0772, lng: 108.2215,
+      amenities: ['Thang máy gia đình', 'Cách Sông Hàn 150m', 'Đậu ô tô trong nhà'],
+      nearby: [
+        { type: 'Bệnh viện', name: 'Bệnh viện Đà Nẵng', distance: '0.9 km' },
+        { type: 'Siêu thị', name: 'Chợ Hàn & Indochina Riverside', distance: '1.0 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 405, clicks: 34, saves: 21
+    },
+    {
+      code: 'SL-HCM020', seller_id: 5,
+      title: 'Cho thuê Căn hộ 1PN+ Thảo Điền view sông thoáng mát, hồ bơi tràn bờ',
+      transaction_type: 'rent', property_type: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh', district: 'TP. Thủ Đức', ward: 'Thảo Điền',
+      address: 'Đường Xuân Thủy, Thảo Điền, TP. Thủ Đức, TP.HCM',
+      price: 17500000, area: 56, bedrooms: 1, bathrooms: 1, floors: 16,
+      direction: 'Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn hộ mới 100% ban công rộng view sông Sài Gòn, đầy đủ nội thất cao cấp, khu dân cư tập trung cộng đồng chuyên gia nước ngoài, hàng loạt nhà hàng & cafe boutique ngay dưới chân tòa nhà.',
+      images: [IMG.aptStudio, IMG.aptScandinavian],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 10.8052, lng: 106.7318,
+      amenities: ['Hồ bơi tràn bờ', 'Phòng Yoga & Gym', 'Thẻ từ an ninh', 'Phố ẩm thực Xuân Thủy'],
+      nearby: [
+        { type: 'Giao thông', name: 'Ga Metro Thảo Điền', distance: '0.5 km' },
+        { type: 'Siêu thị', name: 'Annam Gourmet Thảo Điền', distance: '0.2 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 392, clicks: 38, saves: 26
+    },
+    {
+      code: 'SL-DL021', seller_id: 5,
+      title: 'Cho thuê Villa sân vườn Đà Lạt 3PN làm Homestay / Nghỉ dưỡng dài hạn',
+      transaction_type: 'rent', property_type: 'Biệt thự',
+      province: 'Lâm Đồng', district: 'TP. Đà Lạt', ward: 'Phường 10',
+      address: 'Đường Mimosa, Phường 10, TP. Đà Lạt, Lâm Đồng',
+      price: 28000000, area: 210, bedrooms: 3, bathrooms: 3, floors: 2,
+      direction: 'Đông Bắc', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Villa gỗ kết hợp kính ngập tràn ánh nắng cao nguyên, sân nướng BBQ ngoài trời, chỗ đậu 2 xe ô tô. Chủ nhà hỗ trợ hợp đồng dài hạn 3-5 năm cho khách làm boutique homestay.',
+      images: [IMG.villaDalat, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'villa-garden',
+      lat: 11.9310, lng: 108.4620,
+      amenities: ['Sân BBQ ngoài trời', 'View rừng thông', 'Sân đậu 2 ô tô'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Chợ Đà Lạt', distance: '2.8 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 298, clicks: 24, saves: 19
+    },
+    {
+      code: 'SL-NT022', seller_id: 4,
+      title: 'Căn hộ biển 2PN Trần Phú Nha Trang 82m² nhìn trực diện Vịnh biển xanh',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'Khánh Hòa', district: 'TP. Nha Trang', ward: 'Lộc Thọ',
+      address: '60 Trần Phú, Lộc Thọ, TP. Nha Trang, Khánh Hòa',
+      price: 4950000000, area: 82, bedrooms: 2, bathrooms: 2, floors: 22,
+      direction: 'Đông', legal_status: 'Hợp đồng mua bán',
+      description: 'Căn hộ mặt biển Trần Phú đẹp nhất Nha Trang, chỉ bước chân qua đường là chạm bãi cát trắng. Bàn giao full nội thất 5 sao, thích hợp nghỉ dưỡng cuối tuần hoặc cho thuê du lịch.',
+      images: [IMG.coastalDanang, IMG.bedroom, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'coastal-view',
+      lat: 12.2355, lng: 109.1972,
+      amenities: ['Mặt biển Trần Phú', 'Bể bơi vô cực tầng mái', 'Sky Bar', 'An ninh 24/7'],
+      nearby: [
+        { type: 'Siêu thị', name: 'Quảng trường 2/4 & Chợ đêm Nha Trang', distance: '0.4 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'approved', views: 356, clicks: 29, saves: 23
+    },
+    // 2 Pending Moderation Listings (for Admin/Moderator demo)
+    {
+      code: 'SL-HN023', seller_id: 5,
+      title: 'Nhà liền kề Việt Hưng Long Biên 95m² hoàn thiện mặt ngoài (Chờ duyệt)',
+      transaction_type: 'buy', property_type: 'Nhà phố',
+      province: 'Hà Nội', district: 'Long Biên', ward: 'Việt Hưng',
+      address: 'KĐT Việt Hưng, Long Biên, Hà Nội',
+      price: 14200000000, area: 95, bedrooms: 4, bathrooms: 4, floors: 4,
+      direction: 'Tây Bắc', legal_status: 'Đang chờ sổ',
+      description: 'Liền kề khu đô thị xanh Việt Hưng, đường trước nhà 13m có vỉa hè rộng, gần công viên và trung tâm thương mại AEON Mall Long Biên.',
+      images: [IMG.townhouseVinhomes, IMG.kitchen],
+      video_url: '',
+      vr360_theme: 'luxury-living',
+      lat: 21.0598, lng: 105.9082,
+      amenities: ['Công viên xanh', 'Đường 13m', 'An ninh khu đô thị'],
+      nearby: [
+        { type: 'Siêu thị', name: 'AEON Mall Long Biên', distance: '2.4 km' },
+        { type: 'Bệnh viện', name: 'Bệnh viện Đa khoa Đức Giang', distance: '1.2 km' }
+      ],
+      tier: 'standard', sale_status: 'available', mod: 'pending', views: 12, clicks: 1, saves: 0
+    },
+    {
+      code: 'SL-HCM024', seller_id: 5,
+      title: 'Căn hộ Landmark Bình Thạnh 2PN view sông Sài Gòn (Chờ duyệt)',
+      transaction_type: 'buy', property_type: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh', district: 'Bình Thạnh', ward: 'Phường 22',
+      address: '208 Nguyễn Hữu Cảnh, Phường 22, Bình Thạnh, TP.HCM',
+      price: 7850000000, area: 84, bedrooms: 2, bathrooms: 2, floors: 28,
+      direction: 'Đông Nam', legal_status: 'Sổ đỏ / Sổ hồng',
+      description: 'Căn hộ tầng cao view trực diện công viên Central Park và sông Sài Gòn, tặng toàn bộ nội thất cao cấp, sổ hồng sẵn sàng công chứng.',
+      images: [IMG.penthouseRiver, IMG.bedroom],
+      video_url: '',
+      vr360_theme: 'nordic-apt',
+      lat: 10.7950, lng: 106.7218,
+      amenities: ['Công viên 14ha', 'TTTM Vincom', 'Bệnh viện Vinmec', 'Trường Vinschool'],
+      nearby: [
+        { type: 'Bệnh viện', name: 'Bệnh viện Quốc tế Vinmec', distance: '0.2 km' },
+        { type: 'Siêu thị', name: 'Vincom Landmark 81', distance: '0.1 km' }
+      ],
+      tier: 'vip', sale_status: 'available', mod: 'pending', views: 8, clicks: 0, saves: 0
+    }
+  ];
+
+  const insProp = db.prepare(`
+    INSERT INTO properties (
+      code, seller_id, title, transaction_type, property_type, province, district, ward, address,
+      price, area, bedrooms, bathrooms, floors, direction, legal_status, description,
+      images_json, video_url, vr360_theme, lat, lng, amenities_json, nearby_json,
+      tier, sale_status, moderation_status, views_count, phone_clicks, saves_count,
+      pushed_at, expires_at, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const pickVideo = (p) => {
+    if (p.vr360_theme === 'coastal-view' || p.province === 'Đà Nẵng' && p.property_type === 'Đất nền' || p.province === 'Khánh Hòa') {
+      return p.property_type === 'Biệt thự' ? '/videos/luxury-pool-villa.mp4' : '/videos/coastal-resort.mp4';
+    }
+    if (p.property_type === 'Biệt thự') {
+      return p.code.endsWith('002') || p.code.endsWith('014') ? '/videos/luxury-pool-villa.mp4' : '/videos/villa-garden-pool.mp4';
+    }
+    if (p.property_type === 'Shophouse') return '/videos/city-shophouse.mp4';
+    if (p.property_type === 'Nhà phố' || p.property_type === 'Đất nền') return '/videos/modern-townhouse.mp4';
+    return p.bedrooms >= 3 ? '/videos/apartment-terrace.mp4' : '/videos/apartment-interior.mp4';
+  };
+
+  props.forEach((p, idx) => {
+    const vidUrl = p.video_url && p.video_url.startsWith('/videos/') ? p.video_url : pickVideo(p);
+    insProp.run(
+      p.code, p.seller_id, p.title, p.transaction_type, p.property_type, p.province, p.district, p.ward, p.address,
+      p.price, p.area, p.bedrooms, p.bathrooms, p.floors, p.direction, p.legal_status, p.description,
+      JSON.stringify(p.images), vidUrl, p.vr360_theme, p.lat, p.lng,
+      JSON.stringify(p.amenities), JSON.stringify(p.nearby),
+      p.tier, p.sale_status, p.mod, p.views, p.clicks, p.saves,
+      now - idx * 3600000, now + 30 * day, now - (25 - idx) * day, now - idx * 3600000
+    );
+  });
+
+  // Pricing Plans
+  const plans = [
+    ['tier_standard', 'Tin Thường (30 ngày)', 'listing_tier', 0, 30, 'Hiển thị chuẩn trên danh sách tìm kiếm trong 30 ngày'],
+    ['tier_vip', 'Tin VIP Vàng (15 ngày)', 'listing_tier', 450000, 15, 'Ưu tiên hiển thị trên tin thường, gắn nhãn VIP nổi bật và khung viền vàng'],
+    ['tier_featured', 'Tin Nổi Bật Kim Cương (15 ngày)', 'listing_tier', 950000, 15, 'Đứng đầu kết quả tìm kiếm & trang chủ, gắn badge Kim Cương, tăng 5x lượt xem'],
+    ['push_once', 'Đẩy tin lên đầu (1 lần / Hẹn giờ)', 'push', 50000, 1, 'Làm mới thời gian hiển thị và đẩy tin lên vị trí đầu tiên'],
+    ['member_pro', 'Gói Hội Viên Môi Giới Pro (30 ngày)', 'membership', 1500000, 30, 'Tặng 10 lượt đẩy tin, giảm 20% nâng cấp VIP, ưu tiên duyệt eKYC tích xanh']
+  ];
+  const insPlan = db.prepare('INSERT INTO pricing_plans (code, name, category, price, duration_days, description) VALUES (?, ?, ?, ?, ?, ?)');
+  for (const pl of plans) insPlan.run(...pl);
+
+  // Promo Codes
+  const promos = [
+    ['SAFELAND20', 20, 500000, 200, 14, now + 90 * day],
+    ['VIPNEW50', 50, 400000, 50, 8, now + 45 * day],
+    ['ANTOAN2026', 15, 300000, 100, 5, now + 60 * day]
+  ];
+  const insPromo = db.prepare('INSERT INTO promo_codes (code, discount_percent, max_discount, usage_limit, used_count, expires_at) VALUES (?, ?, ?, ?, ?, ?)');
+  for (const pr of promos) insPromo.run(...pr);
+
+  // Sample Leads & Appointments
+  const insLead = db.prepare(`
+    INSERT INTO leads (property_id, seller_id, customer_id, lead_type, customer_name, customer_phone, customer_email, message, appointment_date, appointment_time, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  insLead.run(1, 4, 6, 'appointment', 'Vũ Anh Tuấn', '0912345678', 'khachhang@safeland.vn', 'Tôi muốn xem trực tiếp căn Duplex Hồ Tây vào sáng thứ 7.', '2026-12-12', '09:30', 'new', now - 2 * day);
+  insLead.run(2, 4, null, 'inquiry', 'Nguyễn Thảo Vy', '0938221144', 'thaovy@gmail.com', 'Biệt thự Thảo Điền có thương lượng giá khi thanh toán nhanh không?', '', '', 'contacted', now - 1 * day);
+  insLead.run(4, 4, null, 'appointment', 'Trần Quốc Bảo', '0909887766', 'quocbao@company.vn', 'Đặt lịch xem mặt bằng kinh doanh Duy Tân và kiểm tra sổ đỏ.', '2026-12-13', '14:00', 'viewed', now - 12 * 3600000);
+
+  // Sample Wallet Transactions
+  const insTx = db.prepare(`
+    INSERT INTO wallet_transactions (invoice_code, user_id, type, method, amount, discount, promo_code, description, status, reconciled, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  insTx.run('INV-20261201-001', 4, 'deposit', 'VietQR Ngân hàng', 10000000, 0, '', 'Nạp tiền vào ví SafeLand qua VietQR', 'completed', 1, now - 8 * day);
+  insTx.run('INV-20261203-002', 4, 'purchase', 'Ví điện tử SafeLand', -950000, 190000, 'SAFELAND20', 'Nâng cấp Tin Nổi Bật Kim Cương cho mã tin SL-HN001', 'completed', 1, now - 6 * day);
+  insTx.run('INV-20261205-003', 4, 'deposit', 'Ví MoMo', 8000000, 0, '', 'Nạp tiền qua ví điện tử MoMo', 'completed', 1, now - 4 * day);
+  insTx.run('INV-20261207-004', 5, 'deposit', 'VietQR Ngân hàng', 5000000, 0, '', 'Nạp tiền chờ kế toán đối soát', 'pending', 0, now - 1 * day);
+
+  // Sample Violation Report
+  db.prepare(`
+    INSERT INTO reports (property_id, reporter_name, reporter_email, reason, details, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(9, 'Lê Minh Khôi', 'minhkhoi@gmail.com', 'Thông tin giá chưa rõ ràng', 'Đề nghị xác minh lại phí quản lý miễn phí năm đầu trong mô tả.', 'open', now - 10 * 3600000);
+
+  // News Articles (4 articles with real photos)
+  const news = [
+    [
+      'Luật Đất đai sửa đổi 2024–2026: 5 điểm mới người mua nhà bắt buộc phải biết',
+      'Luật đất đai',
+      'Phân tích chi tiết quy định bỏ khung giá đất, bảng giá đất tiệm cận thị trường và minh bạch hóa giao dịch công chứng.',
+      'Luật Đất đai mới đánh dấu bước chuyển lớn về tính minh bạch của thị trường bất động sản Việt Nam. Người mua nhà cần đặc biệt lưu ý: (1) Bảng giá đất cập nhật hàng năm theo giá thị trường; (2) Quy định chặt chẽ hơn về điều kiện mở bán dự án hình thành trong tương lai; (3) Mở rộng quyền tiếp cận thông tin quy hoạch trực tuyến; (4) Bảo vệ quyền lợi người mua khi chủ đầu tư chậm bàn giao sổ hồng; (5) Bắt buộc thanh toán qua ngân hàng với giao dịch của tổ chức kinh doanh BĐS.',
+      IMG.townhouseVinhomes,
+      'Ban Biên Tập Pháp Lý', 1840
+    ],
+    [
+      'Quy hoạch tuyến Vành đai 4 Hà Nội & Metro số 1 TP.HCM tác động mạnh đến giá căn hộ',
+      'Quy hoạch',
+      'Hạ tầng giao thông trọng điểm hoàn thiện tạo cú hích tăng giá 15-22% tại các khu đô thị vệ tinh dọc tuyến.',
+      'Theo báo cáo thị trường quý IV, các khu vực hưởng lợi trực tiếp từ tuyến Metro số 1 (Thảo Điền, An Phú, Thủ Đức) và trục Vành đai 4 Hà Nội ghi nhận lượng tìm kiếm tăng 42% so với cùng kỳ. Nhà đầu tư nên kiểm tra kỹ bản đồ quy hoạch phân khu 1/2000 và pháp lý từng dự án trước khi xuống tiền.',
+      IMG.landGreen,
+      'Chuyên Gia Quy Hoạch', 1420
+    ],
+    [
+      'Báo cáo thị trường BĐS Quý IV: Phân khúc ở thực và nhà phố dòng tiền dẫn dắt thanh khoản',
+      'Thị trường',
+      'Lãi suất vay mua nhà duy trì mức hấp dẫn 6.2%–7.5%/năm giúp người mua ở thực quay trở lại mạnh mẽ.',
+      'Nguồn cung căn hộ trung – cao cấp có pháp lý hoàn chỉnh và sản phẩm nhà phố cho thuê tạo dòng tiền đều đặn đang chiếm hơn 68% tổng giao dịch. Các chuyên gia khuyến nghị người mua nên giữ tỷ lệ vay dưới 50% giá trị tài sản và sử dụng công cụ tính toán khoản vay để dự phòng biến động lãi suất thả nổi.',
+      IMG.shophouseQ1,
+      'Phòng Nghiên Cứu SafeLand', 1190
+    ],
+    [
+      'Xu hướng sống xanh & Bất động sản nghỉ dưỡng cao nguyên lên ngôi năm 2026',
+      'Thị trường',
+      'Các dòng biệt thự ven biển Nha Trang, Đà Nẵng và biệt thự đồi thông Đà Lạt ghi nhận sức cầu vượt trội từ nhóm khách hàng cao cấp.',
+      'Sau giai đoạn thanh lọc mạnh, dòng tiền thông minh ưu tiên các bất động sản nghỉ dưỡng đã có sổ đỏ sở hữu lâu dài, hạ tầng kết nối sân bay thuận tiện và có khả năng khai thác dòng tiền thực tế ổn định quanh năm.',
+      IMG.villaNhaTrang,
+      'Chuyên Gia BĐS Nghỉ Dưỡng', 960
+    ]
+  ];
+  const insNews = db.prepare(`
+    INSERT INTO news_articles (title, category, summary, content, cover_image, author, views, published_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  news.forEach((n, i) => insNews.run(...n, now - (i + 2) * day));
+
+  // Banners
+  const insBanner = db.prepare('INSERT INTO banners (title, subtitle, badge, target_url, is_active) VALUES (?, ?, ?, ?, ?)');
+  insBanner.run('Ưu đãi Môi giới mới: Giảm 20% gói Tin VIP', 'Nhập mã SAFELAND20 khi nâng cấp tin đăng hoặc mua gói Hội viên Pro.', 'KHUYẾN MÃI', '#agent', 1);
+  insBanner.run('Bảo mật đa lớp đạt chuẩn OWASP & Zero-Trust', 'Mã hóa HTTPS/TLS, WAF thời gian thực, MFA 2FA và eKYC xác thực môi giới.', 'AN TOÀN WEB', '#security', 1);
+
+  // SEO Config
+  db.prepare(`
+    INSERT INTO seo_config (id, site_title, meta_description, meta_keywords, canonical_url, updated_at)
+    VALUES (1, ?, ?, ?, ?, ?)
+  `).run(
+    'SafeLand Pro — Cổng Bất Động Sản An Toàn & Minh Bạch Hàng Đầu Việt Nam',
+    'Tìm kiếm mua bán, cho thuê căn hộ, nhà phố, biệt thự, đất nền xác thực eKYC, xem VR 360°, tìm trên bản đồ và bảo mật đa lớp WAF/HTTPS/MFA.',
+    'bất động sản, mua bán nhà đất, cho thuê căn hộ, bản đồ bất động sản, vr 360, bảo mật web an toàn',
+    'https://localhost:3443',
+    now
+  );
+
+  // Seed initial SIEM & Security Events
+  const insAudit = db.prepare(`
+    INSERT INTO audit_logs (user_id, user_email, user_role, action, resource, severity, ip_address, user_agent, details, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  insAudit.run(1, 'admin@safeland.vn', 'admin', 'SYSTEM_BOOT', '/server', 'INFO', '127.0.0.1', 'SafeLand-Node/24', 'Khởi tạo hệ thống với HTTPS/TLS, WAF, Rate Limiter, RBAC & SIEM', now - 3600000);
+  insAudit.run(1, 'admin@safeland.vn', 'admin', 'EKYC_APPROVE', '/api/admin/users/4/ekyc', 'INFO', '127.0.0.1', 'Mozilla/5.0', 'Đã duyệt xác thực CCCD và cấp tích xanh cho moigioi@safeland.vn', now - 2400000);
+  insAudit.run(2, 'mod@safeland.vn', 'moderator', 'LISTING_APPROVE', '/api/admin/properties/1/moderate', 'INFO', '127.0.0.1', 'Mozilla/5.0', 'Duyệt hiển thị tin đăng SL-HN001', now - 1800000);
+
+  const insSec = db.prepare(`
+    INSERT INTO security_events (event_type, severity, ip_address, method, path, rule_matched, payload_sample, action_taken, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  insSec.run('SQL_INJECTION', 'CRITICAL', '203.113.148.42', 'GET', '/api/properties?q=%27%20OR%201=1--', 'WAF-SQLI-001', "' OR 1=1--", 'BLOCKED_403', now - 7200000);
+  insSec.run('XSS_ATTEMPT', 'HIGH', '118.70.129.19', 'POST', '/api/properties/1/leads', 'WAF-XSS-002', '<script>alert(document.cookie)</script>', 'BLOCKED_403', now - 5400000);
+  insSec.run('BRUTE_FORCE', 'HIGH', '45.142.182.91', 'POST', '/api/auth/login', 'RATE-AUTH-001', '5 lần đăng nhập sai liên tiếp', 'RATE_LIMITED_429', now - 3200000);
+
+  // Seed Wishlist for demo customer
+  db.prepare('INSERT INTO wishlists (user_id, property_id, created_at) VALUES (?, ?, ?)').run(6, 1, now - 2 * day);
+  db.prepare('INSERT INTO wishlists (user_id, property_id, created_at) VALUES (?, ?, ?)').run(6, 2, now - 1 * day);
+
+  // Seed Saved Search for demo customer
+  db.prepare(`
+    INSERT INTO saved_searches (user_id, name, filters_json, notify_email, notify_web, last_matched_count, created_at)
+    VALUES (?, ?, ?, 1, 1, 2, ?)
+  `).run(6, 'Căn hộ Hà Nội dưới 15 tỷ (Sổ đỏ)', JSON.stringify({ transaction_type: 'buy', property_type: 'Căn hộ', province: 'Hà Nội', max_price: 15000000000, legal_status: 'Sổ đỏ / Sổ hồng' }), now - 2 * day);
+}
+
+module.exports = { getDb, initDatabase, closeDatabase, reopenDatabase, createNotification, DB_PATH, DATA_DIR, hashPasswordSync, IMG };

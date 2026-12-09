@@ -1,0 +1,394 @@
+'use strict';
+
+const crypto = require('node:crypto');
+const { getDb, createNotification } = require('../db/database');
+const { requirePermission, sanitizeUser } = require('../security/auth');
+const { cleanString, toSafeNumber, isValidSafeUrl } = require('../security/validator');
+const { logAudit } = require('../security/siem');
+const { hydrateProperty } = require('./properties');
+
+function genInvoiceCode() {
+  const d = new Date();
+  const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  return `INV-${ymd}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+}
+
+function defaultListingSvg(title, sub) {
+  const safeT = String(title || 'Bất động sản').replace(/[<>&"']/g, '').slice(0, 38);
+  const safeS = String(sub || 'SafeLand Pro').replace(/[<>&"']/g, '').slice(0, 44);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0D2B27"/><stop offset="100%" stop-color="#1E574E"/></linearGradient></defs><rect width="800" height="500" fill="url(#g)"/><rect x="42" y="385" width="716" height="78" rx="12" fill="#071513" opacity="0.72"/><text x="66" y="420" font-family="Segoe UI, Arial" font-size="22" font-weight="700" fill="#fff">${safeT}</text><text x="66" y="446" font-family="Segoe UI, Arial" font-size="14" fill="#d9e4e0">${safeS}</text></svg>`;
+  return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+}
+
+function registerAgentRoutes(app) {
+  // List own properties
+  app.get('/api/agent/listings', requirePermission('agent:listings'), (req, res) => {
+    const db = getDb();
+    const rows = db.prepare(`
+      SELECT p.*, u.full_name AS seller_name, u.phone AS seller_phone, u.ekyc_status AS seller_ekyc
+      FROM properties p JOIN users u ON u.id = p.seller_id
+      WHERE p.seller_id = ?
+      ORDER BY p.updated_at DESC
+    `).all(req.user.id).map(hydrateProperty);
+    res.json(200, { items: rows });
+  });
+
+  // Create new property listing
+  app.post('/api/agent/listings', requirePermission('agent:listings'), (req, res) => {
+    const db = getDb();
+    const b = req.body || {};
+    const title = cleanString(b.title, 180);
+    const txType = b.transaction_type === 'rent' ? 'rent' : 'buy';
+    const propType = cleanString(b.property_type || 'Căn hộ', 40);
+    const province = cleanString(b.province, 60);
+    const district = cleanString(b.district, 60);
+    const ward = cleanString(b.ward, 60);
+    const address = cleanString(b.address, 200);
+    const price = toSafeNumber(b.price, 0, 1000000);
+    const area = toSafeNumber(b.area, 0, 5, 100000);
+    const bedrooms = toSafeNumber(b.bedrooms, 0, 0, 50);
+    const bathrooms = toSafeNumber(b.bathrooms, 0, 0, 50);
+    const floors = toSafeNumber(b.floors, 1, 0, 100);
+    const direction = cleanString(b.direction || 'Đông Nam', 30);
+    const legalStatus = cleanString(b.legal_status || 'Sổ đỏ / Sổ hồng', 60);
+    const description = cleanString(b.description, 3000);
+    const videoUrl = cleanString(b.video_url, 260);
+    const vr360Theme = cleanString(b.vr360_theme || 'luxury-living', 40);
+    const lat = toSafeNumber(b.lat, 21.0285, -90, 90);
+    const lng = toSafeNumber(b.lng, 105.8542, -180, 180);
+    const tier = ['standard', 'vip', 'featured'].includes(b.tier) ? b.tier : 'standard';
+
+    if (title.length < 10) return res.json(400, { error: 'Tiêu đề tin đăng phải dài tối thiểu 10 ký tự.' });
+    if (!province || !district) return res.json(400, { error: 'Vui lòng chọn Tỉnh/Thành và Quận/Huyện.' });
+    if (price <= 0 || area <= 0) return res.json(400, { error: 'Giá và diện tích phải lớn hơn 0.' });
+    if (videoUrl && !isValidSafeUrl(videoUrl)) return res.json(400, { error: 'Link video phải dùng giao thức HTTPS an toàn (tránh Mixed Content).' });
+
+    // Check tier cost if VIP or Featured
+    let cost = 0;
+    if (tier !== 'standard') {
+      const plan = db.prepare('SELECT * FROM pricing_plans WHERE code = ?').get(`tier_${tier}`);
+      cost = plan ? plan.price : 0;
+      if (req.user.membership_plan === 'pro_agent') cost = Math.round(cost * 0.8);
+      if (req.user.wallet_balance < cost) {
+        return res.json(402, { error: `Số dư ví không đủ (${req.user.wallet_balance.toLocaleString('vi-VN')}đ). Cần ${cost.toLocaleString('vi-VN')}đ cho gói ${tier.toUpperCase()}.` });
+      }
+    }
+
+    const images = Array.isArray(b.images) && b.images.length > 0
+      ? b.images.filter(isValidSafeUrl).slice(0, 8)
+      : [defaultListingSvg(title, `${area}m² • ${district}, ${province}`)];
+    const amenities = Array.isArray(b.amenities)
+      ? b.amenities.map((a) => cleanString(a, 50)).filter(Boolean).slice(0, 12)
+      : ['An ninh 24/7', 'Pháp lý rõ ràng'];
+
+    const now = Date.now();
+    const code = 'SL-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    // Auto-approve if admin, else pending moderation (Slide & Admin requirement: Kiểm duyệt nội dung)
+    const modStatus = req.user.role === 'admin' ? 'approved' : 'pending';
+
+    const info = db.prepare(`
+      INSERT INTO properties (
+        code, seller_id, title, transaction_type, property_type, province, district, ward, address,
+        price, area, bedrooms, bathrooms, floors, direction, legal_status, description,
+        images_json, video_url, vr360_theme, lat, lng, amenities_json, nearby_json,
+        tier, sale_status, moderation_status, pushed_at, expires_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, 'available', ?, ?, ?, ?, ?)
+    `).run(
+      code, req.user.id, title, txType, propType, province, district, ward, address || `${ward}, ${district}, ${province}`,
+      price, area, bedrooms, bathrooms, floors, direction, legalStatus, description,
+      JSON.stringify(images), videoUrl, vr360Theme, lat, lng, JSON.stringify(amenities),
+      tier, modStatus, now, now + 30 * 86400000, now, now
+    );
+
+    if (cost > 0) {
+      db.prepare('UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?').run(cost, req.user.id);
+      db.prepare(`
+        INSERT INTO wallet_transactions (invoice_code, user_id, type, method, amount, discount, description, status, reconciled, created_at)
+        VALUES (?, ?, 'purchase', 'Ví điện tử SafeLand', ?, 0, ?, 'completed', 1, ?)
+      `).run(genInvoiceCode(), req.user.id, -cost, `Đăng tin gói ${tier.toUpperCase()} mã ${code}`, now);
+    }
+
+    logAudit({
+      user: req.user,
+      action: 'LISTING_CREATED',
+      resource: `/api/agent/listings/${info.lastInsertRowid}`,
+      severity: 'INFO',
+      ip: req.clientIp,
+      details: `Tạo tin ${code} (${tier}, trạng thái duyệt: ${modStatus})`
+    });
+
+    res.json(201, {
+      id: info.lastInsertRowid,
+      code,
+      moderation_status: modStatus,
+      message: modStatus === 'approved' ? 'Đã đăng tin thành công!' : 'Đăng tin thành công! Tin đang chờ kiểm duyệt viên phê duyệt hiển thị.'
+    });
+  });
+
+  // Update listing (edit details, hide/show, sale_status)
+  app.put('/api/agent/listings/:id', requirePermission('agent:listings'), (req, res) => {
+    const db = getDb();
+    const id = toSafeNumber(req.params.id, 0, 1);
+    const existing = db.prepare('SELECT * FROM properties WHERE id = ?').get(id);
+    if (!existing) return res.json(404, { error: 'Tin đăng không tồn tại.' });
+    if (existing.seller_id !== req.user.id && req.user.role !== 'admin') {
+      return res.json(403, { error: 'Bạn không có quyền chỉnh sửa tin của người khác.' });
+    }
+
+    const b = req.body || {};
+    const title = b.title ? cleanString(b.title, 180) : existing.title;
+    const price = b.price !== undefined ? toSafeNumber(b.price, existing.price, 1000000) : existing.price;
+    const area = b.area !== undefined ? toSafeNumber(b.area, existing.area, 5) : existing.area;
+    const description = b.description !== undefined ? cleanString(b.description, 3000) : existing.description;
+    const saleStatus = ['available', 'deposited', 'sold'].includes(b.sale_status) ? b.sale_status : existing.sale_status;
+    const isVisible = b.is_visible !== undefined ? (b.is_visible ? 1 : 0) : existing.is_visible;
+    const legalStatus = b.legal_status ? cleanString(b.legal_status, 60) : existing.legal_status;
+    const direction = b.direction ? cleanString(b.direction, 30) : existing.direction;
+
+    db.prepare(`
+      UPDATE properties
+      SET title = ?, price = ?, area = ?, description = ?, sale_status = ?, is_visible = ?, legal_status = ?, direction = ?, updated_at = ?
+      WHERE id = ?
+    `).run(title, price, area, description, saleStatus, isVisible, legalStatus, direction, Date.now(), id);
+
+    logAudit({
+      user: req.user,
+      action: 'LISTING_UPDATED',
+      resource: `/api/agent/listings/${id}`,
+      severity: 'INFO',
+      ip: req.clientIp,
+      details: `Cập nhật tin ${existing.code} (status=${saleStatus}, visible=${isVisible})`
+    });
+
+    res.json(200, { message: 'Cập nhật tin đăng thành công!' });
+  });
+
+  // Delete listing
+  app.delete('/api/agent/listings/:id', requirePermission('agent:listings'), (req, res) => {
+    const db = getDb();
+    const id = toSafeNumber(req.params.id, 0, 1);
+    const existing = db.prepare('SELECT * FROM properties WHERE id = ?').get(id);
+    if (!existing) return res.json(404, { error: 'Tin đăng không tồn tại.' });
+    if (existing.seller_id !== req.user.id && req.user.role !== 'admin') {
+      return res.json(403, { error: 'Không có quyền xóa tin này.' });
+    }
+    db.prepare('DELETE FROM properties WHERE id = ?').run(id);
+    logAudit({ user: req.user, action: 'LISTING_DELETED', resource: `/api/agent/listings/${id}`, severity: 'WARN', ip: req.clientIp, details: `Xóa tin ${existing.code}` });
+    res.json(200, { message: 'Đã xóa tin đăng.' });
+  });
+
+  // Boost / Upgrade Tier / Schedule Push / Renew Listing
+  app.post('/api/agent/listings/:id/promote', requirePermission('agent:listings'), (req, res) => {
+    const db = getDb();
+    const id = toSafeNumber(req.params.id, 0, 1);
+    const prop = db.prepare('SELECT * FROM properties WHERE id = ?').get(id);
+    if (!prop) return res.json(404, { error: 'Tin đăng không tồn tại.' });
+    if (prop.seller_id !== req.user.id && req.user.role !== 'admin') {
+      return res.json(403, { error: 'Không có quyền thao tác tin này.' });
+    }
+
+    const action = cleanString(req.body.action, 30); // push | schedule_push | upgrade_vip | upgrade_featured | renew
+    const promoInput = cleanString(req.body.promo_code, 30).toUpperCase();
+    const now = Date.now();
+
+    let planCode = 'push_once';
+    let desc = '';
+    if (action === 'upgrade_vip') { planCode = 'tier_vip'; desc = `Nâng cấp Tin VIP cho ${prop.code}`; }
+    else if (action === 'upgrade_featured') { planCode = 'tier_featured'; desc = `Nâng cấp Tin Nổi Bật cho ${prop.code}`; }
+    else if (action === 'renew') { planCode = 'tier_vip'; desc = `Gia hạn thêm 30 ngày cho ${prop.code}`; }
+    else if (action === 'schedule_push') { planCode = 'push_once'; desc = `Hẹn giờ đẩy tin lên đầu cho ${prop.code}`; }
+    else { planCode = 'push_once'; desc = `Đẩy tin lên đầu trang cho ${prop.code}`; }
+
+    const plan = db.prepare('SELECT * FROM pricing_plans WHERE code = ?').get(planCode);
+    let basePrice = action === 'renew' ? 100000 : (plan ? plan.price : 50000);
+    if (req.user.membership_plan === 'pro_agent') basePrice = Math.round(basePrice * 0.8);
+
+    let discount = 0;
+    let appliedPromo = '';
+    if (promoInput) {
+      const promo = db.prepare('SELECT * FROM promo_codes WHERE UPPER(code) = ? AND is_active = 1 AND expires_at > ? AND used_count < usage_limit').get(promoInput, now);
+      if (promo) {
+        discount = Math.min(promo.max_discount, Math.round((basePrice * promo.discount_percent) / 100));
+        appliedPromo = promo.code;
+        db.prepare('UPDATE promo_codes SET used_count = used_count + 1 WHERE id = ?').run(promo.id);
+      }
+    }
+
+    const finalCost = Math.max(0, basePrice - discount);
+    const freshUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (freshUser.wallet_balance < finalCost) {
+      return res.json(402, { error: `Số dư ví không đủ (hiện có ${freshUser.wallet_balance.toLocaleString('vi-VN')}đ, cần ${finalCost.toLocaleString('vi-VN')}đ).` });
+    }
+
+    if (action === 'upgrade_vip') {
+      db.prepare('UPDATE properties SET tier = ?, pushed_at = ?, expires_at = ? WHERE id = ?').run('vip', now, now + 15 * 86400000, id);
+    } else if (action === 'upgrade_featured') {
+      db.prepare('UPDATE properties SET tier = ?, pushed_at = ?, expires_at = ? WHERE id = ?').run('featured', now, now + 15 * 86400000, id);
+    } else if (action === 'renew') {
+      db.prepare('UPDATE properties SET expires_at = MAX(expires_at, ?) + ? WHERE id = ?').run(now, 30 * 86400000, id);
+    } else if (action === 'schedule_push') {
+      const schedMs = req.body.scheduled_at ? new Date(req.body.scheduled_at).getTime() : now + 3600000;
+      db.prepare('UPDATE properties SET scheduled_push_at = ? WHERE id = ?').run(Number.isFinite(schedMs) ? schedMs : now + 3600000, id);
+    } else {
+      db.prepare('UPDATE properties SET pushed_at = ? WHERE id = ?').run(now, id);
+    }
+
+    db.prepare('UPDATE users SET wallet_balance = wallet_balance - ? WHERE id = ?').run(finalCost, req.user.id);
+    const inv = genInvoiceCode();
+    db.prepare(`
+      INSERT INTO wallet_transactions (invoice_code, user_id, type, method, amount, discount, promo_code, description, status, reconciled, created_at)
+      VALUES (?, ?, 'purchase', 'Ví điện tử SafeLand', ?, ?, ?, ?, 'completed', 1, ?)
+    `).run(inv, req.user.id, -finalCost, discount, appliedPromo, desc, now);
+
+    const updatedUser = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    res.json(200, {
+      message: `${desc} thành công! (Thanh toán ${finalCost.toLocaleString('vi-VN')}đ${discount > 0 ? `, giảm ${discount.toLocaleString('vi-VN')}đ` : ''})`,
+      invoice_code: inv,
+      user: sanitizeUser(updatedUser)
+    });
+  });
+
+  // Lead & Appointment Management
+  app.get('/api/agent/leads', requirePermission('agent:leads'), (req, res) => {
+    const db = getDb();
+    const rows = db.prepare(`
+      SELECT l.*, p.title AS property_title, p.code AS property_code
+      FROM leads l
+      JOIN properties p ON p.id = l.property_id
+      WHERE l.seller_id = ?
+      ORDER BY l.created_at DESC
+    `).all(req.user.id);
+    res.json(200, { items: rows });
+  });
+
+  app.patch('/api/agent/leads/:id', requirePermission('agent:leads'), (req, res) => {
+    const db = getDb();
+    const id = toSafeNumber(req.params.id, 0, 1);
+    const status = cleanString(req.body.status, 20);
+    if (!['new', 'contacted', 'viewed', 'closed', 'cancelled'].includes(status)) {
+      return res.json(400, { error: 'Trạng thái khách hàng không hợp lệ.' });
+    }
+    const lead = db.prepare('SELECT * FROM leads WHERE id = ?').get(id);
+    if (!lead || (lead.seller_id !== req.user.id && req.user.role !== 'admin')) {
+      return res.json(404, { error: 'Không tìm thấy yêu cầu khách hàng.' });
+    }
+    db.prepare('UPDATE leads SET status = ? WHERE id = ?').run(status, id);
+    if (lead.customer_id) {
+      const labelMap = {
+        contacted: 'đã tiếp nhận và sẽ liên hệ tư vấn',
+        viewed: 'đã xác nhận hoàn tất lịch xem nhà',
+        closed: 'đã xác nhận chốt cọc thành công',
+        cancelled: 'đã cập nhật hủy lịch hẹn'
+      };
+      if (labelMap[status]) {
+        const prop = db.prepare('SELECT code, title FROM properties WHERE id = ?').get(lead.property_id);
+        createNotification({
+          userId: lead.customer_id,
+          category: 'lead_update',
+          title: `🔔 Cập nhật lịch hẹn / tư vấn (${prop?.code || '#' + lead.property_id})`,
+          body: `Môi giới ${req.user.full_name} ${labelMap[status]} cho BĐS "${prop?.title || ''}".`,
+          linkView: 'explore'
+        });
+      }
+    }
+    res.json(200, { message: 'Đã cập nhật trạng thái chăm sóc khách hàng.' });
+  });
+
+  // Wallet summary, deposit, membership purchase, invoice
+  app.get('/api/agent/wallet', requirePermission('agent:wallet'), (req, res) => {
+    const db = getDb();
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    const transactions = db.prepare('SELECT * FROM wallet_transactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 50').all(req.user.id);
+    const plans = db.prepare('SELECT * FROM pricing_plans WHERE is_active = 1').all();
+    res.json(200, {
+      balance: user.wallet_balance,
+      membership_plan: user.membership_plan,
+      transactions,
+      plans
+    });
+  });
+
+  app.post('/api/agent/wallet/deposit', requirePermission('agent:wallet'), (req, res) => {
+    const db = getDb();
+    const amount = toSafeNumber(req.body.amount, 0, 50000, 500000000);
+    const method = cleanString(req.body.method || 'VietQR Ngân hàng', 50);
+    if (amount < 50000) return res.json(400, { error: 'Số tiền nạp tối thiểu 50.000 VNĐ.' });
+
+    const now = Date.now();
+    const inv = genInvoiceCode();
+    db.prepare('UPDATE users SET wallet_balance = wallet_balance + ? WHERE id = ?').run(amount, req.user.id);
+    db.prepare(`
+      INSERT INTO wallet_transactions (invoice_code, user_id, type, method, amount, discount, description, status, reconciled, created_at)
+      VALUES (?, ?, 'deposit', ?, ?, 0, ?, 'completed', 1, ?)
+    `).run(inv, req.user.id, method, amount, `Nạp tiền vào ví SafeLand qua ${method}`, now);
+
+    logAudit({
+      user: req.user,
+      action: 'WALLET_DEPOSIT',
+      resource: '/api/agent/wallet/deposit',
+      severity: 'INFO',
+      ip: req.clientIp,
+      details: `Nạp ${amount.toLocaleString('vi-VN')}đ qua ${method} (${inv})`
+    });
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    res.json(201, {
+      invoice_code: inv,
+      user: sanitizeUser(updated),
+      message: `Nạp thành công ${amount.toLocaleString('vi-VN')} VNĐ qua ${method}!`
+    });
+  });
+
+  app.post('/api/agent/wallet/membership', requirePermission('agent:wallet'), (req, res) => {
+    const db = getDb();
+    const plan = db.prepare("SELECT * FROM pricing_plans WHERE code = 'member_pro'").get();
+    const price = plan ? plan.price : 1500000;
+    const fresh = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    if (fresh.wallet_balance < price) {
+      return res.json(402, { error: `Số dư ví không đủ (cần ${price.toLocaleString('vi-VN')} VNĐ).` });
+    }
+    const now = Date.now();
+    const inv = genInvoiceCode();
+    db.prepare("UPDATE users SET wallet_balance = wallet_balance - ?, membership_plan = 'pro_agent' WHERE id = ?").run(price, req.user.id);
+    db.prepare(`
+      INSERT INTO wallet_transactions (invoice_code, user_id, type, method, amount, discount, description, status, reconciled, created_at)
+      VALUES (?, ?, 'membership', 'Ví điện tử SafeLand', ?, 0, 'Đăng ký Gói Hội Viên Môi Giới Pro (30 ngày)', 'completed', 1, ?)
+    `).run(inv, req.user.id, -price, now);
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    res.json(200, { invoice_code: inv, user: sanitizeUser(updated), message: 'Kích hoạt Gói Hội Viên Môi Giới Pro thành công!' });
+  });
+
+  // Agent Listing Performance Analytics
+  app.get('/api/agent/analytics', requirePermission('agent:analytics'), (req, res) => {
+    const db = getDb();
+    const summary = db.prepare(`
+      SELECT
+        COUNT(*) AS total_listings,
+        SUM(CASE WHEN moderation_status = 'approved' THEN 1 ELSE 0 END) AS approved_listings,
+        COALESCE(SUM(views_count), 0) AS total_views,
+        COALESCE(SUM(phone_clicks), 0) AS total_phone_clicks,
+        COALESCE(SUM(saves_count), 0) AS total_saves
+      FROM properties
+      WHERE seller_id = ?
+    `).get(req.user.id);
+
+    const leadCount = db.prepare('SELECT COUNT(*) AS c FROM leads WHERE seller_id = ?').get(req.user.id).c;
+    const topListings = db.prepare(`
+      SELECT id, code, title, tier, views_count, phone_clicks, saves_count, sale_status
+      FROM properties WHERE seller_id = ?
+      ORDER BY views_count DESC LIMIT 10
+    `).all(req.user.id);
+
+    res.json(200, {
+      summary: {
+        ...summary,
+        total_leads: leadCount,
+        conversion_rate: summary.total_views > 0 ? Number((((summary.total_phone_clicks + leadCount) / summary.total_views) * 100).toFixed(2)) : 0
+      },
+      topListings
+    });
+  });
+}
+
+module.exports = { registerAgentRoutes };

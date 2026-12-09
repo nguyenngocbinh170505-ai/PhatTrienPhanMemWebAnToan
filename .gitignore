@@ -1,0 +1,25 @@
+# Bảo mật: tuyệt đối không đẩy private key TLS, biến môi trường, DB cục bộ & backup lên Git
+certs/
+*.key
+*.pem
+*.crt
+.env
+.env.*
+
+# Dữ liệu runtime (mỗi máy đồng đội tự khởi tạo tự động khi chạy npm start)
+data/
+backups/
+
+# Dependencies & Logs
+node_modules/
+npm-debug.log*
+*.log
+
+# Ảnh chụp màn hình slide cá nhân ở thư mục gốc (tránh lộ thông báo cá nhân lên Git)
+179673022*.jpg
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

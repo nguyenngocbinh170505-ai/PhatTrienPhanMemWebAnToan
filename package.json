@@ -1,0 +1,29 @@
+{
+  "name": "safeland-pro-secure-real-estate",
+  "version": "1.0.0",
+  "description": "SafeLand Pro - Website Quản lý & Đăng tin Bất động sản An toàn (Node.js) đáp ứng đầy đủ 10 yêu cầu An toàn Web & 3 phân hệ Khách hàng / Môi giới / Quản trị",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "start:https": "FORCE_HTTPS=true node --no-warnings server.js",
+    "cert:gen": "node scripts/generate-cert.js",
+    "backup": "node --no-warnings -e \"require('./src/db/database').initDatabase(); const b = require('./src/security/backup'); console.log(b.createBackup('cli-manual'));\"",
+    "test:security": "node --no-warnings scripts/security-test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "real-estate",
+    "web-security",
+    "waf",
+    "rbac",
+    "mfa",
+    "totp",
+    "siem",
+    "https",
+    "nodejs"
+  ],
+  "license": "MIT",
+  "dependencies": {}
+}
