@@ -341,7 +341,7 @@ function registerAdminRoutes(app) {
   app.get('/sitemap.xml', (req, res) => {
     const db = getDb();
     const seo = db.prepare('SELECT canonical_url FROM seo_config WHERE id = 1').get();
-    const base = (seo?.canonical_url || 'https://localhost:3443').replace(/\/+$/, '');
+    const base = (seo?.canonical_url || 'https://nguyenngocbinh1705.id.vn').replace(/\/+$/, '');
     const props = db.prepare("SELECT id, updated_at FROM properties WHERE moderation_status = 'approved' AND is_visible = 1").all();
     const urls = [
       `<url><loc>${base}/</loc><priority>1.0</priority></url>`,
@@ -353,7 +353,7 @@ function registerAdminRoutes(app) {
 
   app.get('/robots.txt', (req, res) => {
     const seo = getDb().prepare('SELECT canonical_url FROM seo_config WHERE id = 1').get();
-    const base = (seo?.canonical_url || 'https://localhost:3443').replace(/\/+$/, '');
+    const base = (seo?.canonical_url || 'https://nguyenngocbinh1705.id.vn').replace(/\/+$/, '');
     res.sendText(200, `User-agent: *\nAllow: /\nDisallow: /api/admin/\nSitemap: ${base}/sitemap.xml\n`);
   });
 }
