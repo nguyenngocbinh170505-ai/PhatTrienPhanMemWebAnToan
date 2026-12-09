@@ -6,6 +6,7 @@ const { loadEnv } = require('./env');
 loadEnv();
 
 function isSmtpConfigured() {
+  if (process.env.DISABLE_SMTP === '1') return false;
   return Boolean(process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 

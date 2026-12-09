@@ -6,6 +6,7 @@ const https = require('node:https');
 
 process.env.PORT = '3199';
 process.env.HTTPS_PORT = '3543';
+process.env.DISABLE_SMTP = '1';
 
 const { startServers } = require('../server');
 const { generateTOTP } = require('../src/security/totp');
