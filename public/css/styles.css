@@ -498,77 +498,190 @@ input, textarea {
 .user-meta strong { font-size: 0.8rem; color: var(--primary); font-weight: 600; }
 .user-meta span { font-size: 0.72rem; color: var(--emerald-text); font-weight: 500; }
 
-/* ---------------- Buttons & Form Controls (One Strict System) ---------------- */
+/* ---------------- Buttons & Form Controls (Taste Skill Arrow + Architectural Seal) ---------------- */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   height: 44px;
-  padding: 0 20px;
+  padding: 0 22px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font-family: var(--font-body);
   font-size: 0.9375rem;
   font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
   transition:
     transform 160ms var(--ease-out),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out),
+    color 150ms var(--ease-out),
+    box-shadow 180ms var(--ease-out);
+}
+
+.btn-seal-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: #D9383E;
+  flex-shrink: 0;
+  transition: transform 180ms var(--ease-out), background-color 150ms ease;
+}
+
+/* Taste Skill expanding drawn arrow (.m-arrow) */
+.m-arrow {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  margin-right: -2px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.m-arrow__stem {
+  opacity: 0;
+  transform: scaleX(0.2);
+  transform-origin: 1px 50%;
+  transform-box: fill-box;
+  transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.m-arrow__head {
+  transition: transform 120ms var(--ease-out);
+}
+
+:is(a, button):focus-visible > .m-arrow .m-arrow__stem {
+  opacity: 1;
+  transform: none;
+  transition-duration: 150ms;
+}
+
+:is(a, button):focus-visible > .m-arrow .m-arrow__head {
+  transform: translateX(3px);
+  transition-duration: 150ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .btn:hover:not(:disabled) .btn-seal-dot {
+    transform: scale(1.25);
+    background: #F05257;
+  }
+  :is(a, button):hover:not(:disabled) > .m-arrow .m-arrow__stem,
+  .prop-card--lead:hover .prop-lead-cta > .m-arrow .m-arrow__stem {
+    opacity: 1;
+    transform: none;
+    transition-duration: 150ms;
+  }
+  :is(a, button):hover:not(:disabled) > .m-arrow .m-arrow__head,
+  .prop-card--lead:hover .prop-lead-cta > .m-arrow .m-arrow__head {
+    transform: translateX(3px);
+    transition-duration: 150ms;
+  }
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: translateY(1px) scale(0.97);
+  box-shadow: none;
+  transition-duration: 90ms;
 }
 
-.btn-sm { height: 38px; padding: 0 14px; font-size: 0.875rem; }
-.btn-lg { height: 48px; padding: 0 24px; font-size: 1rem; }
+.btn-sm { height: 38px; padding: 0 15px; font-size: 0.875rem; gap: 8px; }
+.btn-lg { height: 48px; padding: 0 26px; font-size: 0.96875rem; gap: 11px; }
 .btn-block { width: 100%; }
 
 .btn-primary {
   background: var(--primary);
   color: var(--surface);
+  border-color: var(--primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 2px rgba(20, 20, 19, 0.12);
 }
-.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: #242422;
+    border-color: #242422;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 10px 22px -12px rgba(20, 20, 19, 0.45);
+  }
+}
 
 .btn-accent {
   background: var(--accent);
   color: var(--surface);
+  border-color: #660E12;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 2px 6px -2px rgba(130, 19, 24, 0.35);
 }
-.btn-accent:hover:not(:disabled) { background: var(--accent-hover); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-accent:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: #4D0A0D;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 24px -10px rgba(130, 19, 24, 0.52);
+  }
+}
 
 .btn-emerald {
   background: var(--emerald);
   color: var(--surface);
+  border-color: var(--emerald-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
-.btn-emerald:hover:not(:disabled) { background: var(--emerald-text); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-emerald:hover:not(:disabled) {
+    background: var(--emerald-text);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 10px 20px -12px rgba(28, 75, 54, 0.45);
+  }
+}
 
 .btn-outline {
-  background: transparent;
+  background: var(--surface);
   color: var(--primary);
   border-color: var(--border-strong);
+  box-shadow: 0 1px 2px rgba(20, 20, 19, 0.05);
 }
-.btn-outline:hover:not(:disabled) {
-  background: var(--surface-alt);
-  border-color: var(--primary);
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover:not(:disabled) {
+    background: var(--surface);
+    color: var(--accent);
+    border-color: var(--primary);
+    box-shadow: 0 8px 18px -12px rgba(20, 20, 19, 0.26);
+  }
 }
 
 .btn-danger {
   background: var(--danger);
   color: var(--surface);
+  border-color: #741418;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
-.btn-danger:hover:not(:disabled) { background: #7A181B; }
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled) {
+    background: #7A181B;
+    box-shadow: 0 10px 20px -12px rgba(148, 27, 32, 0.45);
+  }
+}
 
 .btn-danger-soft {
   background: var(--danger-bg);
   color: var(--danger);
   border-color: var(--danger-border);
 }
-.btn-danger-soft:hover:not(:disabled) { background: #F7DCD7; }
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger-soft:hover:not(:disabled) {
+    background: #F7DCD7;
+    border-color: var(--danger);
+  }
+}
 
 .btn-ghost-sm {
   background: transparent;
@@ -2064,13 +2177,20 @@ tbody tr:hover td { background: #F5F5F4; }
 /* Reduced motion: drop positional/scale movement, keep gentle opacity cues */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .btn:hover:not(:disabled),
   .btn:active:not(:disabled),
   .icon-btn:active,
   .nav-btn:active,
   .btn-text-nav:active,
   .modal-close:active,
   .menu-item:active,
-  .seg-tab:active {
+  .seg-tab:active,
+  :is(a, button):hover > .m-arrow :is(.m-arrow__head, .m-arrow__stem),
+  :is(a, button):focus-visible > .m-arrow :is(.m-arrow__head, .m-arrow__stem) {
+    transform: none;
+  }
+  .m-arrow__stem {
+    opacity: 1;
     transform: none;
   }
   .menu-popover,

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-type="service" data-radius="sharp">
+<html lang="vi" data-type="service" data-radius="sharp" data-buttons="arrow">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=17" />
+  <link rel="stylesheet" href="/css/styles.css?v=18" />
 </head>
 <body>
   <a class="skip-link" href="#mainAppContainer">Chuyển tới nội dung chính</a>
@@ -75,7 +75,11 @@
         <div id="authArea" class="auth-area">
           <button type="button" class="btn-text-nav" id="btnOpenAuth">Đăng nhập</button>
         </div>
-        <button type="button" class="btn btn-primary nav-post-cta" data-nav="agent" id="navAgentBtn">Đăng tin nhà đất</button>
+        <button type="button" class="btn btn-primary nav-post-cta" data-nav="agent" id="navAgentBtn">
+          <span class="btn-seal-dot" aria-hidden="true"></span>
+          <span>Đăng tin nhà đất</span>
+          <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+        </button>
         <div class="mobile-menu-anchor">
           <button type="button" class="icon-btn nav-mobile-toggle" id="btnMobileMenu" aria-label="Mở trình đơn điều hướng" aria-expanded="false" aria-controls="mobileMenuPopover" aria-haspopup="menu">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true">
@@ -106,8 +110,14 @@
           <h1 class="hero-title" id="heroTitle">Nhà đất có sổ đỏ gốc, xem trực tiếp với chính chủ.</h1>
           <p class="hero-subtitle">Mỗi bất động sản trên BĐS An Toàn đều đã qua đối chiếu giấy chứng nhận quyền sử dụng đất và định danh người bán trước khi mở lịch hẹn xem nhà.</p>
           <div class="hero-actions-row">
-            <a href="#catalogAnchor" class="btn btn-accent">Xem danh mục nhà đất</a>
-            <button type="button" class="btn btn-outline" data-nav="agent">Gửi hồ sơ đăng tin</button>
+            <a href="#catalogAnchor" class="btn btn-accent btn-lg">
+              <span>Xem danh mục nhà đất</span>
+              <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+            </a>
+            <button type="button" class="btn btn-outline btn-lg" data-nav="agent">
+              <span>Gửi hồ sơ đăng tin</span>
+              <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+            </button>
           </div>
           <dl class="hero-facts">
             <div class="hero-fact">
@@ -175,7 +185,10 @@
         </div>
 
         <div class="filter-action">
-          <button type="button" class="btn btn-primary btn-search-main" id="btnRunSearch">Lọc danh mục</button>
+          <button type="button" class="btn btn-primary btn-search-main" id="btnRunSearch">
+            <span>Lọc danh mục</span>
+            <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+          </button>
         </div>
       </div>
 
@@ -288,10 +301,10 @@
     </div>
   </footer>
 
-  <script src="/js/api.js?v=17"></script>
-  <script src="/js/customer.js?v=17"></script>
-  <script src="/js/agent.js?v=17"></script>
-  <script src="/js/app.js?v=17"></script>
-  <script src="/js/threeui-topo-shader.js?v=17"></script>
+  <script src="/js/api.js?v=18"></script>
+  <script src="/js/customer.js?v=18"></script>
+  <script src="/js/agent.js?v=18"></script>
+  <script src="/js/app.js?v=18"></script>
+  <script src="/js/threeui-topo-shader.js?v=18"></script>
 </body>
 </html>

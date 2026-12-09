@@ -24,7 +24,10 @@ window.AgentModule = (function () {
           <span class="chip-emerald">Kênh đăng tin xác thực eKYC</span>
           <h1 style="margin:14px 0 8px;font-size:1.85rem;font-weight:400">Đăng tin nhà đất và hồ sơ sổ đỏ</h1>
           <p class="muted" style="margin:0 0 22px">Dành cho môi giới và chủ nhà đã xác thực danh tính. Tệp ảnh tải lên được kiểm tra định dạng nhị phân thực tế và chuyển qua bộ phận đối chiếu pháp lý trước khi hiển thị.</p>
-          <button type="button" class="btn btn-accent" id="btnAgentLoginPrompt">Đăng nhập kênh môi giới</button>
+          <button type="button" class="btn btn-accent btn-lg" id="btnAgentLoginPrompt">
+            <span>Đăng nhập kênh môi giới</span>
+            <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+          </button>
         </div>
       `;
       document.getElementById('btnAgentLoginPrompt').onclick = () => window.AppController.openAuthView('moigioi@safeland.vn');
@@ -211,7 +214,10 @@ window.AgentModule = (function () {
             </div>
             <div style="display:flex;gap:10px">
               <button type="reset" class="btn btn-outline">Làm mới</button>
-              <button type="submit" class="btn btn-accent">Gửi tin kiểm duyệt</button>
+              <button type="submit" class="btn btn-accent">
+                <span>Gửi tin kiểm duyệt</span>
+                <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+              </button>
             </div>
           </div>
         </form>

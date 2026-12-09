@@ -142,7 +142,10 @@ window.CustomerModule = (function () {
                   <div class="prop-price">${esc(fmtPrice(p.price, p.transaction_type))}</div>
                   <div class="prop-specs-inline">${esc(p.area)} m²${bedText}</div>
                 </div>
-                <span class="prop-lead-cta">Xem hồ sơ nhà đất →</span>
+                <span class="prop-lead-cta">
+                  <span>Xem hồ sơ nhà đất</span>
+                  <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+                </span>
               </div>
             </div>
           </article>
@@ -319,7 +322,10 @@ window.CustomerModule = (function () {
               <label>Ghi chú cho buổi xem
                 <textarea name="message" rows="3" placeholder="Muốn xem bản gốc sổ đỏ, hỏi thêm về quy hoạch lộ giới..."></textarea>
               </label>
-              <button type="submit" class="btn btn-accent btn-block">Gửi lịch hẹn xem nhà</button>
+              <button type="submit" class="btn btn-accent btn-block btn-lg">
+                <span>Gửi lịch hẹn xem nhà</span>
+                <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+              </button>
               <p class="muted" style="margin:0;font-size:0.8125rem;padding-top:10px;border-top:1px solid var(--border);line-height:1.55">
                 Thông tin liên hệ được mã hóa đường truyền và chỉ chuyển riêng tới người phụ trách mã hồ sơ #${esc(p.code)}.
               </p>

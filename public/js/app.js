@@ -407,7 +407,10 @@ window.AppController = (function () {
                     <span data-r="sym">○ Ký tự đặc biệt (!@#$)</span>
                   </div>
                 </div>
-                <button type="submit" class="btn btn-accent btn-block btn-lg" id="btnLoginSubmit">Đăng nhập vào tài khoản</button>
+                <button type="submit" class="btn btn-accent btn-block btn-lg" id="btnLoginSubmit">
+                  <span>Đăng nhập vào tài khoản</span>
+                  <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+                </button>
                 <div style="text-align:center">
                   <button type="button" class="btn-link-editorial" data-action="auth-tab" data-mode="recovery" style="font-size:0.85rem">Quên mật khẩu hoặc mất thiết bị 2FA?</button>
                 </div>
@@ -428,7 +431,10 @@ window.AppController = (function () {
                     <button type="button" class="btn-link-editorial" data-action="auth-tab" data-mode="recovery" style="font-size:0.8125rem">Dùng mã dự phòng</button>
                   </div>
                 </div>
-                <button type="submit" class="btn btn-accent btn-block btn-lg">Xác thực mã và đăng nhập</button>
+                <button type="submit" class="btn btn-accent btn-block btn-lg">
+                  <span>Xác thực mã và đăng nhập</span>
+                  <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
+                </button>
               </form>
             ` : authMode === 'register' ? `
               <form id="registerStep1Form" style="display:flex;flex-direction:column;gap:12px">
