@@ -980,6 +980,123 @@ async function runTests() {
     assert.ok(pub.json.items.some((p) => p.code === created.json.code && p.images[0] === okUpload.json.url));
   });
 
+  await check('32. Register Confirm Password & Forgot Password 2-Step Email OTP Reset', async () => {
+    const { resetRateLimits } = require('../src/security/rateLimit');
+    resetRateLimits();
+    const fJar = {};
+    const fInit = await request({ path: '/api/auth/me' });
+    mergeCookies(fJar, fInit.headers['set-cookie']);
+    const fCsrf = fInit.json.csrfToken;
+
+    const testEmail = `reset-test-${Date.now()}@safeland.vn`;
+    // 1. Register rejects mismatched confirm_password
+    const mismatchReg = await request({
+      method: 'POST',
+      path: '/api/auth/register/send-otp',
+      headers: { Cookie: cookieHeader(fJar), 'X-CSRF-Token': fCsrf },
+      body: {
+        full_name: 'Người Test Quên MK',
+        email: testEmail,
+        phone: '0912345678',
+        password: 'OldPassword@2026!Ok',
+        confirm_password: 'DifferentPassword@2026!'
+      }
+    });
+    assert.equal(mismatchReg.status, 400);
+
+    // 2. Register cleanly with matching confirm_password
+    const regOtp = await request({
+      method: 'POST',
+      path: '/api/auth/register/send-otp',
+      headers: { Cookie: cookieHeader(fJar), 'X-CSRF-Token': fCsrf },
+      body: {
+        full_name: 'Người Test Quên MK',
+        email: testEmail,
+        phone: '0912345678',
+        password: 'OldPassword@2026!Ok',
+        confirm_password: 'OldPassword@2026!Ok'
+      }
+    });
+    assert.equal(regOtp.status, 200);
+    const regDone = await request({
+      method: 'POST',
+      path: '/api/auth/register',
+      headers: { Cookie: cookieHeader(fJar), 'X-CSRF-Token': fCsrf },
+      body: {
+        full_name: 'Người Test Quên MK',
+        email: testEmail,
+        phone: '0912345678',
+        password: 'OldPassword@2026!Ok',
+        confirm_password: 'OldPassword@2026!Ok',
+        otp_code: regOtp.json.demo_email_otp
+      }
+    });
+    assert.equal(regDone.status, 201);
+
+    // 3. Forgot password Step 1 sends reset OTP
+    const sent = await request({
+      method: 'POST',
+      path: '/api/auth/forgot-password/send-otp',
+      headers: { Cookie: cookieHeader(fJar), 'X-CSRF-Token': fCsrf },
+      body: { email: testEmail }
+    });
+    assert.equal(sent.status, 200);
+    assert.equal(sent.json.sent, true);
+    assert.ok(/^\d{6}$/.test(sent.json.demo_email_otp));
+
+    // 4. Rejects wrong OTP and mismatched confirm_password
+    const wrongOtp = await request({
+      method: 'POST',
+      path: '/api/auth/forgot-password/reset',
+      headers: { Cookie: cookieHeader(fJar), 'X-CSRF-Token': fCsrf },
+      body: {
+        email: testEmail,
+        otp_code: '000000',
+        new_password: 'BrandNewPwd@2026!Ok',
+        confirm_password: 'BrandNewPwd@2026!Ok'
+      }
+    });
+    assert.equal(wrongOtp.status, 400);
+
+    // 5. Rejects reusing previous password
+    const reusePwd = await request({
+      method: 'POST',
+      path: '/api/auth/forgot-password/reset',
+      headers: { Cookie: cookieHeader(fJar), 'X-CSRF-Token': fCsrf },
+      body: {
+        email: testEmail,
+        otp_code: sent.json.demo_email_otp,
+        new_password: 'OldPassword@2026!Ok',
+        confirm_password: 'OldPassword@2026!Ok'
+      }
+    });
+    assert.equal(reusePwd.status, 400);
+
+    // 6. Succeeds with valid OTP + strong matching new password
+    const resetOk = await request({
+      method: 'POST',
+      path: '/api/auth/forgot-password/reset',
+      headers: { Cookie: cookieHeader(fJar), 'X-CSRF-Token': fCsrf },
+      body: {
+        email: testEmail,
+        otp_code: sent.json.demo_email_otp,
+        new_password: 'BrandNewPwd@2026!Ok',
+        confirm_password: 'BrandNewPwd@2026!Ok'
+      }
+    });
+    assert.equal(resetOk.status, 200);
+
+    // 7. Verify login succeeds with the brand-new password
+    const loginNew = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(fJar), 'X-CSRF-Token': fCsrf },
+      body: { email: testEmail, password: 'BrandNewPwd@2026!Ok' }
+    });
+    assert.equal(loginNew.status, 200);
+    assert.equal(loginNew.json.user.email, testEmail);
+  });
+
   httpServer.close();
   if (httpsServer) httpsServer.close();
 

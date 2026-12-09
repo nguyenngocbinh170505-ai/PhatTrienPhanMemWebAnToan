@@ -18,7 +18,7 @@ const {
   isPasswordExpired
 } = require('../security/auth');
 const { generateSecret, generateTOTP, verifyTOTP, getOtpAuthUri } = require('../security/totp');
-const { sendRegistrationOtpEmail, isSmtpConfigured } = require('../security/mailer');
+const { sendRegistrationOtpEmail, sendPasswordResetOtpEmail, isSmtpConfigured } = require('../security/mailer');
 const { cleanString, isValidEmail, isValidPhone, validateStrongPassword } = require('../security/validator');
 const { logAudit } = require('../security/siem');
 const { ensureCsrfCookie } = require('../security/csrf');
@@ -52,10 +52,14 @@ function registerAuthRoutes(app) {
     const fullName = cleanString(req.body.full_name, 100);
     const phone = cleanString(req.body.phone, 20);
     const password = String(req.body.password || '');
+    const confirmPassword = req.body.confirm_password;
 
     if (!isValidEmail(email)) return res.json(400, { error: 'Email không hợp lệ.' });
     if (fullName.length < 2) return res.json(400, { error: 'Vui lòng nhập họ tên đầy đủ.' });
     if (phone && !isValidPhone(phone)) return res.json(400, { error: 'Số điện thoại không đúng định dạng Việt Nam.' });
+    if (confirmPassword !== undefined && password !== String(confirmPassword)) {
+      return res.json(400, { error: 'Mật khẩu nhập lại không khớp. Vui lòng kiểm tra lại.' });
+    }
 
     const pwdCheck = validateStrongPassword(password);
     if (!pwdCheck.valid) {
@@ -128,12 +132,16 @@ function registerAuthRoutes(app) {
     const fullName = cleanString(req.body.full_name, 100);
     const phone = cleanString(req.body.phone, 20);
     const password = String(req.body.password || '');
+    const confirmPassword = req.body.confirm_password;
     const otpCode = String(req.body.otp_code || '').trim();
     const role = req.body.role === 'agent' ? 'agent' : 'customer'; // Never allow self-registering admin/staff!
 
     if (!isValidEmail(email)) return res.json(400, { error: 'Email không hợp lệ.' });
     if (fullName.length < 2) return res.json(400, { error: 'Vui lòng nhập họ tên đầy đủ.' });
     if (phone && !isValidPhone(phone)) return res.json(400, { error: 'Số điện thoại không đúng định dạng Việt Nam.' });
+    if (confirmPassword !== undefined && password !== String(confirmPassword)) {
+      return res.json(400, { error: 'Mật khẩu nhập lại không khớp. Vui lòng kiểm tra lại.' });
+    }
 
     // Slide 4: Strong Password Enforcement (>12 chars, upper, lower, number, special)
     const pwdCheck = validateStrongPassword(password);
@@ -495,6 +503,151 @@ function registerAuthRoutes(app) {
     });
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
     res.json(200, { user: sanitizeUser(updated), message: 'Đã gửi hồ sơ eKYC. Quản trị viên sẽ kiểm duyệt để cấp tích xanh uy tín.' });
+  });
+
+  // Forgot Password — Step 1: Send 6-digit OTP to registered Email
+  app.post('/api/auth/forgot-password/send-otp', async (req, res) => {
+    const db = getDb();
+    const email = cleanString(req.body.email, 120).toLowerCase();
+    if (!isValidEmail(email)) return res.json(400, { error: 'Vui lòng nhập địa chỉ email hợp lệ.' });
+
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    if (!user) return res.json(404, { error: 'Không tìm thấy tài khoản nào đăng ký bằng email này.' });
+    if (!user.is_active) return res.json(403, { error: 'Tài khoản này đang bị vô hiệu hóa. Vui lòng liên hệ quản trị viên.' });
+
+    const now = Date.now();
+    const latest = db.prepare(`
+      SELECT * FROM email_otps WHERE email = ? AND purpose = 'reset_password' AND used = 0 ORDER BY created_at DESC LIMIT 1
+    `).get(email);
+    if (latest && latest.resend_after > now) {
+      const waitSec = Math.ceil((latest.resend_after - now) / 1000);
+      return res.json(429, { error: `Vui lòng chờ ${waitSec} giây trước khi gửi lại mã khôi phục.`, retry_after_seconds: waitSec });
+    }
+
+    db.prepare("UPDATE email_otps SET used = 1 WHERE email = ? AND purpose = 'reset_password' AND used = 0").run(email);
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const otpHash = hashEmailOtp(email, otp);
+
+    try {
+      const mailRes = await sendPasswordResetOtpEmail({ to: email, fullName: user.full_name, otp });
+      db.prepare(`
+        INSERT INTO email_otps (email, purpose, otp_hash, attempts, used, expires_at, resend_after, created_at)
+        VALUES (?, 'reset_password', ?, 0, 0, ?, ?, ?)
+      `).run(email, otpHash, now + OTP_TTL_MS, now + OTP_COOLDOWN_MS, now);
+
+      logAudit({
+        user,
+        action: 'PASSWORD_RESET_OTP_SENT',
+        resource: '/api/auth/forgot-password/send-otp',
+        severity: 'INFO',
+        ip: req.clientIp,
+        userAgent: req.headers['user-agent'],
+        details: `Gửi mã OTP khôi phục mật khẩu tới ${email} (mode: ${mailRes.mode})`
+      });
+
+      res.json(200, {
+        sent: true,
+        delivery_mode: mailRes.mode,
+        cooldown_seconds: Math.floor(OTP_COOLDOWN_MS / 1000),
+        expires_minutes: Math.floor(OTP_TTL_MS / 60000),
+        demo_email_otp: mailRes.demoOtp,
+        message: mailRes.sent
+          ? `Đã gửi mã OTP 6 chữ số đặt lại mật khẩu tới ${email}! Vui lòng kiểm tra hộp thư (kể cả mục Spam).`
+          : `Đã tạo mã OTP đặt lại mật khẩu cho ${email} (môi trường cục bộ).`
+      });
+    } catch (err) {
+      logAudit({
+        user,
+        action: 'PASSWORD_RESET_OTP_FAILED',
+        resource: '/api/auth/forgot-password/send-otp',
+        severity: 'HIGH',
+        ip: req.clientIp,
+        details: `Lỗi gửi OTP khôi phục mật khẩu tới ${email}: ${err.message}`
+      });
+      res.json(502, { error: `Không thể gửi email khôi phục: ${err.message}` });
+    }
+  });
+
+  // Forgot Password — Step 2: Verify 6-digit OTP & Set New Strong Password
+  app.post('/api/auth/forgot-password/reset', (req, res) => {
+    const db = getDb();
+    const email = cleanString(req.body.email, 120).toLowerCase();
+    const otpCode = String(req.body.otp_code || '').trim();
+    const newPassword = String(req.body.new_password || '');
+    const confirmPassword = String(req.body.confirm_password || '');
+
+    if (!isValidEmail(email)) return res.json(400, { error: 'Email không hợp lệ.' });
+    if (!/^\d{6}$/.test(otpCode)) return res.json(400, { error: 'Vui lòng nhập đúng mã OTP 6 chữ số đã gửi về email.' });
+    if (newPassword !== confirmPassword) return res.json(400, { error: 'Mật khẩu mới nhập lại không khớp.' });
+
+    const pwdCheck = validateStrongPassword(newPassword);
+    if (!pwdCheck.valid) {
+      return res.json(400, {
+        error: 'Mật khẩu mới chưa đạt chuẩn an toàn bảo mật.',
+        details: pwdCheck.errors
+      });
+    }
+
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    if (!user || !user.is_active) return res.json(404, { error: 'Tài khoản không tồn tại hoặc đã bị khóa.' });
+
+    const now = Date.now();
+    const record = db.prepare(`
+      SELECT * FROM email_otps WHERE email = ? AND purpose = 'reset_password' AND used = 0 ORDER BY created_at DESC LIMIT 1
+    `).get(email);
+
+    if (!record) return res.json(400, { error: 'Chưa có mã OTP khôi phục hợp lệ. Vui lòng bấm gửi mã trước.' });
+    if (record.expires_at < now) {
+      db.prepare('UPDATE email_otps SET used = 1 WHERE id = ?').run(record.id);
+      return res.json(400, { error: 'Mã OTP đã hết hạn (5 phút). Vui lòng yêu cầu gửi mã mới.' });
+    }
+    if (record.attempts >= OTP_MAX_ATTEMPTS) {
+      db.prepare('UPDATE email_otps SET used = 1 WHERE id = ?').run(record.id);
+      return res.json(429, { error: 'Nhập sai mã OTP quá 5 lần. Mã đã bị hủy, vui lòng gửi mã mới.' });
+    }
+
+    const expectedHash = hashEmailOtp(email, otpCode);
+    const matched = crypto.timingSafeEqual(Buffer.from(record.otp_hash, 'hex'), Buffer.from(expectedHash, 'hex'));
+    if (!matched) {
+      db.prepare('UPDATE email_otps SET attempts = attempts + 1 WHERE id = ?').run(record.id);
+      const remain = OTP_MAX_ATTEMPTS - (record.attempts + 1);
+      logAudit({
+        user,
+        action: 'PASSWORD_RESET_OTP_INVALID',
+        resource: '/api/auth/forgot-password/reset',
+        severity: 'WARN',
+        ip: req.clientIp,
+        details: `Sai mã OTP đặt lại mật khẩu cho ${email} (còn ${remain} lần thử)`
+      });
+      return res.json(400, { error: `Mã OTP không chính xác (còn ${Math.max(0, remain)} lần thử).` });
+    }
+
+    // Prevent reusing any of the last 5 passwords (Slide 4 policy)
+    const history = db.prepare('SELECT password_hash FROM password_history WHERE user_id = ? ORDER BY created_at DESC LIMIT 5').all(user.id);
+    for (const h of history) {
+      if (verifyPassword(newPassword, h.password_hash)) {
+        return res.json(400, { error: 'Không được sử dụng lại 5 mật khẩu gần nhất. Hãy chọn mật khẩu mới khác.' });
+      }
+    }
+
+    const newHash = hashPassword(newPassword);
+    db.prepare('UPDATE users SET password_hash = ?, password_changed_at = ?, failed_login_attempts = 0, locked_until = NULL WHERE id = ?')
+      .run(newHash, now, user.id);
+    db.prepare('INSERT INTO password_history (user_id, password_hash, created_at) VALUES (?, ?, ?)').run(user.id, newHash, now);
+    db.prepare('UPDATE email_otps SET used = 1 WHERE id = ?').run(record.id);
+
+    logAudit({
+      user,
+      action: 'PASSWORD_RESET_SUCCESS',
+      resource: '/api/auth/forgot-password/reset',
+      severity: 'INFO',
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'],
+      details: `Đặt lại mật khẩu thành công qua Email OTP cho ${email}`
+    });
+
+    res.json(200, { message: 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay bằng mật khẩu mới.' });
   });
 }
 

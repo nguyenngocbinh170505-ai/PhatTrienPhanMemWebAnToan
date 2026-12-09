@@ -251,30 +251,8 @@ function sendViaSmtps({ host, port, user, pass, from, to, subject, html }) {
   });
 }
 
-async function sendRegistrationOtpEmail({ to, fullName, otp }) {
+async function deliverOtpEmail({ to, subject, html, otp }) {
   loadEnv();
-  const safeName = String(fullName || 'Quý khách').replace(/[<>&"']/g, '');
-  const subject = `[HTB Land] Mã OTP xác thực đăng ký: ${otp}`;
-  const html = `
-    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #dce5e2;border-radius:16px;overflow:hidden;background:#ffffff">
-      <div style="background:linear-gradient(135deg,#0b2b26,#15473e);padding:24px 28px;color:#ffffff">
-        <div style="font-size:12px;letter-spacing:1.5px;color:#f3d28f;font-weight:700">HTB LAND • XÁC THỰC BẢO MẬT</div>
-        <h2 style="margin:6px 0 0;font-size:20px">Mã OTP xác nhận đăng ký tài khoản</h2>
-      </div>
-      <div style="padding:26px 28px;color:#102320;line-height:1.6">
-        <p style="margin-top:0">Xin chào <strong>${safeName}</strong>,</p>
-        <p>Cảm ơn bạn đã đăng ký tài khoản tại <strong>HTB Land</strong>. Vui lòng nhập mã OTP 6 chữ số dưới đây để hoàn tất xác thực email:</p>
-        <div style="margin:22px 0;padding:18px;text-align:center;background:#f4f7f6;border:2px dashed #c89a4b;border-radius:12px">
-          <div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#0b2b26;font-family:Consolas,monospace">${otp}</div>
-          <div style="font-size:12px;color:#5a6f6b;margin-top:6px">Mã có hiệu lực trong <strong>5 phút</strong> và chỉ sử dụng 1 lần.</div>
-        </div>
-        <p style="font-size:13px;color:#5a6f6b;background:#fef6e4;padding:10px 14px;border-radius:8px;border-left:3px solid #c89a4b">
-          <strong>Lưu ý an toàn:</strong> Tuyệt đối không chia sẻ mã OTP này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu đăng ký, hãy bỏ qua email này.
-        </p>
-      </div>
-    </div>
-  `;
-
   if (!isSmtpConfigured()) {
     console.log(`[HTB Land Mailer - LOCAL] OTP for ${to}: ${otp}`);
     return { sent: false, mode: 'demo_preview', demoOtp: otp };
@@ -326,6 +304,56 @@ async function sendRegistrationOtpEmail({ to, fullName, otp }) {
   });
 }
 
+async function sendRegistrationOtpEmail({ to, fullName, otp }) {
+  const safeName = String(fullName || 'Quý khách').replace(/[<>&"']/g, '');
+  const subject = `[HTB Land] Mã OTP xác thực đăng ký: ${otp}`;
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e8e0da;border-radius:16px;overflow:hidden;background:#ffffff">
+      <div style="background:linear-gradient(135deg,#420819,#5c0e24);padding:24px 28px;color:#ffffff">
+        <div style="font-size:12px;letter-spacing:1.5px;color:#f3d7a8;font-weight:700">HTB LAND • XÁC THỰC BẢO MẬT</div>
+        <h2 style="margin:6px 0 0;font-size:20px">Mã OTP xác nhận đăng ký tài khoản</h2>
+      </div>
+      <div style="padding:26px 28px;color:#1e171a;line-height:1.6">
+        <p style="margin-top:0">Xin chào <strong>${safeName}</strong>,</p>
+        <p>Cảm ơn bạn đã đăng ký tài khoản tại <strong>HTB Land</strong>. Vui lòng nhập mã OTP 6 chữ số dưới đây để hoàn tất xác thực email:</p>
+        <div style="margin:22px 0;padding:18px;text-align:center;background:#faf8f5;border:2px dashed #a6763c;border-radius:12px">
+          <div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#5c0e24;font-family:Consolas,monospace">${otp}</div>
+          <div style="font-size:12px;color:#6e6267;margin-top:6px">Mã có hiệu lực trong <strong>5 phút</strong> và chỉ sử dụng 1 lần.</div>
+        </div>
+        <p style="font-size:13px;color:#6e6267;background:#faf2e6;padding:10px 14px;border-radius:8px;border-left:3px solid #a6763c">
+          <strong>Lưu ý an toàn:</strong> Tuyệt đối không chia sẻ mã OTP này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu đăng ký, hãy bỏ qua email này.
+        </p>
+      </div>
+    </div>
+  `;
+  return await deliverOtpEmail({ to, subject, html, otp });
+}
+
+async function sendPasswordResetOtpEmail({ to, fullName, otp }) {
+  const safeName = String(fullName || 'Quý khách').replace(/[<>&"']/g, '');
+  const subject = `[HTB Land] Mã OTP khôi phục mật khẩu: ${otp}`;
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e8e0da;border-radius:16px;overflow:hidden;background:#ffffff">
+      <div style="background:linear-gradient(135deg,#420819,#5c0e24);padding:24px 28px;color:#ffffff">
+        <div style="font-size:12px;letter-spacing:1.5px;color:#f3d7a8;font-weight:700">HTB LAND • KHÔI PHỤC MẬT KHẨU</div>
+        <h2 style="margin:6px 0 0;font-size:20px">Mã OTP đặt lại mật khẩu tài khoản</h2>
+      </div>
+      <div style="padding:26px 28px;color:#1e171a;line-height:1.6">
+        <p style="margin-top:0">Xin chào <strong>${safeName}</strong>,</p>
+        <p>Chúng tôi nhận được yêu cầu <strong>đặt lại mật khẩu</strong> cho tài khoản <strong>HTB Land</strong> của bạn. Vui lòng nhập mã OTP 6 chữ số bên dưới để tạo mật khẩu mới:</p>
+        <div style="margin:22px 0;padding:18px;text-align:center;background:#faf8f5;border:2px dashed #a6763c;border-radius:12px">
+          <div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#5c0e24;font-family:Consolas,monospace">${otp}</div>
+          <div style="font-size:12px;color:#6e6267;margin-top:6px">Mã có hiệu lực trong <strong>5 phút</strong> và chỉ sử dụng 1 lần.</div>
+        </div>
+        <p style="font-size:13px;color:#6e6267;background:#fef3f2;padding:10px 14px;border-radius:8px;border-left:3px solid #b42318">
+          <strong>Cảnh báo bảo mật:</strong> Tuyệt đối không cung cấp mã OTP này cho bất kỳ ai. Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này — mật khẩu cũ của bạn vẫn an toàn.
+        </p>
+      </div>
+    </div>
+  `;
+  return await deliverOtpEmail({ to, subject, html, otp });
+}
+
 async function sendSecurityAlertEmail({ to, severity = 'HIGH', title, message, ip = '' }) {
   loadEnv();
   if (!isSmtpConfigured() || !to) {
@@ -358,4 +386,4 @@ async function sendSecurityAlertEmail({ to, severity = 'HIGH', title, message, i
   });
 }
 
-module.exports = { sendRegistrationOtpEmail, sendSecurityAlertEmail, isSmtpConfigured };
+module.exports = { sendRegistrationOtpEmail, sendPasswordResetOtpEmail, sendSecurityAlertEmail, isSmtpConfigured };

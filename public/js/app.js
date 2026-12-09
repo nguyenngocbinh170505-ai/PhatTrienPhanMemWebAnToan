@@ -165,6 +165,9 @@ window.AppController = (function () {
           <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
             <label>Email <input type="email" name="email" id="loginEmail" required value="${esc(prefillEmail)}" placeholder="email@safeland.vn" /></label>
             <label>Mật khẩu <input type="password" name="password" id="loginPwd" required value="${esc(pwdMap[prefillEmail] || '')}" placeholder="•••••••••••••" /></label>
+            <div style="display:flex;justify-content:flex-end;margin-top:-4px">
+              <button type="button" class="link-btn" style="font-size:0.82rem" data-action="auth-forgot-open">Quên mật khẩu?</button>
+            </div>
             <button type="submit" class="btn btn-primary">Đăng nhập an toàn</button>
           </form>
 
@@ -199,7 +202,8 @@ window.AppController = (function () {
                 <option value="agent">Người bán / Môi giới BĐS (Tặng 500k ví)</option>
               </select>
             </label>
-            <label>Mật khẩu mạnh (&gt;12 ký tự) <input type="password" name="password" required minlength="13" placeholder="Ví dụ: SafeLand@2026!Pro" /></label>
+            <label>Mật khẩu mạnh (&gt;12 ký tự) <input type="password" name="password" id="regPassword" required minlength="13" placeholder="Ví dụ: SafeLand@2026!Pro" /></label>
+            <label>Nhập lại mật khẩu <input type="password" name="confirm_password" id="regConfirmPwd" required minlength="13" placeholder="Nhập lại chính xác mật khẩu ở trên" /></label>
             <button type="submit" class="btn btn-primary" id="btnSendRegOtp">📧 Gửi mã OTP 6 số về Email</button>
           </form>
 
@@ -219,8 +223,68 @@ window.AppController = (function () {
             </div>
           </form>
         </div>
+
+        <div id="forgotFlowBox" class="hidden">
+          <form id="forgotStep1Form" style="display:flex;flex-direction:column;gap:12px">
+            <div class="card" style="padding:12px 14px;background:var(--surface-alt);font-size:0.82rem">
+              <strong>🔑 Khôi phục mật khẩu qua Email OTP</strong>
+              <p class="muted" style="margin:4px 0 0;font-size:0.8rem">Nhập email tài khoản của bạn. Hệ thống sẽ gửi mã OTP 6 chữ số (hiệu lực 5 phút) về hộp thư để bạn đặt lại mật khẩu mới an toàn.</p>
+            </div>
+            <label>Email tài khoản đã đăng ký
+              <input type="email" name="email" id="forgotEmailInput" required placeholder="emailcuaban@gmail.com" />
+            </label>
+            <button type="submit" class="btn btn-primary" id="btnSendForgotOtp">📧 Gửi mã OTP khôi phục về Email</button>
+            <div style="text-align:center">
+              <button type="button" class="link-btn" style="font-size:0.83rem" data-action="auth-forgot-back-login">← Quay lại đăng nhập</button>
+            </div>
+          </form>
+
+          <form id="forgotStep2Form" class="hidden" style="display:flex;flex-direction:column;gap:11px">
+            <div class="card" style="background:var(--accent-soft);border-color:var(--accent)">
+              <strong>📧 Nhập mã OTP &amp; Tạo mật khẩu mới</strong>
+              <p id="forgotOtpStatusText" class="muted" style="margin:4px 0 0;font-size:0.82rem"></p>
+              <div id="forgotOtpDemoHint" class="mono" style="margin-top:6px;font-weight:700;color:var(--primary)"></div>
+            </div>
+            <label>Mã OTP 6 chữ số từ Email
+              <input name="otp_code" id="forgotOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="mono" style="font-size:1.35rem;letter-spacing:0.32em;text-align:center" />
+            </label>
+            <label>Mật khẩu mới (&gt;12 ký tự: hoa, thường, số, ký tự đặc biệt)
+              <input type="password" name="new_password" id="forgotNewPwd" required minlength="13" placeholder="Ví dụ: HtbLand@2026!New" />
+            </label>
+            <label>Nhập lại mật khẩu mới
+              <input type="password" name="confirm_password" id="forgotConfirmPwd" required minlength="13" placeholder="Nhập lại chính xác mật khẩu mới" />
+            </label>
+            <button type="submit" class="btn btn-gold">✓ Xác nhận &amp; Đặt lại mật khẩu</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <button type="button" class="btn btn-outline btn-sm" data-action="forgot-back-step1">← Đổi email khác</button>
+              <button type="button" class="btn btn-ghost-sm" id="btnResendForgotOtp" data-action="forgot-resend-otp" disabled>Gửi lại mã (60s)</button>
+            </div>
+          </form>
+        </div>
       </div>
     `);
+  }
+
+  let forgotCountdownTimer = null;
+  function startForgotOtpCountdown(sec = 60) {
+    if (forgotCountdownTimer) clearInterval(forgotCountdownTimer);
+    let left = sec;
+    const btn = document.getElementById('btnResendForgotOtp');
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = `Gửi lại mã (${left}s)`;
+    forgotCountdownTimer = setInterval(() => {
+      left -= 1;
+      const b = document.getElementById('btnResendForgotOtp');
+      if (!b) { clearInterval(forgotCountdownTimer); return; }
+      if (left <= 0) {
+        clearInterval(forgotCountdownTimer);
+        b.disabled = false;
+        b.textContent = '↻ Gửi lại mã OTP';
+      } else {
+        b.textContent = `Gửi lại mã (${left}s)`;
+      }
+    }, 1000);
   }
 
   let regCountdownTimer = null;
@@ -666,8 +730,43 @@ window.AppController = (function () {
       } else if (act === 'auth-mode') {
         const m = el.dataset.mode;
         el.parentElement.querySelectorAll('.pill-tab').forEach((b) => b.classList.toggle('active', b === el));
-        document.getElementById('authLoginBox').classList.toggle('hidden', m !== 'login');
-        document.getElementById('registerFlowBox').classList.toggle('hidden', m !== 'register');
+        document.getElementById('authLoginBox')?.classList.toggle('hidden', m !== 'login');
+        document.getElementById('registerFlowBox')?.classList.toggle('hidden', m !== 'register');
+        document.getElementById('forgotFlowBox')?.classList.add('hidden');
+      } else if (act === 'auth-forgot-open') {
+        const pre = document.getElementById('loginEmail')?.value?.trim() || '';
+        document.getElementById('authLoginBox')?.classList.add('hidden');
+        document.getElementById('registerFlowBox')?.classList.add('hidden');
+        document.getElementById('forgotFlowBox')?.classList.remove('hidden');
+        document.getElementById('forgotStep1Form')?.classList.remove('hidden');
+        document.getElementById('forgotStep2Form')?.classList.add('hidden');
+        const inp = document.getElementById('forgotEmailInput');
+        if (inp) {
+          if (pre) inp.value = pre;
+          inp.focus();
+        }
+      } else if (act === 'auth-forgot-back-login') {
+        document.getElementById('forgotFlowBox')?.classList.add('hidden');
+        document.getElementById('authLoginBox')?.classList.remove('hidden');
+        document.getElementById('loginForm')?.classList.remove('hidden');
+        document.getElementById('mfaVerifyForm')?.classList.add('hidden');
+      } else if (act === 'forgot-back-step1') {
+        document.getElementById('forgotStep2Form')?.classList.add('hidden');
+        document.getElementById('forgotStep1Form')?.classList.remove('hidden');
+      } else if (act === 'forgot-resend-otp') {
+        const email = window.SafeLandState.pendingForgotEmail;
+        if (!email) return;
+        try {
+          el.disabled = true;
+          const res = await apiFetch('/api/auth/forgot-password/send-otp', { method: 'POST', body: { email } });
+          showToast(res.message, 'success');
+          document.getElementById('forgotOtpStatusText').textContent = res.message;
+          document.getElementById('forgotOtpDemoHint').textContent = res.demo_email_otp ? `Mã OTP khôi phục (cục bộ): ${res.demo_email_otp}` : '';
+          startForgotOtpCountdown(res.cooldown_seconds || 60);
+        } catch (err) {
+          el.disabled = false;
+          showToast(err.message, 'error');
+        }
       } else if (act === 'reg-back-step1') {
         document.getElementById('registerStep2Form')?.classList.add('hidden');
         document.getElementById('registerStep1Form')?.classList.remove('hidden');
@@ -901,6 +1000,11 @@ window.AppController = (function () {
             switchView('admin');
           }
         } else if (form.id === 'registerStep1Form') {
+          if (fd.password !== fd.confirm_password) {
+            showToast('Mật khẩu nhập lại không khớp! Vui lòng kiểm tra lại.', 'error');
+            document.getElementById('regConfirmPwd')?.focus();
+            return;
+          }
           const btn = document.getElementById('btnSendRegOtp');
           if (btn) { btn.disabled = true; btn.textContent = 'Đang gửi mã OTP...'; }
           try {
@@ -914,7 +1018,7 @@ window.AppController = (function () {
               hint.textContent = `Mã OTP xác thực (cục bộ): ${res.demo_email_otp}`;
               document.getElementById('regOtpInput').value = res.demo_email_otp;
             } else {
-              hint.textContent = `✓ Đã gửi email xác thực qua SMTP TLS tới ${fd.email}`;
+              hint.textContent = `✓ Đã gửi email xác thực tới ${fd.email}`;
               document.getElementById('regOtpInput').value = '';
             }
             document.getElementById('regOtpInput').focus();
@@ -933,6 +1037,56 @@ window.AppController = (function () {
           showToast(res.message, 'success');
           window.CustomerModule.syncWishlist();
           window.CustomerModule.syncSavedSearches();
+        } else if (form.id === 'forgotStep1Form') {
+          const btn = document.getElementById('btnSendForgotOtp');
+          if (btn) { btn.disabled = true; btn.textContent = 'Đang gửi mã OTP...'; }
+          try {
+            const res = await apiFetch('/api/auth/forgot-password/send-otp', { method: 'POST', body: { email: fd.email } });
+            window.SafeLandState.pendingForgotEmail = fd.email;
+            document.getElementById('forgotStep1Form').classList.add('hidden');
+            document.getElementById('forgotStep2Form').classList.remove('hidden');
+            document.getElementById('forgotOtpStatusText').textContent = res.message;
+            const hint = document.getElementById('forgotOtpDemoHint');
+            if (res.demo_email_otp) {
+              hint.textContent = `Mã OTP khôi phục (cục bộ): ${res.demo_email_otp}`;
+              document.getElementById('forgotOtpInput').value = res.demo_email_otp;
+            } else {
+              hint.textContent = `✓ Đã gửi mã OTP khôi phục tới ${fd.email}`;
+              document.getElementById('forgotOtpInput').value = '';
+            }
+            document.getElementById('forgotOtpInput').focus();
+            startForgotOtpCountdown(res.cooldown_seconds || 60);
+            showToast(res.message, 'success');
+          } finally {
+            if (btn) { btn.disabled = false; btn.textContent = '📧 Gửi mã OTP khôi phục về Email'; }
+          }
+        } else if (form.id === 'forgotStep2Form') {
+          if (fd.new_password !== fd.confirm_password) {
+            showToast('Mật khẩu mới nhập lại không khớp! Vui lòng kiểm tra lại.', 'error');
+            document.getElementById('forgotConfirmPwd')?.focus();
+            return;
+          }
+          const email = window.SafeLandState.pendingForgotEmail || document.getElementById('forgotEmailInput')?.value || '';
+          const res = await apiFetch('/api/auth/forgot-password/reset', {
+            method: 'POST',
+            body: {
+              email,
+              otp_code: fd.otp_code,
+              new_password: fd.new_password,
+              confirm_password: fd.confirm_password
+            }
+          });
+          window.SafeLandState.pendingForgotEmail = null;
+          showToast(res.message, 'success');
+          // Return smoothly to Login form with email prefilled
+          document.getElementById('forgotFlowBox')?.classList.add('hidden');
+          document.getElementById('authLoginBox')?.classList.remove('hidden');
+          document.getElementById('loginForm')?.classList.remove('hidden');
+          document.getElementById('mfaVerifyForm')?.classList.add('hidden');
+          const le = document.getElementById('loginEmail');
+          const lp = document.getElementById('loginPwd');
+          if (le) le.value = email;
+          if (lp) { lp.value = ''; lp.focus(); }
         } else if (form.id === 'changePwdForm') {
           const res = await apiFetch('/api/auth/change-password', { method: 'POST', body: fd });
           showToast(res.message, 'success');
