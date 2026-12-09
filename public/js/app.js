@@ -115,6 +115,8 @@ window.AppController = (function () {
     await Promise.all([refreshSession(), loadMeta()]);
     await window.CustomerModule.loadProperties();
     renderSecurityPolicyView();
+    if (window.location.hash === '#login') openAuthView('', 'login');
+    else if (window.location.hash === '#register') openAuthView('', 'register');
     setInterval(async () => {
       if (!window.SafeLandState.user) return;
       const prevUnread = window.SafeLandState.unreadNotifications || 0;
@@ -275,33 +277,32 @@ window.AppController = (function () {
       : notice.type === 'warn' || notice.type === 'info'
         ? 'auth-alert-warn'
         : 'auth-alert-error';
-    const icon = notice.type === 'success' ? '✓' : notice.type === 'locked' ? '🔒' : notice.type === 'info' ? '🛡' : '✕';
 
     box.innerHTML = `
       <div class="auth-alert ${cls}" role="alert" id="authAlertBanner">
-        <div class="auth-alert-title">${icon} ${esc(notice.title || 'Thông báo đăng nhập')}</div>
+        <div class="auth-alert-title">${esc(notice.title || 'Thông báo đăng nhập')}</div>
         <div>${esc(notice.message || '')}</div>
         ${notice.remaining_attempts !== undefined && notice.type === 'error' ? `
-          <div style="margin-top:6px;font-weight:700">⚠ Số lần thử còn lại trước khi tạm khóa 15 phút: ${notice.remaining_attempts}/${notice.max_attempts || 5}</div>
+          <div style="margin-top:6px;font-weight:600">Số lần thử còn lại trước khi tạm khóa 15 phút: ${notice.remaining_attempts}/${notice.max_attempts || 5}</div>
         ` : ''}
         ${notice.type === 'locked' && notice.retry_after_seconds ? `
-          <div class="lockout-timer-pill" id="lockoutCountdownPill">⏱ Thời gian mở khóa còn lại: ${formatMmSs(notice.retry_after_seconds)}</div>
+          <div class="lockout-timer-pill" id="lockoutCountdownPill">Mở khóa sau ${formatMmSs(notice.retry_after_seconds)}</div>
         ` : ''}
         ${notice.ip ? `
           <div class="auth-alert-meta">
-            IP: ${esc(notice.ip)}${notice.device ? ` • Thiết bị: ${esc(notice.device)}` : ''} • Thời gian: ${fmtDate(notice.timestamp || Date.now())}
+            IP ${esc(notice.ip)}${notice.device ? ` · ${esc(notice.device)}` : ''} · ${fmtDate(notice.timestamp || Date.now())}
           </div>
         ` : ''}
       </div>
     `;
 
-    // Live MM:SS lockout countdown matching Stitch screen (ng_nh_p_qu_n_tr_t_m_kh_a_15_ph_t_http_429)
+    // Live MM:SS lockout countdown
     if (notice.type === 'locked' && notice.retry_after_seconds > 0) {
       let left = Number(notice.retry_after_seconds);
       const submitBtn = document.getElementById('btnLoginSubmit');
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.textContent = `🔒 Đã tạm khóa (Thử lại sau ${formatMmSs(left)})`;
+        submitBtn.textContent = `Đã tạm khóa (${formatMmSs(left)})`;
       }
       lockoutInterval = setInterval(() => {
         left -= 1;
@@ -309,11 +310,14 @@ window.AppController = (function () {
         const btn = document.getElementById('btnLoginSubmit');
         if (left <= 0) {
           clearLockoutTimer();
-          if (pill) pill.textContent = '✓ Đã hết thời gian tạm khóa. Bạn có thể thử đăng nhập lại.';
-          if (btn) { btn.disabled = false; btn.textContent = '→ Xác thực & Đăng nhập'; }
+          if (pill) pill.textContent = 'Đã hết thời gian tạm khóa. Bạn có thể đăng nhập lại.';
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<span>Đăng nhập vào tài khoản</span><svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>';
+          }
         } else {
-          if (pill) pill.textContent = `⏱ Thời gian mở khóa còn lại: ${formatMmSs(left)}`;
-          if (btn) btn.textContent = `🔒 Đã tạm khóa (Thử lại sau ${formatMmSs(left)})`;
+          if (pill) pill.textContent = `Mở khóa sau ${formatMmSs(left)}`;
+          if (btn) btn.textContent = `Đã tạm khóa (${formatMmSs(left)})`;
         }
       }, 1000);
     }
@@ -325,6 +329,10 @@ window.AppController = (function () {
     const ss = String(s % 60).padStart(2, '0');
     return `${mm}:${ss}`;
   }
+
+  const EYE_ICON_SVG = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z"></path><circle cx="10" cy="10" r="2.2"></circle></svg>';
+  const EYE_OFF_SVG = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 14 14"></path><path d="M8.5 5.2A7.7 7.7 0 0 1 10 5c4.7 0 7.5 5 7.5 5a13 13 0 0 1-2.5 3"></path><path d="M12.2 14.6A7.5 7.5 0 0 1 10 15c-4.7 0-7.5-5-7.5-5a13.3 13.3 0 0 1 3-3.4"></path></svg>';
+  const ARROW_SVG = '<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>';
 
   function renderAuthPortal(prefillEmail = '') {
     const root = document.getElementById('authPortalRoot');
@@ -340,161 +348,248 @@ window.AppController = (function () {
       'khachhang@safeland.vn': 'Khach@SafeLand2026!'
     } : {};
 
+    const visualCfg = authMode === 'register'
+      ? {
+        img: '/images/properties/interior-bedroom.jpg',
+        alt: 'Không gian phòng ngủ kiến trúc hiện đại đón sáng tự nhiên',
+        copy: 'Tài khoản mới được xác thực qua email OTP 6 chữ số và lưu trữ theo chuẩn bảo vệ dữ liệu cá nhân Nghị định 13/2023/NĐ-CP.'
+      }
+      : authMode === 'recovery'
+        ? {
+          img: '/images/properties/homestay-sapa.jpg',
+          alt: 'Biệt thự gỗ vùng cao giữa cảnh quan sườn đồi',
+          copy: 'Quy trình khôi phục mật khẩu và xác thực hai lớp sử dụng liên kết một lần hiệu lực 10 phút, ghi nhận nhật ký truy cập đầy đủ.'
+        }
+        : {
+          img: '/images/properties/interior-kitchen.jpg',
+          alt: 'Không gian bếp gỗ sồi và đảo đá cẩm thạch tối giản',
+          copy: 'Quản lý lịch hẹn xem nhà, trao đổi trực tiếp với người phụ trách hồ sơ và kiểm soát phiên đăng nhập trên một nơi duy nhất.'
+        };
+
+    const headTitle = authMode === 'register'
+      ? 'Tạo tài khoản mới'
+      : authMode === 'recovery'
+        ? 'Khôi phục quyền truy cập'
+        : 'Chào mừng trở lại';
+
+    const headSub = authMode === 'register'
+      ? 'Đăng ký để đặt lịch xem nhà trực tiếp hoặc gửi hồ sơ bất động sản.'
+      : authMode === 'recovery'
+        ? 'Nhập email tài khoản để đặt lại mật khẩu hoặc thiết lập lại thiết bị 2FA.'
+        : 'Đăng nhập để xem lịch hẹn, thông báo và hồ sơ nhà đất của bạn.';
+
     root.innerHTML = `
       <div class="auth-page-wrap">
-        <div class="auth-card">
-          <div class="auth-card-header">
-            <div class="auth-card-title-wrap">
-              <div class="auth-shield-lg" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path d="M4 11.5 12 4l8 7.5"></path>
-                  <path d="M6.5 9.5V20h11V9.5"></path>
-                </svg>
-              </div>
-              <div>
-                <h2 style="margin:0;font-size:1.45rem;font-weight:400">
-                  ${authMode === 'register' ? 'Tạo tài khoản mới' : authMode === 'recovery' ? 'Khôi phục mật khẩu' : 'Đăng nhập tài khoản'}
-                </h2>
-                <div class="muted" style="font-size:0.85rem;margin-top:2px">
-                  ${authMode === 'recovery'
-                    ? 'Xác minh email tài khoản để nhận hướng dẫn đặt lại truy cập'
-                    : 'Yêu cầu mật khẩu trên 12 ký tự và hỗ trợ xác thực hai lớp (2FA)'}
-                </div>
-              </div>
+        <div class="auth-split-shell">
+          <!-- Left Editorial Architectural Column -->
+          <div class="auth-visual-col">
+            <img src="${visualCfg.img}" alt="${esc(visualCfg.alt)}" />
+            <div class="auth-visual-panel">
+              <div class="auth-visual-brand">BĐS An Toàn</div>
+              <p>${esc(visualCfg.copy)}</p>
             </div>
           </div>
 
-          <div class="auth-card-body">
-            <div class="seg-tabs">
-              <button type="button" class="seg-tab ${authMode === 'login' ? 'active' : ''}" data-action="auth-tab" data-mode="login">Đăng nhập</button>
-              <button type="button" class="seg-tab ${authMode === 'register' ? 'active' : ''}" data-action="auth-tab" data-mode="register">Đăng ký</button>
-              <button type="button" class="seg-tab ${authMode === 'recovery' ? 'active' : ''}" data-action="auth-tab" data-mode="recovery">Khôi phục MK</button>
+          <!-- Right Clean Form Column -->
+          <div class="auth-form-col">
+            <div class="auth-form-inner">
+              <div class="auth-form-head">
+                <h1>${headTitle}</h1>
+                <p>${headSub}</p>
+              </div>
+
+              ${authMode !== 'recovery' ? `
+                <div class="auth-mode-tabs" role="tablist" aria-label="Chuyển giữa đăng nhập và đăng ký">
+                  <button type="button" role="tab" aria-selected="${authMode === 'login'}" class="seg-tab ${authMode === 'login' ? 'active' : ''}" data-action="auth-tab" data-mode="login">Đăng nhập</button>
+                  <button type="button" role="tab" aria-selected="${authMode === 'register'}" class="seg-tab ${authMode === 'register' ? 'active' : ''}" data-action="auth-tab" data-mode="register">Đăng ký</button>
+                </div>
+              ` : `
+                <div style="margin-bottom:18px">
+                  <button type="button" class="btn-link-editorial" data-action="auth-tab" data-mode="login" style="font-size:0.875rem">← Quay lại đăng nhập</button>
+                </div>
+              `}
+
+              <!-- Live Success / Failure / Lockout Alert Banner -->
+              <div id="authAlertContainer"></div>
+
+              ${authMode === 'login' ? `
+                <form id="loginForm" style="display:flex;flex-direction:column;gap:16px">
+                  <label>Địa chỉ email
+                    <input type="email" name="email" id="loginEmail" required autocomplete="email" value="${esc(prefillEmail)}" placeholder="ten@domain.vn" />
+                  </label>
+
+                  <label>
+                    <span class="auth-label-row">
+                      <span>Mật khẩu</span>
+                      <button type="button" class="auth-inline-link" data-action="auth-tab" data-mode="recovery" style="font-size:0.8125rem">Quên mật khẩu?</button>
+                    </span>
+                    <div class="pwd-input-wrap">
+                      <input type="password" name="password" id="loginPwd" required autocomplete="current-password" value="${esc(pwdMap[prefillEmail] || '')}" placeholder="Nhập mật khẩu tài khoản" />
+                      <button type="button" class="pwd-eye-btn" data-action="toggle-pwd" data-target="loginPwd" aria-label="Hiện mật khẩu" aria-pressed="false">${EYE_ICON_SVG}</button>
+                    </div>
+                  </label>
+
+                  <label class="auth-check-row">
+                    <input type="checkbox" name="remember_me" id="loginRemember" />
+                    <span>Ghi nhớ phiên đăng nhập trên thiết bị này</span>
+                  </label>
+
+                  <button type="submit" class="btn btn-accent btn-block btn-lg" id="btnLoginSubmit">
+                    <span>Đăng nhập vào tài khoản</span>
+                    ${ARROW_SVG}
+                  </button>
+                </form>
+
+                <form id="mfaVerifyForm" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+                  <div class="auth-step-head">
+                    <span><span class="step-num">2</span> Xác thực hai lớp (TOTP)</span>
+                    <span class="tag tag-warn">Mã 6 chữ số</span>
+                  </div>
+                  <div class="totp-box-wrap">
+                    <div class="muted" style="font-size:0.875rem;margin-bottom:10px">Nhập mã 6 chữ số từ ứng dụng Authenticator để hoàn tất đăng nhập.</div>
+                    <input type="hidden" name="challenge_token" id="mfaChallengeInput" />
+                    <input name="otp_code" id="mfaOtpInput" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" class="totp-input-lg" />
+                    <div id="mfaDemoHint" class="mono" style="margin-top:8px;font-size:0.8125rem;font-weight:600;color:var(--emerald-text)"></div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:0.8125rem">
+                      <span class="muted">Mã đổi sau mỗi 30 giây</span>
+                      <button type="button" class="auth-inline-link" data-action="auth-tab" data-mode="recovery">Dùng mã dự phòng</button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-accent btn-block btn-lg">
+                    <span>Xác thực mã và đăng nhập</span>
+                    ${ARROW_SVG}
+                  </button>
+                </form>
+
+                ${isDemo ? `
+                  <div class="auth-demo-strip">
+                    <span class="auth-demo-label">Điền nhanh (Local):</span>
+                    <div class="auth-demo-btns">
+                      <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="khachhang@safeland.vn" data-pwd="Khach@SafeLand2026!">Khách hàng</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="moigioi@safeland.vn" data-pwd="Agent@SafeLand2026!">Môi giới</button>
+                    </div>
+                  </div>` : ''}
+
+                <div class="auth-switch-foot">
+                  Chưa có tài khoản?
+                  <button type="button" class="auth-inline-link" data-action="auth-tab" data-mode="register" style="margin-left:4px">Đăng ký ngay</button>
+                </div>
+              ` : authMode === 'register' ? `
+                <form id="registerStep1Form" style="display:flex;flex-direction:column;gap:14px">
+                  <div class="auth-step-head" style="margin:0">
+                    <span><span class="step-num">1</span> Thông tin tài khoản</span>
+                    <span class="muted" style="font-weight:500">Bước 1 / 2</span>
+                  </div>
+
+                  <div class="auth-row-2">
+                    <label>Họ và tên *
+                      <input name="full_name" required autocomplete="name" placeholder="Nguyễn Văn An" />
+                    </label>
+                    <label>Số điện thoại *
+                      <input type="tel" name="phone" required autocomplete="tel" placeholder="0912 345 678" />
+                    </label>
+                  </div>
+
+                  <label>Địa chỉ email *
+                    <input type="email" name="email" required autocomplete="email" placeholder="ten@domain.vn" />
+                  </label>
+
+                  <label>Nhu cầu sử dụng
+                    <select name="role">
+                      <option value="customer">Tìm mua hoặc thuê nhà đất</option>
+                      <option value="agent">Môi giới / Chủ nhà đăng tin</option>
+                    </select>
+                  </label>
+
+                  <label>
+                    <span class="auth-label-row">
+                      <span>Mật khẩu *</span>
+                      <span class="muted" style="font-size:0.8rem;font-weight:400">Trên 12 ký tự</span>
+                    </span>
+                    <div class="pwd-input-wrap">
+                      <input type="password" name="password" id="regPwd" required minlength="13" autocomplete="new-password" placeholder="Tạo mật khẩu mạnh trên 12 ký tự" />
+                      <button type="button" class="pwd-eye-btn" data-action="toggle-pwd" data-target="regPwd" aria-label="Hiện mật khẩu" aria-pressed="false">${EYE_ICON_SVG}</button>
+                    </div>
+                  </label>
+
+                  <div>
+                    <div class="pwd-strength-bar" id="regPwdBars">
+                      <div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div>
+                    </div>
+                    <div class="pwd-rules" id="regPwdRules">
+                      <span data-r="len">○ Trên 12 ký tự</span>
+                      <span data-r="alpha">○ Chữ hoa &amp; thường</span>
+                      <span data-r="num">○ Chữ số</span>
+                      <span data-r="sym">○ Ký tự đặc biệt</span>
+                    </div>
+                  </div>
+
+                  <label class="auth-check-row">
+                    <input type="checkbox" name="terms_accepted" id="regTerms" required />
+                    <span>Tôi đồng ý với <button type="button" class="auth-inline-link" data-nav="security">Chính sách pháp lý và bảo vệ dữ liệu cá nhân</button>.</span>
+                  </label>
+
+                  <button type="submit" class="btn btn-accent btn-block btn-lg" id="btnSendRegOtp">
+                    <span>Gửi mã OTP về email</span>
+                    ${ARROW_SVG}
+                  </button>
+                </form>
+
+                <form id="registerStep2Form" class="hidden" style="display:flex;flex-direction:column;gap:14px">
+                  <div class="auth-step-head" style="margin:0">
+                    <span><span class="step-num">2</span> Xác thực email bằng OTP</span>
+                    <span class="muted" style="font-weight:500">Bước 2 / 2</span>
+                  </div>
+                  <div class="auth-alert auth-alert-success" style="margin-bottom:0">
+                    <div class="auth-alert-title">Nhập mã OTP 6 chữ số đã gửi về email</div>
+                    <div id="regOtpStatusText"></div>
+                    <div id="regOtpDemoHint" class="mono" style="margin-top:6px;font-weight:600"></div>
+                  </div>
+                  <label>Mã OTP 6 chữ số
+                    <input name="otp_code" id="regOtpInput" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="totp-input-lg" />
+                  </label>
+                  <button type="submit" class="btn btn-accent btn-block btn-lg">
+                    <span>Xác nhận và tạo tài khoản</span>
+                    ${ARROW_SVG}
+                  </button>
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <button type="button" class="btn btn-outline btn-sm" data-action="reg-back-step1">Sửa thông tin</button>
+                    <button type="button" class="btn-ghost-sm" id="btnResendRegOtp" data-action="reg-resend-otp" disabled>Gửi lại mã (60s)</button>
+                  </div>
+                </form>
+
+                <div class="auth-switch-foot">
+                  Đã có tài khoản?
+                  <button type="button" class="auth-inline-link" data-action="auth-tab" data-mode="login" style="margin-left:4px">Đăng nhập</button>
+                </div>
+              ` : `
+                <form id="recoveryForm" style="display:flex;flex-direction:column;gap:14px">
+                  <label>Loại yêu cầu khôi phục
+                    <select name="recovery_type">
+                      <option value="password_reset">Đặt lại mật khẩu đăng nhập</option>
+                      <option value="mfa_reset">Khôi phục thiết bị xác thực 2 lớp (2FA)</option>
+                    </select>
+                  </label>
+                  <label>Email tài khoản *
+                    <input type="email" name="email" required autocomplete="email" placeholder="ten@domain.vn" />
+                  </label>
+                  <label>Mã khôi phục dự phòng (nếu có)
+                    <input name="backup_code" placeholder="XXXX-XXXX-XXXX" class="mono" />
+                  </label>
+                  <p class="auth-security-note" style="margin:0">
+                    Liên kết đặt lại mật khẩu có hiệu lực trong 10 phút và chỉ sử dụng một lần.
+                  </p>
+                  <button type="submit" class="btn btn-accent btn-block btn-lg">
+                    <span>Gửi yêu cầu khôi phục</span>
+                    ${ARROW_SVG}
+                  </button>
+                </form>
+              `}
+
+              <p class="auth-security-note">
+                Phiên đăng nhập mã hóa HTTPS, cookie HttpOnly &amp; SameSite=Strict, tự động tạm khóa 15 phút sau 5 lần nhập sai liên tiếp.
+              </p>
             </div>
-
-            <!-- Live Success / Failure / Lockout Alert Banner -->
-            <div id="authAlertContainer"></div>
-
-            ${authMode === 'login' ? `
-              ${isDemo ? `
-                <div style="background:var(--bg-canvas);border:1px solid var(--border);padding:10px 12px;border-radius:8px;margin-bottom:14px">
-                  <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">Tài khoản trải nghiệm nhanh (Local Demo):</div>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="khachhang@safeland.vn" data-pwd="Khach@SafeLand2026!">Khách hàng</button>
-                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="moigioi@safeland.vn" data-pwd="Agent@SafeLand2026!">Môi giới</button>
-                  </div>
-                </div>` : ''}
-
-              <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
-                <div class="auth-step-head">
-                  <span><span class="step-num">1</span> Thông tin định danh</span>
-                  <span class="muted" style="font-weight:500">Bắt buộc</span>
-                </div>
-                <label>Tên đăng nhập hoặc Email
-                  <input type="email" name="email" id="loginEmail" required value="${esc(prefillEmail)}" placeholder="email@bdsantoan.vn" />
-                </label>
-                <label>
-                  <span style="display:flex;justify-content:space-between"><span>Mật khẩu</span><span class="muted" style="font-weight:500">Tối thiểu &gt;12 ký tự</span></span>
-                  <input type="password" name="password" id="loginPwd" required value="${esc(pwdMap[prefillEmail] || '')}" placeholder="Nhập mật khẩu mạnh (>12 ký tự)..." />
-                </label>
-                <div>
-                  <div class="pwd-strength-bar" id="loginPwdBars">
-                    <div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div>
-                  </div>
-                  <div class="pwd-rules" id="loginPwdRules">
-                    <span data-r="len">○ &gt;12 ký tự</span>
-                    <span data-r="alpha">○ Chữ cái (A-z)</span>
-                    <span data-r="num">○ Chữ số (0-9)</span>
-                    <span data-r="sym">○ Ký tự đặc biệt (!@#$)</span>
-                  </div>
-                </div>
-                <button type="submit" class="btn btn-accent btn-block btn-lg" id="btnLoginSubmit">
-                  <span>Đăng nhập vào tài khoản</span>
-                  <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
-                </button>
-                <div style="text-align:center">
-                  <button type="button" class="btn-link-editorial" data-action="auth-tab" data-mode="recovery" style="font-size:0.85rem">Quên mật khẩu hoặc mất thiết bị 2FA?</button>
-                </div>
-              </form>
-
-              <form id="mfaVerifyForm" class="hidden" style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
-                <div class="auth-step-head">
-                  <span><span class="step-num">2</span> Xác thực hai lớp (TOTP)</span>
-                  <span class="tag tag-warn">Mã 6 chữ số</span>
-                </div>
-                <div class="totp-box-wrap">
-                  <div class="muted" style="font-size:0.85rem;margin-bottom:8px">Nhập mã 6 chữ số từ ứng dụng Authenticator của bạn.</div>
-                  <input type="hidden" name="challenge_token" id="mfaChallengeInput" />
-                  <input name="otp_code" id="mfaOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="000000" class="totp-input-lg" />
-                  <div id="mfaDemoHint" class="mono" style="margin-top:8px;font-size:0.8125rem;font-weight:600;color:var(--emerald-text)"></div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:0.8125rem">
-                    <span style="color:var(--text-muted)">Mã thay đổi sau mỗi 30 giây</span>
-                    <button type="button" class="btn-link-editorial" data-action="auth-tab" data-mode="recovery" style="font-size:0.8125rem">Dùng mã dự phòng</button>
-                  </div>
-                </div>
-                <button type="submit" class="btn btn-accent btn-block btn-lg">
-                  <span>Xác thực mã và đăng nhập</span>
-                  <svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>
-                </button>
-              </form>
-            ` : authMode === 'register' ? `
-              <form id="registerStep1Form" style="display:flex;flex-direction:column;gap:12px">
-                <div class="auth-alert auth-alert-warn" style="margin-bottom:4px">
-                  <strong>Xác thực email hai bước:</strong> Mật khẩu cần dài trên 12 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.
-                </div>
-                <label>Họ và tên <input name="full_name" required placeholder="Nguyễn Văn An" /></label>
-                <label>Email nhận mã xác thực <input type="email" name="email" required placeholder="email@domain.vn" /></label>
-                <label>Số điện thoại <input name="phone" required placeholder="0912345678" /></label>
-                <label>Nhu cầu sử dụng
-                  <select name="role">
-                    <option value="customer">Tìm mua hoặc thuê nhà đất</option>
-                    <option value="agent">Môi giới / Chủ nhà đăng tin</option>
-                  </select>
-                </label>
-                <label>Mật khẩu (trên 12 ký tự) <input type="password" name="password" required minlength="13" placeholder="VD: BdsAnToan@2026!" /></label>
-                <button type="submit" class="btn btn-accent btn-block" id="btnSendRegOtp">Gửi mã OTP về email</button>
-              </form>
-
-              <form id="registerStep2Form" class="hidden" style="display:flex;flex-direction:column;gap:12px">
-                <div class="auth-alert auth-alert-success" style="margin-bottom:0">
-                  <div class="auth-alert-title">Nhập mã OTP xác thực email</div>
-                  <div id="regOtpStatusText"></div>
-                  <div id="regOtpDemoHint" class="mono" style="margin-top:6px;font-weight:600"></div>
-                </div>
-                <label>Mã OTP 6 chữ số
-                  <input name="otp_code" id="regOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="totp-input-lg" />
-                </label>
-                <button type="submit" class="btn btn-accent btn-block">Xác nhận và tạo tài khoản</button>
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                  <button type="button" class="btn btn-outline btn-sm" data-action="reg-back-step1">Quay lại sửa thông tin</button>
-                  <button type="button" class="btn-ghost-sm" id="btnResendRegOtp" data-action="reg-resend-otp" disabled>Gửi lại mã (60s)</button>
-                </div>
-              </form>
-            ` : `
-              <form id="recoveryForm" style="display:flex;flex-direction:column;gap:12px">
-                <label>Loại yêu cầu
-                  <select name="recovery_type">
-                    <option value="password_reset">Đặt lại mật khẩu</option>
-                    <option value="mfa_reset">Khôi phục thiết bị xác thực 2 lớp</option>
-                  </select>
-                </label>
-                <label>Email tài khoản cần khôi phục *
-                  <input type="email" name="email" required placeholder="email@bdsantoan.vn" />
-                </label>
-                <label>Mã dự phòng (nếu có)
-                  <input name="backup_code" placeholder="XXXX-XXXX-XXXX" class="mono" />
-                </label>
-                <div style="background:var(--bg-canvas);border:1px solid var(--border);border-radius:4px;padding:12px;font-size:0.85rem;color:var(--text-body);display:flex;flex-direction:column;gap:4px">
-                  <div>Liên kết đặt lại mật khẩu có hiệu lực trong 10 phút và chỉ dùng một lần.</div>
-                  <div>Mọi yêu cầu khôi phục đều được ghi nhận nhật ký hệ thống.</div>
-                </div>
-                <button type="submit" class="btn btn-accent btn-block">Gửi yêu cầu khôi phục</button>
-                <button type="button" class="btn btn-outline btn-block btn-sm" data-action="auth-tab" data-mode="login">Quay lại đăng nhập</button>
-              </form>
-            `}
-          </div>
-
-          <div class="auth-card-footer">
-            Phiên đăng nhập mã hóa HTTPS · Cookie HttpOnly &amp; SameSite=Strict · Tự động khóa sau 5 lần nhập sai
           </div>
         </div>
       </div>
@@ -504,7 +599,7 @@ window.AppController = (function () {
   }
 
   function bindPasswordStrengthMeter() {
-    const pwdInput = document.getElementById('loginPwd');
+    const pwdInput = document.getElementById('regPwd');
     if (!pwdInput) return;
     const evaluate = () => {
       const val = pwdInput.value || '';
@@ -515,10 +610,10 @@ window.AppController = (function () {
         sym: /[^A-Za-z0-9]/.test(val)
       };
       const score = Object.values(checks).filter(Boolean).length;
-      document.querySelectorAll('#loginPwdBars .pwd-bar-seg').forEach((seg, i) => {
+      document.querySelectorAll('#regPwdBars .pwd-bar-seg').forEach((seg, i) => {
         seg.classList.toggle('on', i < score);
       });
-      document.querySelectorAll('#loginPwdRules span').forEach((sp) => {
+      document.querySelectorAll('#regPwdRules span').forEach((sp) => {
         const k = sp.dataset.r;
         const ok = Boolean(checks[k]);
         sp.classList.toggle('ok', ok);
@@ -887,6 +982,15 @@ window.AppController = (function () {
       } else if (act === 'auth-tab') {
         authMode = el.dataset.mode;
         renderAuthPortal();
+      } else if (act === 'toggle-pwd') {
+        const target = document.getElementById(el.dataset.target);
+        if (target) {
+          const showing = target.type === 'text';
+          target.type = showing ? 'password' : 'text';
+          el.setAttribute('aria-pressed', String(!showing));
+          el.setAttribute('aria-label', showing ? 'Hiện mật khẩu' : 'Ẩn mật khẩu');
+          el.innerHTML = showing ? EYE_ICON_SVG : EYE_OFF_SVG;
+        }
       } else if (act === 'fill-demo') {
         const em = document.getElementById('loginEmail');
         const pw = document.getElementById('loginPwd');
@@ -1090,9 +1194,16 @@ window.AppController = (function () {
         } else if (form.id === 'registerStep1Form') {
           const btn = document.getElementById('btnSendRegOtp');
           if (btn) { btn.disabled = true; btn.textContent = 'Đang gửi mã OTP...'; }
+          const payload = {
+            full_name: fd.full_name,
+            email: fd.email,
+            phone: fd.phone,
+            role: fd.role,
+            password: fd.password
+          };
           try {
-            const res = await apiFetch('/api/auth/register/send-otp', { method: 'POST', body: fd });
-            window.SafeLandState.pendingRegister = fd;
+            const res = await apiFetch('/api/auth/register/send-otp', { method: 'POST', body: payload });
+            window.SafeLandState.pendingRegister = payload;
             document.getElementById('registerStep1Form').classList.add('hidden');
             document.getElementById('registerStep2Form').classList.remove('hidden');
             document.getElementById('regOtpStatusText').textContent = res.message;
@@ -1101,12 +1212,15 @@ window.AppController = (function () {
               hint.textContent = `Mã OTP xác thực (local): ${res.demo_email_otp}`;
               document.getElementById('regOtpInput').value = res.demo_email_otp;
             } else {
-              hint.textContent = `✓ Đã gửi email OTP tới ${fd.email}`;
+              hint.textContent = `Đã gửi email OTP tới ${payload.email}`;
             }
             startRegOtpCountdown(res.cooldown_seconds || 60);
             showToast(res.message, 'success');
           } finally {
-            if (btn) { btn.disabled = false; btn.textContent = '📧 Gửi mã OTP 6 số về Email'; }
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = `<span>Gửi mã OTP về email</span>${ARROW_SVG}`;
+            }
           }
         } else if (form.id === 'registerStep2Form') {
           const draft = window.SafeLandState.pendingRegister || {};
