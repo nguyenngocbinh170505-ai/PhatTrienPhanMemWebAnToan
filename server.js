@@ -10,6 +10,7 @@ const https = require('node:https');
 
 const { AppRouter, isTrustProxy } = require('./src/router');
 const { initDatabase } = require('./src/db/database');
+const { pullCloudDbIfEnabled, pushCloudDbNow, scheduleCloudDbPush } = require('./src/db/cloudSync');
 const { securityHeadersMiddleware } = require('./src/security/headers');
 const { rateLimitMiddleware } = require('./src/security/rateLimit');
 const { wafMiddleware } = require('./src/security/waf');
@@ -50,6 +51,24 @@ function buildApp() {
   app.use(loadUserMiddleware);
   // 5. CSRF Double-Submit Cookie Verification on mutations
   app.use(csrfMiddleware);
+  // 6. Auto-sync persistent encrypted DB to Cloud Drive after mutating API writes
+  app.use((req, res, next) => {
+    const m = req.method.toUpperCase();
+    if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(m) && req.pathname.startsWith('/api/')) {
+      const skip = req.pathname === '/api/assistant/chat'
+        || req.pathname === '/api/auth/logout'
+        || req.pathname === '/api/auth/login'
+        || req.pathname === '/api/auth/verify-mfa';
+      if (!skip) {
+        res.on('finish', () => {
+          if (res.statusCode >= 200 && res.statusCode < 400) {
+            scheduleCloudDbPush(2000);
+          }
+        });
+      }
+    }
+    next();
+  });
 
   // Register API & SEO routes
   registerAuthRoutes(app);
@@ -119,7 +138,26 @@ function startServers() {
 }
 
 if (require.main === module) {
-  startServers();
+  (async () => {
+    const pull = await pullCloudDbIfEnabled();
+    const { httpServer, httpsServer } = startServers();
+    if (pull && pull.reason === 'not_found') {
+      scheduleCloudDbPush(4000);
+    }
+
+    let shuttingDown = false;
+    const gracefulShutdown = async (sig) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      console.log(`[HTB Land] Nhận tín hiệu ${sig} — đang đồng bộ dữ liệu trước khi tắt...`);
+      try { await pushCloudDbNow(); } catch {}
+      try { httpServer.close(); } catch {}
+      try { if (httpsServer) httpsServer.close(); } catch {}
+      process.exit(0);
+    };
+    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+  })();
 }
 
 module.exports = { buildApp, startServers };

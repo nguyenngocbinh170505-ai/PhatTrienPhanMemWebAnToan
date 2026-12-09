@@ -334,6 +334,13 @@ function initDatabase() {
       FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS media_uploads (
+      filename TEXT PRIMARY KEY,
+      mime TEXT NOT NULL,
+      data BLOB NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS email_otps (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       email TEXT NOT NULL,

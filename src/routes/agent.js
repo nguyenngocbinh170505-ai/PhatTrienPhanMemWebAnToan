@@ -59,19 +59,33 @@ function defaultListingSvg(title, sub) {
 }
 
 function registerAgentRoutes(app) {
-  // Securely serve uploaded property images (strict filename regex, zero path traversal, nosniff)
+  // Securely serve uploaded property images (disk cache + SQLite BLOB fallback for cloud persistence)
   app.get('/uploads/:filename', (req, res) => {
     const filename = String(req.params.filename || '');
     if (!/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(filename)) {
       return res.json(400, { error: 'Tên tệp ảnh không hợp lệ.' });
     }
     const fullPath = path.join(UPLOADS_DIR, filename);
-    if (!fs.existsSync(fullPath)) {
+    let data = null;
+    let mime = filename.endsWith('.png') ? 'image/png' : filename.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+
+    if (fs.existsSync(fullPath)) {
+      data = fs.readFileSync(fullPath);
+    } else {
+      const row = getDb().prepare('SELECT mime, data FROM media_uploads WHERE filename = ?').get(filename);
+      if (row && row.data) {
+        data = Buffer.from(row.data);
+        mime = row.mime || mime;
+        try {
+          fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+          fs.writeFileSync(fullPath, data);
+        } catch {}
+      }
+    }
+
+    if (!data) {
       return res.json(404, { error: 'Không tìm thấy ảnh.' });
     }
-    const ext = path.extname(filename).toLowerCase();
-    const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
-    const data = fs.readFileSync(fullPath);
     res.statusCode = 200;
     res.setHeader('Content-Type', mime);
     res.setHeader('Content-Length', data.length);
@@ -107,6 +121,8 @@ function registerAgentRoutes(app) {
     fs.mkdirSync(UPLOADS_DIR, { recursive: true });
     const filename = `${crypto.randomBytes(12).toString('hex')}${detected.ext}`;
     fs.writeFileSync(path.join(UPLOADS_DIR, filename), buf);
+    getDb().prepare('INSERT OR REPLACE INTO media_uploads (filename, mime, data, created_at) VALUES (?, ?, ?, ?)')
+      .run(filename, detected.mime, buf, Date.now());
 
     logAudit({
       user: req.user,

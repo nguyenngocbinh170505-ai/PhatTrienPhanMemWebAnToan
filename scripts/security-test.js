@@ -1097,6 +1097,55 @@ async function runTests() {
     assert.equal(loginNew.json.user.email, testEmail);
   });
 
+  await check('33. Persistent Cloud DB Sync (AES-256-GCM + Gzip) & SQLite Media BLOB Fallback', async () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { encryptDbBuffer, decryptDbBuffer } = require('../src/db/cloudSync');
+    const { getDb } = require('../src/db/database');
+    const { resetRateLimits } = require('../src/security/rateLimit');
+    resetRateLimits();
+
+    // 1. Encrypt & decrypt real SQLite database with AES-256-GCM
+    const db = getDb();
+    try { db.exec('PRAGMA wal_checkpoint(TRUNCATE);'); } catch {}
+    const dbPath = path.join(__dirname, '..', 'data', 'safeland.db');
+    const raw = fs.readFileSync(dbPath);
+    const encB64 = encryptDbBuffer(raw, 'MySuperSyncSecret#2026');
+    const dec = decryptDbBuffer(encB64, 'MySuperSyncSecret#2026');
+    assert.ok(dec.equals(raw), 'Decrypted SQLite bytes must match original byte-for-byte');
+    assert.throws(() => decryptDbBuffer(encB64, 'WrongSecretKey'), 'Must reject wrong AES-256-GCM key');
+
+    // 2. Verify uploaded image survives disk wipe via SQLite media_uploads BLOB fallback
+    const agJar = {};
+    const agInit = await request({ path: '/api/auth/me' });
+    mergeCookies(agJar, agInit.headers['set-cookie']);
+    const agCsrf = agInit.json.csrfToken;
+    const agLogin = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(agJar), 'X-CSRF-Token': agCsrf },
+      body: { email: 'moigioi@safeland.vn', password: 'Agent@SafeLand2026!' }
+    });
+    assert.equal(agLogin.status, 200);
+    mergeCookies(agJar, agLogin.headers['set-cookie']);
+
+    const validPngBuf = Buffer.concat([Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]), Buffer.alloc(140, 0x55)]);
+    const up = await request({
+      method: 'POST',
+      path: '/api/agent/upload-image',
+      headers: { Cookie: cookieHeader(agJar), 'X-CSRF-Token': agCsrf },
+      body: { data_url: 'data:image/png;base64,' + validPngBuf.toString('base64') }
+    });
+    assert.equal(up.status, 201);
+    const fname = up.json.url.replace('/uploads/', '');
+    const diskPath = path.join(__dirname, '..', 'data', 'uploads', fname);
+    if (fs.existsSync(diskPath)) fs.unlinkSync(diskPath); // Simulate Render ephemeral disk wipe!
+
+    const fallbackRes = await request({ path: up.json.url });
+    assert.equal(fallbackRes.status, 200);
+    assert.equal(fallbackRes.headers['content-type'], 'image/png');
+  });
+
   httpServer.close();
   if (httpsServer) httpsServer.close();
 
