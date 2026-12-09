@@ -97,49 +97,81 @@ function postJsonHttps(urlStr, headers, payload, timeoutMs = 9000) {
 
 async function tryCallCloudLLM({ message, history, catalogSummary, contextProp }) {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
   const openaiKey = (process.env.OPENAI_API_KEY || '').trim();
-  if (!geminiKey && !openaiKey) return null;
+  if (!geminiKey && !groqKey && !openaiKey) return null;
 
   const sysPrompt = [
-    'Bạn là "Trợ lý tư vấn HTB Land" — chuyên gia tư vấn bất động sản, pháp lý nhà đất, tài chính vay mua nhà và phong thủy thông minh, lịch sự, thân thiện bằng tiếng Việt.',
-    'Nguyên tắc:',
-    '1. Trả lời ngắn gọn, rõ ràng, súc tích (khoảng 3-6 câu hoặc gạch đầu dòng dễ đọc), luôn xưng "mình" hoặc "Trợ lý HTB Land" và gọi khách là "bạn" hoặc "anh/chị".',
-    '2. Dựa trên danh sách bất động sản thực tế đang có trên HTB Land dưới đây để gợi ý đúng mã tin, mức giá, vị trí và tên môi giới phụ trách khi khách tìm nhà đất.',
-    '3. Nếu khách hỏi ngoài lĩnh vực BĐS (kiến thức chung, đời sống, công nghệ, kinh tế...), vẫn vui vẻ giải đáp hữu ích và khéo léo hỗ trợ thêm nếu khách cần tìm nhà.',
-    '4. Nếu khách muốn gặp người bán, thương lượng giá, hoặc đặt lịch đi xem nhà, hãy mời khách bấm nút "Kết nối Môi giới" ngay bên dưới tin nhắn.',
-    contextProp ? `BĐS khách đang mở xem trên màn hình: [${contextProp.code}] ${contextProp.title} — Giá ${fmtShortPrice(contextProp.price, contextProp.transaction_type)}, ${contextProp.area}m² tại ${contextProp.district}, ${contextProp.province} (Người đăng: ${contextProp.seller_name}).` : '',
-    'Danh mục BĐS tiêu biểu trên HTB Land:',
+    'Bạn là "Trợ lý tư vấn HTB Land" — một trợ lý AI đa năng, thông minh, thân thiện và am hiểu mọi lĩnh vực.',
+    'Khả năng & Nguyên tắc trả lời:',
+    '1. Khách hàng có thể hỏi BẤT CỨ ĐIỀU GÌ (kiến thức chung, toán học, lập trình, học tập, viết lách, dịch thuật, ẩm thực, du lịch, thời sự, đời sống, tài chính, pháp luật, phong thủy, bất động sản...). Hãy trả lời chính xác, tự nhiên, đầy đủ và hữu ích bằng tiếng Việt như một AI thực thụ.',
+    '2. Khi câu hỏi KHÔNG liên quan đến bất động sản, hãy trả lời thẳng vào câu hỏi một cách tự nhiên, vui vẻ, KHÔNG ép buộc chèn quảng cáo nhà đất.',
+    '3. Khi câu hỏi CÓ liên quan đến tìm mua/thuê nhà đất, đầu tư BĐS, giá nhà, vay mua nhà hoặc xem nhà trên HTB Land: hãy dựa trên danh sách BĐS thực tế dưới đây để tư vấn đúng mã tin, mức giá, vị trí và tên môi giới phụ trách. Nếu khách muốn gặp người bán/môi giới, hướng dẫn khách bấm nút "Kết nối Môi giới" ngay bên dưới.',
+    contextProp ? `Ngữ cảnh trang hiện tại: Khách đang mở xem BĐS [${contextProp.code}] ${contextProp.title} — Giá ${fmtShortPrice(contextProp.price, contextProp.transaction_type)}, ${contextProp.area}m² tại ${contextProp.district}, ${contextProp.province} (Người đăng: ${contextProp.seller_name}).` : '',
+    'Dữ liệu BĐS thực tế trên HTB Land (chỉ dùng khi khách hỏi về nhà đất):',
     catalogSummary
   ].filter(Boolean).join('\n');
 
-  const recentTurns = Array.isArray(history) ? history.slice(-6) : [];
+  const recentTurns = Array.isArray(history) ? history.slice(-8) : [];
 
   if (geminiKey) {
     const contents = [];
     for (const h of recentTurns) {
       if (!h || !h.text) continue;
+      const role = h.role === 'assistant' ? 'model' : 'user';
+      // Gemini requires alternating or valid user-first turns
+      if (contents.length === 0 && role === 'model') continue;
       contents.push({
-        role: h.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: String(h.text).slice(0, 800) }]
+        role,
+        parts: [{ text: String(h.text).slice(0, 1200) }]
       });
     }
     contents.push({ role: 'user', parts: [{ text: message }] });
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
-    const data = await postJsonHttps(url, {}, {
-      systemInstruction: { parts: [{ text: sysPrompt }] },
-      contents,
-      generationConfig: { temperature: 0.55, maxOutputTokens: 650 }
-    });
-    const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
-    if (reply) return { reply, engine: 'gemini-ai' };
+    const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    let lastErr = null;
+    for (const modelName of geminiModels) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const data = await postJsonHttps(url, {}, {
+          systemInstruction: { parts: [{ text: sysPrompt }] },
+          contents,
+          generationConfig: { temperature: 0.65, maxOutputTokens: 1024 }
+        }, 12000);
+        const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
+        if (reply) return { reply, engine: modelName };
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    if (lastErr) console.warn('[Assistant] Gemini error:', lastErr.message);
+  }
+
+  if (groqKey) {
+    const messages = [{ role: 'system', content: sysPrompt }];
+    for (const h of recentTurns) {
+      if (!h || !h.text) continue;
+      messages.push({ role: h.role === 'assistant' ? 'assistant' : 'user', content: String(h.text).slice(0, 1200) });
+    }
+    messages.push({ role: 'user', content: message });
+
+    const data = await postJsonHttps('https://api.groq.com/openai/v1/chat/completions', {
+      Authorization: `Bearer ${groqKey}`
+    }, {
+      model: 'llama-3.3-70b-versatile',
+      messages,
+      temperature: 0.65,
+      max_tokens: 1024
+    }, 12000);
+    const reply = data?.choices?.[0]?.message?.content?.trim();
+    if (reply) return { reply, engine: 'groq-llama3' };
   }
 
   if (openaiKey) {
     const messages = [{ role: 'system', content: sysPrompt }];
     for (const h of recentTurns) {
       if (!h || !h.text) continue;
-      messages.push({ role: h.role === 'assistant' ? 'assistant' : 'user', content: String(h.text).slice(0, 800) });
+      messages.push({ role: h.role === 'assistant' ? 'assistant' : 'user', content: String(h.text).slice(0, 1200) });
     }
     messages.push({ role: 'user', content: message });
 
@@ -148,9 +180,9 @@ async function tryCallCloudLLM({ message, history, catalogSummary, contextProp }
     }, {
       model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
       messages,
-      temperature: 0.55,
-      max_tokens: 650
-    });
+      temperature: 0.65,
+      max_tokens: 1024
+    }, 12000);
     const reply = data?.choices?.[0]?.message?.content?.trim();
     if (reply) return { reply, engine: 'openai-ai' };
   }
@@ -383,20 +415,53 @@ function buildBuiltinSmartReply({ message, searchResult, allProps, projects, con
     };
   }
 
-  // 8. Greeting or Open-ended / Anything-else question
+  // 8. Greeting or Open-ended / Anything-else question (Math, Time, General Q&A)
   if (/^(hi|hello|xin chào|chào|alo|ê|bạn ơi|shop ơi)\b/.test(q)) {
+    searchResult.recommendations = [];
     return {
       showHandover: false,
-      reply: `Xin chào bạn! Mình là **Trợ lý tư vấn AI của HTB Land**.\nBạn có thể hỏi mình bất cứ điều gì:\n• Tìm mua/thuê căn hộ, nhà phố, biệt thự, đất nền theo ngân sách & khu vực\n• Tính khoản vay trả góp ngân hàng, thuế phí sang tên sổ đỏ\n• Xem hướng nhà hợp phong thủy theo năm sinh\n• Hoặc **kết nối trực tiếp với Môi giới / Người rao bán** chỉ với 1 chạm!`
+      reply: `Xin chào bạn! Mình là **Trợ lý tư vấn AI của HTB Land**.\nBạn có thể hỏi mình **bất cứ chủ đề nào** (tư vấn nhà đất, tài chính vay ngân hàng, phong thủy, pháp lý, tính toán, kiến thức đời sống...) hoặc bấm **🤝 Kết nối Môi giới** để gặp trực tiếp người rao bán nhé!`
     };
   }
 
-  // General intelligent conversational fallback for any open question
-  const topPicks = (contextProp ? [contextProp] : allProps.slice(0, 2));
-  searchResult.recommendations = topPicks;
+  // Safe arithmetic calculator if user asks math expression (e.g. "125 * 48 bằng mấy")
+  const mathCandidate = q.replace(/bằng mấy|bằng bao nhiêu|tính giúp|tính|là bao nhiêu|\?|=/g, '').replace(/x/g, '*').replace(/:/g, '/').trim();
+  if (/^[\d\s()+*/.,-]+$/.test(mathCandidate) && /[+*/-]/.test(mathCandidate) && /\d/.test(mathCandidate)) {
+    try {
+      const normalizedExpr = mathCandidate.replace(/,/g, '.');
+      const val = Function(`"use strict"; return (${normalizedExpr});`)();
+      if (Number.isFinite(val)) {
+        searchResult.recommendations = [];
+        return {
+          showHandover: false,
+          reply: `Kết quả phép tính **${mathCandidate}** = **${Number(val.toFixed(6)).toLocaleString('vi-VN')}** nhé!`
+        };
+      }
+    } catch {}
+  }
+
+  if (/(mấy giờ|ngày mấy|hôm nay ngày|thứ mấy)/.test(q)) {
+    searchResult.recommendations = [];
+    const nowStr = new Date().toLocaleString('vi-VN', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
+    return {
+      showHandover: false,
+      reply: `Hiện tại là **${nowStr}** (giờ Việt Nam). Chúc bạn một ngày làm việc thật hiệu quả nhé!`
+    };
+  }
+
+  if (/(bạn là ai|tên gì|làm được gì|giúp được gì)/.test(q)) {
+    searchResult.recommendations = [];
+    return {
+      showHandover: false,
+      reply: `Mình là **Trợ lý tư vấn AI của HTB Land**! Mình có thể giải đáp các câu hỏi đa lĩnh vực của bạn, tra cứu trực tiếp dữ liệu bất động sản đang bán/cho thuê, tính lãi vay, xem phong thủy Bát Trạch và kết nối trực tiếp bạn với người rao bán / chuyên viên môi giới.`
+    };
+  }
+
+  // Do not force property cards on non-real-estate open questions
+  searchResult.recommendations = [];
   return {
     showHandover: false,
-    reply: `Cảm ơn câu hỏi của bạn! Mình là **Trợ lý tư vấn HTB Land**. Với nội dung *"${message.slice(0, 90)}"*, nếu bạn đang cân nhắc tìm kiếm nơi an cư, đầu tư sinh lời hay cần giải đáp về **giá thị trường, pháp lý sổ đỏ, phong thủy năm sinh, tính lãi vay ngân hàng**, bạn cứ nói rõ khu vực hoặc tầm tài chính (ví dụ: *"căn hộ Hà Nội dưới 10 tỷ"* hoặc *"thuê nhà Quận 7"*) để mình lọc chính xác nhất.\n\nHoặc nếu bạn muốn trao đổi trực tiếp với người thật, hãy bấm nút **🤝 Kết nối Môi giới** ngay bên dưới để chuyên viên của HTB Land hỗ trợ bạn ngay lập tức!`
+    reply: `Mình đã ghi nhận câu hỏi *"${message.slice(0, 100)}"* của bạn! Hiện tại máy chủ chưa gắn khóa **GEMINI_API_KEY** nên mình đang chạy ở chế độ **AI chuyên ngành Bất động sản nội bộ** (tìm nhà đất, tính vay vốn, phong thủy, pháp lý, kết nối môi giới). Khi gắn khóa Gemini miễn phí vào cấu hình máy chủ, mình sẽ giải đáp chi tiết mọi câu hỏi đa lĩnh vực không giới hạn!`
   };
 }
 
