@@ -686,7 +686,7 @@ window.AppController = (function () {
               <div class="policy-num-kicker">01</div>
               <h3 style="margin:0 0 10px;font-size:1.35rem;font-weight:400">Thu thập và xử lý dữ liệu</h3>
               <p class="muted" style="margin:0 0 16px">Chúng tôi chỉ yêu cầu thông tin cần thiết để xác minh giao dịch nhà đất và kết nối lịch hẹn, tuân thủ Nghị định 13/2023/NĐ-CP.</p>
-              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+              <div class="policy-tri-grid">
                 <div class="spec-tile"><strong style="font-size:0.9rem">Lịch hẹn xem nhà</strong><div class="muted" style="font-size:0.84rem;margin-top:6px">Họ tên, SĐT và khung giờ xem chỉ chuyển riêng tới người phụ trách căn nhà.</div></div>
                 <div class="spec-tile"><strong style="font-size:0.9rem">Hồ sơ eKYC người đăng</strong><div class="muted" style="font-size:0.84rem;margin-top:6px">Số CCCD được che mờ khi hiển thị, chỉ phục vụ đối chiếu danh tính.</div></div>
                 <div class="spec-tile"><strong style="font-size:0.9rem">Ảnh nhà và Sổ đỏ</strong><div class="muted" style="font-size:0.84rem;margin-top:6px">Kiểm tra định dạng nhị phân thực tế và đổi tên tệp ngẫu nhiên trước khi lưu.</div></div>
@@ -855,6 +855,12 @@ window.AppController = (function () {
         return;
       }
 
+      if (act === 'open-notifications') {
+        closeAllMenus(false);
+        window.CustomerModule.openNotificationsModal();
+        return;
+      }
+
       if (act === 'open-detail') {
         e.stopPropagation();
         window.CustomerModule.openDetail(Number(el.dataset.id));
@@ -865,8 +871,8 @@ window.AppController = (function () {
       } else if (act === 'reveal-phone') {
         try {
           const res = await apiFetch(`/api/properties/${el.dataset.id}/phone`, { method: 'POST' });
-          el.textContent = `📞 ${res.phone} (${res.seller_name.split('(')[0].trim()})`;
-          showToast(`Số điện thoại môi giới: ${res.phone}`, 'success');
+          el.textContent = `${res.phone} (${res.seller_name.split('(')[0].trim()})`;
+          showToast(`Số điện thoại người phụ trách: ${res.phone}`, 'success');
         } catch (err) { showToast(err.message, 'error'); }
       } else if (act === 'open-incident-modal') {
         openIncidentReportModal(el.dataset.code || '');

@@ -104,9 +104,9 @@ async function apiFetch(url, opts = {}) {
   if (!res.ok) {
     const msg = data.error || `Lỗi máy chủ (${res.status})`;
     if (data.waf_blocked) {
-      showToast(`🛡️ WAF ĐÃ CHẶN: ${msg}`, 'error');
+      showToast(`Yêu cầu bị tường lửa WAF chặn: ${msg}`, 'error');
     } else if (res.status === 429) {
-      showToast(`⚡ ANTI-DDOS: ${msg}`, 'error');
+      showToast(`Giới hạn tần suất truy cập: ${msg}`, 'error');
     }
     const err = new Error(msg);
     err.status = res.status;

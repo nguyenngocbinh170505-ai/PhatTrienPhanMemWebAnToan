@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=15" />
+  <link rel="stylesheet" href="/css/styles.css?v=16" />
 </head>
 <body>
   <a class="skip-link" href="#mainAppContainer">Chuyển tới nội dung chính</a>
@@ -61,7 +61,7 @@
             <path d="m13.5 13.5 3.5 3.5"></path>
           </svg>
         </span>
-        <input type="text" id="navQuickSearch" placeholder="Tìm khu vực, dự án, mã tin..." autocomplete="off" aria-label="Tìm nhanh bất động sản" />
+        <input type="text" id="navQuickSearch" placeholder="Tìm dự án, quận, mã tin" autocomplete="off" aria-label="Tìm nhanh bất động sản" />
       </div>
 
       <div class="nav-actions">
@@ -70,12 +70,12 @@
             <path d="M15 7.5a5 5 0 0 0-10 0c0 4.5-2 5.5-2 5.5h14s-2-1-2-5.5"></path>
             <path d="M8.7 16.5a1.5 1.5 0 0 0 2.6 0"></path>
           </svg>
-          <span class="badge-count" id="savedSearchCount">0</span>
+          <span class="badge-count" id="savedSearchCount" data-count="0">0</span>
         </button>
         <div id="authArea" class="auth-area">
           <button type="button" class="btn-text-nav" id="btnOpenAuth">Đăng nhập</button>
         </div>
-        <button type="button" class="btn btn-primary" data-nav="agent" id="navAgentBtn">Đăng tin nhà đất</button>
+        <button type="button" class="btn btn-primary nav-post-cta" data-nav="agent" id="navAgentBtn">Đăng tin nhà đất</button>
         <div class="mobile-menu-anchor">
           <button type="button" class="icon-btn nav-mobile-toggle" id="btnMobileMenu" aria-label="Mở trình đơn điều hướng" aria-expanded="false" aria-controls="mobileMenuPopover" aria-haspopup="menu">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true">
@@ -86,7 +86,9 @@
             <button type="button" class="menu-item" role="menuitem" data-nav="explore" data-tx-nav="">Trang chủ</button>
             <button type="button" class="menu-item" role="menuitem" data-nav="buy" data-tx-nav="buy">Mua bán</button>
             <button type="button" class="menu-item" role="menuitem" data-nav="rent" data-tx-nav="rent">Cho thuê</button>
+            <button type="button" class="menu-item" role="menuitem" data-nav="agent">Đăng tin nhà đất</button>
             <button type="button" class="menu-item" role="menuitem" data-nav="security">Pháp lý &amp; Bảo mật</button>
+            <button type="button" class="menu-item" role="menuitem" data-action="open-notifications">Thông báo tài khoản</button>
             <button type="button" class="menu-item" role="menuitem" data-action="open-incident-modal">Báo tin bất thường</button>
           </div>
         </div>
@@ -101,7 +103,6 @@
       <!-- First Screen: Editorial Split Hero + Real Architectural Photograph -->
       <div class="hero-editorial" data-enter>
         <div class="hero-copy">
-          <p class="hero-kicker">Hà Nội · TP. Hồ Chí Minh · Đà Nẵng · 63 tỉnh thành</p>
           <h1 class="hero-title" id="heroTitle">Nhà đất có sổ đỏ gốc, xem trực tiếp với chính chủ.</h1>
           <p class="hero-subtitle">Mỗi bất động sản trên BĐS An Toàn đều đã qua đối chiếu giấy chứng nhận quyền sử dụng đất và định danh người bán trước khi mở lịch hẹn xem nhà.</p>
           <div class="hero-actions-row">
@@ -119,7 +120,7 @@
             </div>
             <div class="hero-fact">
               <dt>Đặt lịch xem nhà</dt>
-              <dd>Trực tiếp, miễn phí</dd>
+              <dd>Miễn phí xem</dd>
             </div>
           </dl>
         </div>
@@ -285,9 +286,9 @@
     </div>
   </footer>
 
-  <script src="/js/api.js?v=15"></script>
-  <script src="/js/customer.js?v=15"></script>
-  <script src="/js/agent.js?v=15"></script>
-  <script src="/js/app.js?v=15"></script>
+  <script src="/js/api.js?v=16"></script>
+  <script src="/js/customer.js?v=16"></script>
+  <script src="/js/agent.js?v=16"></script>
+  <script src="/js/app.js?v=16"></script>
 </body>
 </html>

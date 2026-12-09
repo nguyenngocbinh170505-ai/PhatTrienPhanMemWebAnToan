@@ -337,14 +337,21 @@ window.CustomerModule = (function () {
     if (!window.SafeLandState.user) {
       window.SafeLandState.notifications = [];
       window.SafeLandState.unreadNotifications = 0;
-      if (badge) badge.textContent = '0';
+      if (badge) {
+        badge.textContent = '0';
+        badge.dataset.count = '0';
+      }
       return;
     }
     try {
       const res = await apiFetch('/api/notifications');
       window.SafeLandState.notifications = res.items || [];
       window.SafeLandState.unreadNotifications = res.unread_count || 0;
-      if (badge) badge.textContent = String(window.SafeLandState.unreadNotifications);
+      if (badge) {
+        const c = String(window.SafeLandState.unreadNotifications);
+        badge.textContent = c;
+        badge.dataset.count = c;
+      }
     } catch (_) {}
   }
 
