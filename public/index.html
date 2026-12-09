@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=16" />
+  <link rel="stylesheet" href="/css/styles.css?v=17" />
 </head>
 <body>
   <a class="skip-link" href="#mainAppContainer">Chuyển tới nội dung chính</a>
@@ -202,8 +202,9 @@
         <div class="property-grid" id="propertyGrid"></div>
       </div>
 
-      <!-- Contrasting Warm Obsidian Editorial Process Band -->
+      <!-- Contrasting Obsidian Editorial Verification Band + ThreeUI TopoField WebGL Shader -->
       <div class="process-band">
+        <canvas class="process-topo-canvas" id="topoShaderCanvas" aria-hidden="true"></canvas>
         <div class="process-band-inner">
           <div class="process-head">
             <h2>Ba bước kiểm định trước khi một căn nhà xuất hiện trên danh mục.</h2>
@@ -231,6 +232,7 @@
           <div class="process-foot">
             <button type="button" class="btn-link-light" data-nav="security">Đọc quy chuẩn pháp lý và bảo vệ dữ liệu</button>
             <button type="button" class="btn-link-light" data-action="open-incident-modal">Báo tin nghi ngờ giả mạo</button>
+            <button type="button" class="btn-link-light process-shader-toggle" id="btnToggleTopoShader" aria-pressed="false">Tạm dừng nền địa hình 3D</button>
           </div>
         </div>
       </div>
@@ -286,9 +288,10 @@
     </div>
   </footer>
 
-  <script src="/js/api.js?v=16"></script>
-  <script src="/js/customer.js?v=16"></script>
-  <script src="/js/agent.js?v=16"></script>
-  <script src="/js/app.js?v=16"></script>
+  <script src="/js/api.js?v=17"></script>
+  <script src="/js/customer.js?v=17"></script>
+  <script src="/js/agent.js?v=17"></script>
+  <script src="/js/app.js?v=17"></script>
+  <script src="/js/threeui-topo-shader.js?v=17"></script>
 </body>
 </html>
