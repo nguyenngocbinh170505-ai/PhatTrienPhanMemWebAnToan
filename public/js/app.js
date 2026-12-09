@@ -56,11 +56,17 @@ window.AppController = (function () {
 
   function updateAuthUI() {
     const authArea = document.getElementById('authArea');
+    const navAdminBtn = document.getElementById('navAdminBtn');
     const protoText = document.getElementById('protocolText');
     if (protoText) {
       protoText.textContent = window.location.protocol === 'https:' ? 'HTTPS/SSL' : 'HTTPS Ready';
     }
     const u = window.SafeLandState.user;
+    const isAdminControl = Boolean(u && Array.isArray(u.permissions) && u.permissions.includes('admin:panel'));
+    if (navAdminBtn) {
+      navAdminBtn.classList.toggle('hidden', !isAdminControl);
+    }
+
     if (!u) {
       authArea.innerHTML = '<button class="btn btn-outline btn-sm" id="btnOpenAuth">Đăng nhập</button>';
       document.getElementById('btnOpenAuth').onclick = () => openAuthView();
@@ -87,12 +93,20 @@ window.AppController = (function () {
     const target = (viewName === 'buy' || viewName === 'rent') ? 'explore' : viewName;
     if (!document.getElementById(`view-${target}`)) return;
 
+    // Strictly hide SOC Admin page unless logged into an admin/control account
+    const canAccessSoc = Boolean(window.SafeLandState.user?.permissions?.includes('admin:panel'));
+    if (target === 'admin' && !canAccessSoc) {
+      showToast('Trang SOC Admin chỉ hiển thị khi đăng nhập bằng tài khoản quản trị.', 'error');
+      if (!window.SafeLandState.user) return openAuthView();
+      return switchView('explore', '');
+    }
+
     window.SafeLandState.currentView = target;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${target}`));
     document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === viewName));
 
     // Full-bleed layout for SOC Admin 260px sidebar rail
-    const isSoc = target === 'admin' && window.SafeLandState.user?.permissions?.includes('admin:panel');
+    const isSoc = target === 'admin' && canAccessSoc;
     if (main) main.classList.toggle('soc-fullwidth', isSoc);
     if (footer) footer.classList.toggle('hidden', isSoc);
 

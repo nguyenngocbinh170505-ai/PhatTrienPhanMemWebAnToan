@@ -16,21 +16,8 @@ window.AdminModule = (function () {
     const user = window.SafeLandState.user;
 
     if (!user || !user.permissions.includes('admin:panel')) {
-      root.innerHTML = `
-        <div class="card" style="max-width:600px;margin:40px auto;text-align:center;padding:40px">
-          <span class="chip-emerald">🛡 SOC Admin • Yêu cầu xác thực 2 lớp (MFA/TOTP)</span>
-          <h2 style="margin:14px 0 8px">Trung tâm Giám sát Bảo mật (SOC Admin)</h2>
-          <p class="muted" style="margin-bottom:20px">Yêu cầu quyền <strong>Admin</strong>, <strong>Kiểm duyệt viên</strong> hoặc <strong>Kế toán</strong> theo nguyên tắc Least Privilege.</p>
-          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-            <button class="btn btn-primary" id="btnAdminLoginPrompt">🔐 Đăng nhập SOC Admin (2FA)</button>
-            <button class="btn btn-outline" id="btnModLoginPrompt">Kiểm duyệt viên</button>
-            <button class="btn btn-outline" id="btnAccLoginPrompt">Kế toán</button>
-          </div>
-        </div>
-      `;
-      document.getElementById('btnAdminLoginPrompt').onclick = () => window.AppController.openAuthView('admin@safeland.vn');
-      document.getElementById('btnModLoginPrompt').onclick = () => window.AppController.openAuthView('mod@safeland.vn');
-      document.getElementById('btnAccLoginPrompt').onclick = () => window.AppController.openAuthView('ketoan@safeland.vn');
+      root.innerHTML = '';
+      window.AppController.switchView('explore', '');
       return;
     }
 
