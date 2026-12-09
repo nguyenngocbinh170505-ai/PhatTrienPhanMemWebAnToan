@@ -5,6 +5,57 @@ window.AppController = (function () {
   let authMode = 'login'; // login | register | recovery
   let lockoutInterval = null;
   let regCountdownTimer = null;
+  let adminScriptPromise = null;
+
+  function ensureAdminModuleLoaded() {
+    if (window.AdminModule) return Promise.resolve(window.AdminModule);
+    if (!adminScriptPromise) {
+      adminScriptPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = '/js/admin.js?v=12';
+        s.onload = () => resolve(window.AdminModule);
+        s.onerror = () => {
+          adminScriptPromise = null;
+          reject(new Error('Không thể tải giao diện quản trị.'));
+        };
+        document.body.appendChild(s);
+      });
+    }
+    return adminScriptPromise;
+  }
+
+  function syncAdminPortalMount(isAdminControl) {
+    const nav = document.getElementById('mainNav');
+    const main = document.getElementById('mainAppContainer');
+    let navAdminBtn = document.getElementById('navAdminBtn');
+    let viewAdmin = document.getElementById('view-admin');
+
+    if (isAdminControl) {
+      if (nav && !navAdminBtn) {
+        navAdminBtn = document.createElement('button');
+        navAdminBtn.className = 'nav-btn nav-btn-soc';
+        navAdminBtn.dataset.nav = 'admin';
+        navAdminBtn.id = 'navAdminBtn';
+        navAdminBtn.textContent = 'SOC Admin';
+        nav.appendChild(navAdminBtn);
+      }
+      if (main && !viewAdmin) {
+        viewAdmin = document.createElement('section');
+        viewAdmin.className = 'view view-soc-shell';
+        viewAdmin.id = 'view-admin';
+        const root = document.createElement('div');
+        root.id = 'adminDashboardRoot';
+        viewAdmin.appendChild(root);
+        main.appendChild(viewAdmin);
+      }
+    } else {
+      if (navAdminBtn) navAdminBtn.remove();
+      if (viewAdmin) viewAdmin.remove();
+      if (main) main.classList.remove('soc-fullwidth');
+      const footer = document.getElementById('siteFooter');
+      if (footer) footer.classList.remove('hidden');
+    }
+  }
 
   async function bootstrap() {
     bindStaticControls();
@@ -56,16 +107,13 @@ window.AppController = (function () {
 
   function updateAuthUI() {
     const authArea = document.getElementById('authArea');
-    const navAdminBtn = document.getElementById('navAdminBtn');
     const protoText = document.getElementById('protocolText');
     if (protoText) {
       protoText.textContent = window.location.protocol === 'https:' ? 'HTTPS/SSL' : 'HTTPS Ready';
     }
     const u = window.SafeLandState.user;
     const isAdminControl = Boolean(u && Array.isArray(u.permissions) && u.permissions.includes('admin:panel'));
-    if (navAdminBtn) {
-      navAdminBtn.classList.toggle('hidden', !isAdminControl);
-    }
+    syncAdminPortalMount(isAdminControl);
 
     if (!u) {
       authArea.innerHTML = '<button class="btn btn-outline btn-sm" id="btnOpenAuth">Đăng nhập</button>';
@@ -91,15 +139,19 @@ window.AppController = (function () {
     const main = document.getElementById('mainAppContainer');
     const footer = document.getElementById('siteFooter');
     const target = (viewName === 'buy' || viewName === 'rent') ? 'explore' : viewName;
-    if (!document.getElementById(`view-${target}`)) return;
 
-    // Strictly hide SOC Admin page unless logged into an admin/control account
+    // Strictly hide & unmount SOC Admin unless logged into an admin/control account
     const canAccessSoc = Boolean(window.SafeLandState.user?.permissions?.includes('admin:panel'));
-    if (target === 'admin' && !canAccessSoc) {
-      showToast('Trang SOC Admin chỉ hiển thị khi đăng nhập bằng tài khoản quản trị.', 'error');
-      if (!window.SafeLandState.user) return openAuthView();
-      return switchView('explore', '');
+    if (target === 'admin') {
+      if (!canAccessSoc) {
+        syncAdminPortalMount(false);
+        if (!window.SafeLandState.user) return openAuthView();
+        return switchView('explore', '');
+      }
+      syncAdminPortalMount(true);
     }
+
+    if (!document.getElementById(`view-${target}`)) return;
 
     window.SafeLandState.currentView = target;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${target}`));
@@ -116,7 +168,9 @@ window.AppController = (function () {
     } else if (target === 'agent') {
       window.AgentModule.render();
     } else if (target === 'admin') {
-      window.AdminModule.render();
+      ensureAdminModuleLoaded()
+        .then((mod) => mod && mod.render())
+        .catch((err) => showToast(err.message, 'error'));
     } else if (target === 'security') {
       renderSecurityPolicyView();
     } else if (target === 'auth') {
@@ -252,10 +306,8 @@ window.AppController = (function () {
                 <div style="background:var(--bg-canvas);border:1px solid var(--border);padding:10px 12px;border-radius:8px;margin-bottom:14px">
                   <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">Tài khoản trải nghiệm nhanh (Local Demo):</div>
                   <div style="display:flex;gap:6px;flex-wrap:wrap">
-                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="admin@safeland.vn" data-pwd="Admin@SafeLand2026!">SOC Admin (2FA)</button>
-                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="mod@safeland.vn" data-pwd="Mod@SafeLand2026!">Kiểm duyệt (2FA)</button>
-                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="moigioi@safeland.vn" data-pwd="Agent@SafeLand2026!">Môi giới</button>
                     <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="khachhang@safeland.vn" data-pwd="Khach@SafeLand2026!">Khách hàng</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="moigioi@safeland.vn" data-pwd="Agent@SafeLand2026!">Môi giới</button>
                   </div>
                 </div>` : ''}
 
@@ -265,7 +317,7 @@ window.AppController = (function () {
                   <span class="muted" style="font-weight:500">Bắt buộc</span>
                 </div>
                 <label>Tên đăng nhập hoặc Email
-                  <input type="email" name="email" id="loginEmail" required value="${esc(prefillEmail)}" placeholder="soc.admin@bdsantoan.vn" />
+                  <input type="email" name="email" id="loginEmail" required value="${esc(prefillEmail)}" placeholder="email@bdsantoan.vn" />
                 </label>
                 <label>
                   <span style="display:flex;justify-content:space-between"><span>Mật khẩu</span><span class="muted" style="font-weight:500">Tối thiểu &gt;12 ký tự</span></span>
@@ -291,7 +343,7 @@ window.AppController = (function () {
               <form id="mfaVerifyForm" class="hidden" style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
                 <div class="auth-step-head">
                   <span><span class="step-num">2</span> Xác thực 2 lớp (MFA / TOTP)</span>
-                  <span class="tag tag-warn">🔑 Bắt buộc cho Admin</span>
+                  <span class="tag tag-warn">🔑 Bảo mật 2 lớp</span>
                 </div>
                 <div class="totp-box-wrap">
                   <div class="muted" style="font-size:0.8rem;margin-bottom:8px">Nhập mã 6 chữ số từ ứng dụng Authenticator (Google / Microsoft / Authy)</div>
@@ -303,7 +355,7 @@ window.AppController = (function () {
                     <button type="button" class="btn-link-teal" data-action="auth-tab" data-mode="recovery" style="font-size:0.76rem">Sử dụng mã dự phòng?</button>
                   </div>
                 </div>
-                <button type="submit" class="btn btn-primary btn-block btn-lg">→ Xác thực &amp; Đăng nhập SOC Admin</button>
+                <button type="submit" class="btn btn-primary btn-block btn-lg">→ Xác thực 2FA &amp; Đăng nhập</button>
               </form>
             ` : authMode === 'register' ? `
               <form id="registerStep1Form" style="display:flex;flex-direction:column;gap:11px">
@@ -347,7 +399,7 @@ window.AppController = (function () {
                   </select>
                 </label>
                 <label>Bước 1: Email tài khoản cần khôi phục *
-                  <input type="email" name="email" required placeholder="soc.admin@bdsantoan.vn" />
+                  <input type="email" name="email" required placeholder="email@bdsantoan.vn" />
                 </label>
                 <label>Bước 2: Mã khôi phục dự phòng (Backup Code — tùy chọn)
                   <input name="backup_code" placeholder="XXXX-XXXX-XXXX" class="mono" />
@@ -484,7 +536,7 @@ window.AppController = (function () {
         <div style="width:36px;height:36px;border-radius:8px;background:var(--danger-bg);color:var(--danger);display:flex;align-items:center;justify-content:center;font-weight:700">🚩</div>
         <div>
           <h3 style="margin:0">Báo cáo sự cố / Tin lừa đảo</h3>
-          <div class="muted" style="font-size:0.78rem">Thông tin được mã hóa TLS 1.3 và chuyển trực tiếp đến Trung tâm An ninh (SOC).</div>
+          <div class="muted" style="font-size:0.78rem">Thông tin được mã hóa TLS 1.3 và chuyển trực tiếp đến bộ phận Kiểm duyệt &amp; An toàn Giao dịch.</div>
         </div>
       </div>
       <form id="securityIncidentForm" style="display:flex;flex-direction:column;gap:11px">
@@ -556,7 +608,7 @@ window.AppController = (function () {
             </div>
 
             <div class="policy-dark-cta">
-              <span style="font-size:0.74rem;color:#6EE7B7;font-weight:700">🛡 Trung tâm An ninh (SOC)</span>
+              <span style="font-size:0.74rem;color:#6EE7B7;font-weight:700">🛡 An toàn Giao dịch 24/7</span>
               <h4>Phát hiện dấu hiệu bất thường?</h4>
               <p>Nếu bạn nghi ngờ tin đăng lừa đảo, giả mạo sổ đỏ hoặc lỗ hổng hệ thống, hãy báo ngay cho đội phản ứng nhanh 24/7.</p>
               <button type="button" class="btn btn-danger btn-block btn-sm" data-action="open-incident-modal">🚩 Báo cáo sự cố / Tin lừa đảo</button>
@@ -602,9 +654,9 @@ window.AppController = (function () {
                 <table>
                   <thead><tr><th>Vai trò</th><th>Phạm vi quyền tối thiểu</th><th>Cơ chế bảo vệ</th></tr></thead>
                   <tbody>
-                    <tr><td><strong>Khách hàng</strong></td><td>Tìm kiếm BĐS, đặt lịch xem nhà, báo cáo tin vi phạm</td><td>Không thể truy cập dữ liệu SOC hoặc quản trị</td></tr>
+                    <tr><td><strong>Khách hàng</strong></td><td>Tìm kiếm BĐS, đặt lịch xem nhà, báo cáo tin vi phạm</td><td>Phân tách hoàn toàn với hệ thống quản trị nội bộ</td></tr>
                     <tr><td><strong>Môi giới</strong></td><td>Đăng tin, tải ảnh Magic Bytes, quản lý lịch hẹn của mình</td><td>Chống IDOR nghiêm ngặt trên từng tin đăng &amp; hội thoại</td></tr>
-                    <tr><td><strong>Admin / SOC</strong></td><td>Quản trị RBAC, WAF, SIEM, Backup, kiểm duyệt tin gắn cờ</td><td>Bắt buộc MFA/2FA TOTP, đổi mật khẩu 90 ngày, rà soát định kỳ</td></tr>
+                    <tr><td><strong>Quản trị viên</strong></td><td>Quản trị phân quyền, kiểm duyệt tin đăng, giám sát hệ thống &amp; sao lưu</td><td>Bắt buộc MFA/2FA TOTP, đổi mật khẩu 90 ngày, rà soát định kỳ</td></tr>
                   </tbody>
                 </table>
               </div>
