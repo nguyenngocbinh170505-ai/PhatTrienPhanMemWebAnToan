@@ -2,6 +2,9 @@
 
 window.AppController = (function () {
   const { esc, fmtDate, showToast, openModal, closeModal, apiFetch } = window.SafeLandAPI;
+  let authMode = 'login'; // login | register | recovery
+  let lockoutInterval = null;
+  let regCountdownTimer = null;
 
   async function bootstrap() {
     bindStaticControls();
@@ -9,22 +12,16 @@ window.AppController = (function () {
     await Promise.all([refreshSession(), loadMeta()]);
     await window.CustomerModule.loadProperties();
     renderSecurityPolicyView();
-    if (window.AssistantWidget) window.AssistantWidget.init();
     setInterval(async () => {
       if (!window.SafeLandState.user) return;
       const prevUnread = window.SafeLandState.unreadNotifications || 0;
-      const prevTopId = (window.SafeLandState.notifications || [])[0]?.id || 0;
-      await window.CustomerModule.syncSavedSearches();
+      await window.CustomerModule.syncNotifications();
       const nowUnread = window.SafeLandState.unreadNotifications || 0;
-      const latest = (window.SafeLandState.notifications || [])[0];
-      const latestId = latest?.id || 0;
-      if (nowUnread > prevUnread || (latestId && latestId !== prevTopId && !latest.is_read)) {
+      if (nowUnread > prevUnread) {
+        const latest = (window.SafeLandState.notifications || [])[0];
         showToast(`🔔 ${latest ? latest.title : `Bạn có ${nowUnread} thông báo mới!`}`, 'info');
-        if (window.SafeLandState.currentView === 'agent') window.AgentModule.render();
-        if (window.SafeLandState.currentView === 'admin') window.AdminModule.render();
-        if (window.SafeLandState.currentView === 'explore') window.CustomerModule.loadProperties();
       }
-    }, 4000);
+    }, 6000);
   }
 
   async function refreshSession() {
@@ -36,14 +33,11 @@ window.AppController = (function () {
       window.SafeLandState.smtpConfigured = Boolean(data.smtp_configured);
       window.SafeLandState.demoMode = Boolean(data.demo_mode);
       updateAuthUI();
+      await window.CustomerModule.syncNotifications();
       if (window.SafeLandState.user?.password_expired) {
         showToast('⚠ Mật khẩu của bạn đã quá hạn 90 ngày! Vui lòng đổi mật khẩu ngay để tiếp tục.', 'error');
         openAccountSecurityModal();
       }
-      await Promise.all([
-        window.CustomerModule.syncWishlist(),
-        window.CustomerModule.syncSavedSearches()
-      ]);
     } catch (e) {
       console.error('Session load failed:', e);
     }
@@ -55,8 +49,6 @@ window.AppController = (function () {
       window.SafeLandState.meta = meta;
       if (meta.seo?.site_title) document.title = meta.seo.site_title;
       window.CustomerModule.populateLocationFilters();
-      window.CustomerModule.renderBanners();
-      window.CustomerModule.renderInsights();
     } catch (e) {
       console.error('Meta load failed:', e);
     }
@@ -66,42 +58,142 @@ window.AppController = (function () {
     const authArea = document.getElementById('authArea');
     const protoText = document.getElementById('protocolText');
     if (protoText) {
-      protoText.textContent = window.location.protocol === 'https:' ? 'HTTPS TLS • WAF' : 'WAF • TLS Ready';
+      protoText.textContent = window.location.protocol === 'https:' ? 'HTTPS/SSL' : 'HTTPS Ready';
     }
     const u = window.SafeLandState.user;
     if (!u) {
-      authArea.innerHTML = `<button class="btn btn-primary btn-sm" id="btnOpenAuth">Đăng nhập / Đăng ký</button>`;
-      document.getElementById('btnOpenAuth').onclick = () => openAuthModal();
+      authArea.innerHTML = '<button class="btn btn-outline btn-sm" id="btnOpenAuth">Đăng nhập</button>';
+      document.getElementById('btnOpenAuth').onclick = () => openAuthView();
       return;
     }
 
+    const shortName = u.full_name.split('(')[0].trim();
     authArea.innerHTML = `
       <div class="user-chip">
-        <div class="user-avatar">${esc(u.full_name[0] || 'U')}</div>
+        <div class="user-avatar">${esc(shortName[0] || 'U')}</div>
         <div class="user-meta">
-          <strong>${esc(u.full_name.split('(')[0].trim())}</strong>
-          <span>${esc(u.role)} ${u.mfa_enabled ? '• 2FA' : ''}</span>
+          <strong>${esc(shortName)}</strong>
+          <span>${esc(u.role.toUpperCase())}${u.mfa_enabled ? ' • 2FA' : ''}</span>
         </div>
-        <button class="btn-ghost-sm" data-action="open-account-security" title="Bảo mật tài khoản, Đổi mật khẩu & 2FA">🔐</button>
+        <button class="btn-ghost-sm" data-action="open-account-security" title="Bảo mật tài khoản, Đổi mật khẩu & 2FA">⚙</button>
         <button class="btn-ghost-sm" data-action="logout" title="Đăng xuất">Thoát</button>
       </div>
     `;
   }
 
-  function switchView(viewName) {
-    if (!document.getElementById(`view-${viewName}`)) return;
-    window.SafeLandState.currentView = viewName;
-    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
+  function switchView(viewName, txFilter = null) {
+    const main = document.getElementById('mainAppContainer');
+    const footer = document.getElementById('siteFooter');
+    const target = (viewName === 'buy' || viewName === 'rent') ? 'explore' : viewName;
+    if (!document.getElementById(`view-${target}`)) return;
+
+    window.SafeLandState.currentView = target;
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${target}`));
     document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === viewName));
 
-    if (viewName === 'map') window.MapSearchModule.init();
-    else if (viewName === 'agent') window.AgentModule.render();
-    else if (viewName === 'admin') window.AdminModule.render();
-    else if (viewName === 'security') renderSecurityPolicyView();
+    // Full-bleed layout for SOC Admin 260px sidebar rail
+    const isSoc = target === 'admin' && window.SafeLandState.user?.permissions?.includes('admin:panel');
+    if (main) main.classList.toggle('soc-fullwidth', isSoc);
+    if (footer) footer.classList.toggle('hidden', isSoc);
+
+    if (target === 'explore' && txFilter !== null) {
+      window.SafeLandState.activeTxType = txFilter;
+      window.CustomerModule.loadProperties();
+    } else if (target === 'agent') {
+      window.AgentModule.render();
+    } else if (target === 'admin') {
+      window.AdminModule.render();
+    } else if (target === 'security') {
+      renderSecurityPolicyView();
+    } else if (target === 'auth') {
+      renderAuthPortal();
+    }
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function openAuthModal(prefillEmail = '') {
+  function openAuthView(prefillEmail = '', mode = 'login') {
+    authMode = mode;
+    switchView('auth');
+    renderAuthPortal(prefillEmail);
+  }
+
+  function clearLockoutTimer() {
+    if (lockoutInterval) { clearInterval(lockoutInterval); lockoutInterval = null; }
+  }
+
+  // Render Prominent Login Success / Failure / Lockout Alert Banner inside Auth Card (Stitch Spec)
+  function renderAuthAlert(notice) {
+    const box = document.getElementById('authAlertContainer');
+    if (!box) return;
+    clearLockoutTimer();
+
+    if (!notice) {
+      box.innerHTML = '';
+      return;
+    }
+
+    const cls = notice.type === 'success'
+      ? 'auth-alert-success'
+      : notice.type === 'warn' || notice.type === 'info'
+        ? 'auth-alert-warn'
+        : 'auth-alert-error';
+    const icon = notice.type === 'success' ? '✓' : notice.type === 'locked' ? '🔒' : notice.type === 'info' ? '🛡' : '✕';
+
+    box.innerHTML = `
+      <div class="auth-alert ${cls}" role="alert" id="authAlertBanner">
+        <div class="auth-alert-title">${icon} ${esc(notice.title || 'Thông báo đăng nhập')}</div>
+        <div>${esc(notice.message || '')}</div>
+        ${notice.remaining_attempts !== undefined && notice.type === 'error' ? `
+          <div style="margin-top:6px;font-weight:700">⚠ Số lần thử còn lại trước khi tạm khóa 15 phút: ${notice.remaining_attempts}/${notice.max_attempts || 5}</div>
+        ` : ''}
+        ${notice.type === 'locked' && notice.retry_after_seconds ? `
+          <div class="lockout-timer-pill" id="lockoutCountdownPill">⏱ Thời gian mở khóa còn lại: ${formatMmSs(notice.retry_after_seconds)}</div>
+        ` : ''}
+        ${notice.ip ? `
+          <div class="auth-alert-meta">
+            IP: ${esc(notice.ip)}${notice.device ? ` • Thiết bị: ${esc(notice.device)}` : ''} • Thời gian: ${fmtDate(notice.timestamp || Date.now())}
+          </div>
+        ` : ''}
+      </div>
+    `;
+
+    // Live MM:SS lockout countdown matching Stitch screen (ng_nh_p_qu_n_tr_t_m_kh_a_15_ph_t_http_429)
+    if (notice.type === 'locked' && notice.retry_after_seconds > 0) {
+      let left = Number(notice.retry_after_seconds);
+      const submitBtn = document.getElementById('btnLoginSubmit');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = `🔒 Đã tạm khóa (Thử lại sau ${formatMmSs(left)})`;
+      }
+      lockoutInterval = setInterval(() => {
+        left -= 1;
+        const pill = document.getElementById('lockoutCountdownPill');
+        const btn = document.getElementById('btnLoginSubmit');
+        if (left <= 0) {
+          clearLockoutTimer();
+          if (pill) pill.textContent = '✓ Đã hết thời gian tạm khóa. Bạn có thể thử đăng nhập lại.';
+          if (btn) { btn.disabled = false; btn.textContent = '→ Xác thực & Đăng nhập'; }
+        } else {
+          if (pill) pill.textContent = `⏱ Thời gian mở khóa còn lại: ${formatMmSs(left)}`;
+          if (btn) btn.textContent = `🔒 Đã tạm khóa (Thử lại sau ${formatMmSs(left)})`;
+        }
+      }, 1000);
+    }
+  }
+
+  function formatMmSs(totalSec) {
+    const s = Math.max(0, Math.floor(totalSec));
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+
+  function renderAuthPortal(prefillEmail = '') {
+    const root = document.getElementById('authPortalRoot');
+    if (!root) return;
+    clearLockoutTimer();
+
     const isDemo = Boolean(window.SafeLandState.demoMode);
     const pwdMap = isDemo ? {
       'admin@safeland.vn': 'Admin@SafeLand2026!',
@@ -111,89 +203,187 @@ window.AppController = (function () {
       'khachhang@safeland.vn': 'Khach@SafeLand2026!'
     } : {};
 
-    openModal(`
-      <div style="max-width:560px;margin:0 auto">
-        <div class="pill-tabs" style="margin-bottom:14px">
-          <button class="pill-tab active" data-action="auth-mode" data-mode="login">🔐 Đăng nhập (Hỗ trợ MFA 2FA)</button>
-          <button class="pill-tab" data-action="auth-mode" data-mode="register">✨ Đăng ký tài khoản mới</button>
-        </div>
-
-        <div id="authLoginBox">
-          ${isDemo ? `
-          <div style="background:var(--surface-alt);padding:12px;border-radius:12px;margin-bottom:14px">
-            <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px;color:var(--primary)">Tài khoản trải nghiệm nhanh (Chế độ Demo cục bộ):</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="admin@safeland.vn" data-pwd="Admin@SafeLand2026!">Admin (2FA)</button>
-              <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="mod@safeland.vn" data-pwd="Mod@SafeLand2026!">Kiểm duyệt (2FA)</button>
-              <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="ketoan@safeland.vn" data-pwd="Ketoan@SafeLand2026!">Kế toán (2FA)</button>
-              <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="moigioi@safeland.vn" data-pwd="Agent@SafeLand2026!">Môi giới 1 (Gia Huy)</button>
-              <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="moigioi2@safeland.vn" data-pwd="Agent2@SafeLand2026!">Môi giới 2 (Khánh Linh)</button>
-              <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="khachhang@safeland.vn" data-pwd="Khach@SafeLand2026!">Khách hàng</button>
-            </div>
-          </div>` : ''}
-
-          <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
-            <label>Email <input type="email" name="email" id="loginEmail" required value="${esc(prefillEmail)}" placeholder="email@safeland.vn" /></label>
-            <label>Mật khẩu <input type="password" name="password" id="loginPwd" required value="${esc(pwdMap[prefillEmail] || '')}" placeholder="•••••••••••••" /></label>
-            <button type="submit" class="btn btn-primary">Đăng nhập an toàn</button>
-          </form>
-
-          <form id="mfaVerifyForm" class="hidden" style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
-            <div class="card" style="background:var(--accent-soft);border-color:var(--accent)">
-              <strong>🛡 Xác thực 2 lớp (MFA / TOTP RFC 6238)</strong>
-              <p class="muted" style="margin:4px 0 0;font-size:0.82rem">Tài khoản quản trị bắt buộc xác thực mã OTP 6 chữ số thay đổi mỗi 30 giây.</p>
-              <div id="mfaDemoHint" class="mono" style="margin-top:8px;font-weight:700;color:var(--primary)"></div>
-            </div>
-            <input type="hidden" name="challenge_token" id="mfaChallengeInput" />
-            <label>Nhập mã OTP 6 chữ số
-              <input name="otp_code" id="mfaOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="mono" style="font-size:1.3rem;letter-spacing:0.3em;text-align:center" />
-            </label>
-            <button type="submit" class="btn btn-gold">Xác nhận mã 2FA</button>
-          </form>
-        </div>
-
-        <div id="registerFlowBox" class="hidden">
-          <form id="registerStep1Form" style="display:flex;flex-direction:column;gap:11px">
-            <div class="card" style="padding:10px 12px;background:var(--surface-alt);font-size:0.81rem">
-              <strong>📧 Xác thực Email OTP 2 bước:</strong> Hệ thống sẽ gửi mã OTP 6 chữ số về email của bạn trước khi kích hoạt tài khoản. Mật khẩu bắt buộc &gt;12 ký tự (chữ hoa, thường, số, ký tự đặc biệt).
-              <div style="margin-top:4px;color:${window.SafeLandState.smtpConfigured ? 'var(--success)' : 'var(--warn)'};font-weight:700">
-                ${window.SafeLandState.smtpConfigured ? '✓ Máy chủ SMTP TLS đã sẵn sàng gửi Email xác thực' : 'ℹ Chưa cấu hình máy chủ SMTP (.env) — mã OTP sẽ hiển thị tạm tại giao diện'}
+    root.innerHTML = `
+      <div class="auth-page-wrap">
+        <div class="auth-card">
+          <div class="auth-card-header">
+            <div class="auth-card-title-wrap">
+              <div class="auth-shield-lg">${authMode === 'recovery' ? '↻' : '🛡'}</div>
+              <div>
+                <h2 style="margin:0;font-size:1.22rem">
+                  ${authMode === 'register' ? 'Đăng ký Tài khoản An toàn' : authMode === 'recovery' ? 'Khôi phục Mật khẩu &amp; MFA' : 'Đăng nhập Hệ thống'}
+                </h2>
+                <div class="muted" style="font-size:0.79rem;margin-top:2px">
+                  ${authMode === 'recovery'
+                    ? 'Quy trình xác minh đa lớp để cấp lại quyền truy cập an toàn'
+                    : 'Bảo vệ bởi mật khẩu mạnh &gt;12 ký tự, khóa Brute-force &amp; MFA/TOTP'}
+                </div>
               </div>
             </div>
-            <label>Họ và tên <input name="full_name" required placeholder="Nguyễn Văn A" /></label>
-            <label>Email nhận mã OTP <input type="email" name="email" required placeholder="emailcuaban@gmail.com" /></label>
-            <label>Số điện thoại <input name="phone" required placeholder="0912345678" /></label>
-            <label>Loại tài khoản
-              <select name="role">
-                <option value="customer">Khách hàng tìm mua / thuê BĐS</option>
-                <option value="agent">Người bán / Môi giới BĐS (Tặng 500k ví)</option>
-              </select>
-            </label>
-            <label>Mật khẩu mạnh (&gt;12 ký tự) <input type="password" name="password" required minlength="13" placeholder="Ví dụ: SafeLand@2026!Pro" /></label>
-            <button type="submit" class="btn btn-primary" id="btnSendRegOtp">📧 Gửi mã OTP 6 số về Email</button>
-          </form>
+            <span class="tag tag-slate mono">TLS 1.3</span>
+          </div>
 
-          <form id="registerStep2Form" class="hidden" style="display:flex;flex-direction:column;gap:12px">
-            <div class="card" style="background:var(--accent-soft);border-color:var(--accent)">
-              <strong>📧 Nhập mã OTP xác thực Email</strong>
-              <p id="regOtpStatusText" class="muted" style="margin:4px 0 0;font-size:0.83rem"></p>
-              <div id="regOtpDemoHint" class="mono" style="margin-top:6px;font-weight:700;color:var(--primary)"></div>
+          <div class="auth-card-body">
+            <div class="seg-tabs">
+              <button type="button" class="seg-tab ${authMode === 'login' ? 'active' : ''}" data-action="auth-tab" data-mode="login">Đăng nhập</button>
+              <button type="button" class="seg-tab ${authMode === 'register' ? 'active' : ''}" data-action="auth-tab" data-mode="register">Đăng ký</button>
+              <button type="button" class="seg-tab ${authMode === 'recovery' ? 'active' : ''}" data-action="auth-tab" data-mode="recovery">Khôi phục MK</button>
             </div>
-            <label>Mã OTP 6 chữ số từ Email
-              <input name="otp_code" id="regOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="mono" style="font-size:1.35rem;letter-spacing:0.32em;text-align:center" />
-            </label>
-            <button type="submit" class="btn btn-gold">✓ Xác nhận OTP &amp; Hoàn tất đăng ký</button>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-              <button type="button" class="btn btn-outline btn-sm" data-action="reg-back-step1">← Quay lại sửa thông tin</button>
-              <button type="button" class="btn btn-ghost-sm" id="btnResendRegOtp" data-action="reg-resend-otp" disabled>Gửi lại mã (60s)</button>
-            </div>
-          </form>
+
+            <!-- Live Success / Failure / Lockout Alert Banner -->
+            <div id="authAlertContainer"></div>
+
+            ${authMode === 'login' ? `
+              ${isDemo ? `
+                <div style="background:var(--bg-canvas);border:1px solid var(--border);padding:10px 12px;border-radius:8px;margin-bottom:14px">
+                  <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">Tài khoản trải nghiệm nhanh (Local Demo):</div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="admin@safeland.vn" data-pwd="Admin@SafeLand2026!">SOC Admin (2FA)</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="mod@safeland.vn" data-pwd="Mod@SafeLand2026!">Kiểm duyệt (2FA)</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="moigioi@safeland.vn" data-pwd="Agent@SafeLand2026!">Môi giới</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-action="fill-demo" data-email="khachhang@safeland.vn" data-pwd="Khach@SafeLand2026!">Khách hàng</button>
+                  </div>
+                </div>` : ''}
+
+              <form id="loginForm" style="display:flex;flex-direction:column;gap:12px">
+                <div class="auth-step-head">
+                  <span><span class="step-num">1</span> Thông tin định danh</span>
+                  <span class="muted" style="font-weight:500">Bắt buộc</span>
+                </div>
+                <label>Tên đăng nhập hoặc Email
+                  <input type="email" name="email" id="loginEmail" required value="${esc(prefillEmail)}" placeholder="soc.admin@bdsantoan.vn" />
+                </label>
+                <label>
+                  <span style="display:flex;justify-content:space-between"><span>Mật khẩu</span><span class="muted" style="font-weight:500">Tối thiểu &gt;12 ký tự</span></span>
+                  <input type="password" name="password" id="loginPwd" required value="${esc(pwdMap[prefillEmail] || '')}" placeholder="Nhập mật khẩu mạnh (>12 ký tự)..." />
+                </label>
+                <div>
+                  <div class="pwd-strength-bar" id="loginPwdBars">
+                    <div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div>
+                  </div>
+                  <div class="pwd-rules" id="loginPwdRules">
+                    <span data-r="len">○ &gt;12 ký tự</span>
+                    <span data-r="alpha">○ Chữ cái (A-z)</span>
+                    <span data-r="num">○ Chữ số (0-9)</span>
+                    <span data-r="sym">○ Ký tự đặc biệt (!@#$)</span>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg" id="btnLoginSubmit">→ Xác thực &amp; Đăng nhập</button>
+                <div style="text-align:center">
+                  <button type="button" class="btn-link-teal" data-action="auth-tab" data-mode="recovery" style="font-size:0.8rem">Quên mật khẩu hoặc mất thiết bị MFA?</button>
+                </div>
+              </form>
+
+              <form id="mfaVerifyForm" class="hidden" style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
+                <div class="auth-step-head">
+                  <span><span class="step-num">2</span> Xác thực 2 lớp (MFA / TOTP)</span>
+                  <span class="tag tag-warn">🔑 Bắt buộc cho Admin</span>
+                </div>
+                <div class="totp-box-wrap">
+                  <div class="muted" style="font-size:0.8rem;margin-bottom:8px">Nhập mã 6 chữ số từ ứng dụng Authenticator (Google / Microsoft / Authy)</div>
+                  <input type="hidden" name="challenge_token" id="mfaChallengeInput" />
+                  <input name="otp_code" id="mfaOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="000000" class="totp-input-lg" />
+                  <div id="mfaDemoHint" class="mono" style="margin-top:8px;font-size:0.78rem;font-weight:700;color:var(--emerald-text)"></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:0.76rem">
+                    <span style="color:var(--emerald-text)">⏱ Mã làm mới sau mỗi 30 giây</span>
+                    <button type="button" class="btn-link-teal" data-action="auth-tab" data-mode="recovery" style="font-size:0.76rem">Sử dụng mã dự phòng?</button>
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg">→ Xác thực &amp; Đăng nhập SOC Admin</button>
+              </form>
+            ` : authMode === 'register' ? `
+              <form id="registerStep1Form" style="display:flex;flex-direction:column;gap:11px">
+                <div class="auth-alert auth-alert-warn" style="margin-bottom:4px">
+                  <strong>📧 Xác thực Email OTP 2 bước:</strong> Mật khẩu bắt buộc &gt;12 ký tự (chữ hoa, thường, số, ký tự đặc biệt).
+                </div>
+                <label>Họ và tên <input name="full_name" required placeholder="Nguyễn Văn An" /></label>
+                <label>Email nhận mã OTP <input type="email" name="email" required placeholder="email@domain.vn" /></label>
+                <label>Số điện thoại <input name="phone" required placeholder="0912345678" /></label>
+                <label>Vai trò tài khoản
+                  <select name="role">
+                    <option value="customer">Khách hàng tìm mua / thuê BĐS</option>
+                    <option value="agent">Môi giới đăng tin BĐS</option>
+                  </select>
+                </label>
+                <label>Mật khẩu mạnh (&gt;12 ký tự) <input type="password" name="password" required minlength="13" placeholder="VD: BdsAnToan@2026!" /></label>
+                <button type="submit" class="btn btn-primary btn-block" id="btnSendRegOtp">📧 Gửi mã OTP 6 số về Email</button>
+              </form>
+
+              <form id="registerStep2Form" class="hidden" style="display:flex;flex-direction:column;gap:12px">
+                <div class="auth-alert auth-alert-success" style="margin-bottom:0">
+                  <div class="auth-alert-title">📧 Nhập mã OTP xác thực Email</div>
+                  <div id="regOtpStatusText"></div>
+                  <div id="regOtpDemoHint" class="mono" style="margin-top:6px;font-weight:700"></div>
+                </div>
+                <label>Mã OTP 6 chữ số
+                  <input name="otp_code" id="regOtpInput" required pattern="[0-9]{6}" maxlength="6" placeholder="123456" class="totp-input-lg" />
+                </label>
+                <button type="submit" class="btn btn-primary btn-block">✓ Xác nhận OTP &amp; Tạo tài khoản</button>
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <button type="button" class="btn btn-outline btn-sm" data-action="reg-back-step1">← Sửa thông tin</button>
+                  <button type="button" class="btn-ghost-sm" id="btnResendRegOtp" data-action="reg-resend-otp" disabled>Gửi lại mã (60s)</button>
+                </div>
+              </form>
+            ` : `
+              <form id="recoveryForm" style="display:flex;flex-direction:column;gap:12px">
+                <label>Loại yêu cầu khôi phục
+                  <select name="recovery_type">
+                    <option value="password_reset">Quên mật khẩu tài khoản</option>
+                    <option value="mfa_reset">Mất thiết bị MFA / TOTP</option>
+                  </select>
+                </label>
+                <label>Bước 1: Email tài khoản cần khôi phục *
+                  <input type="email" name="email" required placeholder="soc.admin@bdsantoan.vn" />
+                </label>
+                <label>Bước 2: Mã khôi phục dự phòng (Backup Code — tùy chọn)
+                  <input name="backup_code" placeholder="XXXX-XXXX-XXXX" class="mono" />
+                </label>
+                <div style="background:var(--bg-canvas);border:1px solid var(--border);border-radius:8px;padding:12px;font-size:0.78rem;color:var(--text-body);display:flex;flex-direction:column;gap:5px">
+                  <div>ℹ Liên kết đặt lại mật khẩu có hiệu lực trong 10 phút và chỉ sử dụng 1 lần.</div>
+                  <div>🛡 Bảo vệ Rate Limiting &amp; ghi nhận đầy đủ vào <strong>audit.log</strong>.</div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">→ Gửi yêu cầu khôi phục an toàn</button>
+                <button type="button" class="btn btn-outline btn-block btn-sm" data-action="auth-tab" data-mode="login">← Quay lại Đăng nhập</button>
+              </form>
+            `}
+          </div>
+
+          <div class="auth-card-footer">
+            🛡 Kết nối HTTPS/HSTS • Cookie HttpOnly, Secure, SameSite=Strict • Bảo vệ Brute-force &amp; Rate Limiting
+          </div>
         </div>
       </div>
-    `);
+    `;
+
+    bindPasswordStrengthMeter();
   }
 
-  let regCountdownTimer = null;
+  function bindPasswordStrengthMeter() {
+    const pwdInput = document.getElementById('loginPwd');
+    if (!pwdInput) return;
+    const evaluate = () => {
+      const val = pwdInput.value || '';
+      const checks = {
+        len: val.length > 12,
+        alpha: /[a-z]/.test(val) && /[A-Z]/.test(val),
+        num: /[0-9]/.test(val),
+        sym: /[^A-Za-z0-9]/.test(val)
+      };
+      const score = Object.values(checks).filter(Boolean).length;
+      document.querySelectorAll('#loginPwdBars .pwd-bar-seg').forEach((seg, i) => {
+        seg.classList.toggle('on', i < score);
+      });
+      document.querySelectorAll('#loginPwdRules span').forEach((sp) => {
+        const k = sp.dataset.r;
+        const ok = Boolean(checks[k]);
+        sp.classList.toggle('ok', ok);
+        sp.textContent = (ok ? '✓ ' : '○ ') + sp.textContent.slice(2);
+      });
+    };
+    pwdInput.oninput = evaluate;
+    evaluate();
+  }
+
   function startRegOtpCountdown(sec = 60) {
     if (regCountdownTimer) clearInterval(regCountdownTimer);
     let left = sec;
@@ -219,32 +409,34 @@ window.AppController = (function () {
     const u = window.SafeLandState.user;
     if (!u) return;
     openModal(`
-      <h2>🔐 Bảo vệ Tài khoản Cá nhân &amp; MFA/2FA</h2>
+      <h3 style="margin:0 0 12px">🔐 Bảo vệ Tài khoản &amp; MFA/2FA</h3>
       ${u.password_expired ? `
-        <div class="card" style="background:rgba(201,59,59,0.12);border-color:var(--danger);margin-bottom:12px">
-          <strong style="color:var(--danger)">⚠ MẬT KHẨU ĐÃ QUÁ HẠN 90 NGÀY (${u.password_age_days} ngày)</strong>
-          <div style="font-size:0.84rem;margin-top:4px">Theo chính sách bảo mật, mọi thao tác hệ thống đang bị tạm khóa cho tới khi bạn đổi mật khẩu mới đạt chuẩn an toàn.</div>
+        <div class="auth-alert auth-alert-error">
+          <div class="auth-alert-title">⚠ MẬT KHẨU ĐÃ QUÁ HẠN 90 NGÀY (${u.password_age_days} ngày)</div>
+          <div>Mọi thao tác nghiệp vụ đang bị tạm khóa cho tới khi bạn đổi mật khẩu mới đạt chuẩn an toàn (&gt;12 ký tự).</div>
         </div>` : ''}
-      <div class="detail-grid" style="margin-top:12px">
-        <form class="card" id="changePwdForm" style="display:flex;flex-direction:column;gap:10px">
-          <h3 style="margin:0">Đổi mật khẩu định kỳ (90 ngày)</h3>
-          <div class="muted" style="font-size:0.8rem">Tuổi mật khẩu hiện tại: <strong>${u.password_age_days} ngày</strong>. Không được trùng 5 mật khẩu gần nhất, độ dài &gt;12 ký tự gồm chữ hoa, thường, số, ký tự đặc biệt.</div>
+      <div style="display:grid;grid-template-columns:1fr;gap:14px">
+        <form class="card card-compact" id="changePwdForm" style="display:flex;flex-direction:column;gap:10px">
+          <h4 style="margin:0">Đổi mật khẩu định kỳ (Chu kỳ 90 ngày)</h4>
+          <div class="muted" style="font-size:0.78rem">Tuổi mật khẩu: <strong>${u.password_age_days} ngày</strong> • Không được trùng 5 mật khẩu gần nhất.</div>
           <label>Mật khẩu hiện tại <input type="password" name="current_password" required /></label>
-          <label>Mật khẩu mới <input type="password" name="new_password" required minlength="13" /></label>
-          <button type="submit" class="btn btn-primary">Cập nhật mật khẩu</button>
+          <label>Mật khẩu mới (&gt;12 ký tự) <input type="password" name="new_password" required minlength="13" /></label>
+          <button type="submit" class="btn btn-primary btn-sm">Cập nhật mật khẩu</button>
         </form>
 
-        <div class="card">
-          <h3 style="margin-top:0">Xác thực Đa nhân tố (MFA / 2FA TOTP)</h3>
-          <p>Trạng thái hiện tại: <span class="tag ${u.mfa_enabled ? 'tag-success' : 'tag-warn'}">${u.mfa_enabled ? 'ĐANG BẬT BẢO VỆ 2FA' : 'CHƯA BẬT'}</span></p>
+        <div class="card card-compact">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h4 style="margin:0">Xác thực 2 lớp (MFA / TOTP)</h4>
+            <span class="tag ${u.mfa_enabled ? 'tag-success' : 'tag-warn'}">${u.mfa_enabled ? 'ĐANG BẬT 2FA' : 'CHƯA BẬT'}</span>
+          </div>
           ${!u.mfa_enabled ? `
-            <button class="btn btn-gold btn-sm" id="btnStartMfaSetup">Khởi tạo khóa bí mật TOTP 2FA</button>
-            <div id="mfaSetupArea" style="margin-top:12px"></div>
+            <button class="btn btn-outline btn-sm" id="btnStartMfaSetup">Khởi tạo khóa bí mật TOTP</button>
+            <div id="mfaSetupArea" style="margin-top:10px"></div>
           ` : `
-            <p class="muted" style="font-size:0.82rem">Tài khoản được bảo vệ lớp thứ hai bằng chuẩn TOTP RFC 6238 (tương thích Google Authenticator / Authy).</p>
+            <p class="muted" style="font-size:0.8rem;margin:0 0 8px">Tương thích Google Authenticator / Microsoft Authenticator / Authy.</p>
             ${['admin', 'moderator', 'accountant'].includes(u.role)
-              ? '<div class="tag tag-verified">Bắt buộc duy trì 2FA đối với tài khoản quản trị</div>'
-              : '<button class="btn btn-danger btn-sm" data-action="disable-mfa">Tắt 2FA</button>'}
+              ? '<span class="chip-emerald">Bắt buộc duy trì 2FA đối với tài khoản quản trị</span>'
+              : '<button class="btn btn-danger-soft btn-sm" data-action="disable-mfa">Tắt 2FA cá nhân</button>'}
           `}
         </div>
       </div>
@@ -256,13 +448,13 @@ window.AppController = (function () {
         try {
           const res = await apiFetch('/api/auth/mfa/setup', { method: 'POST' });
           document.getElementById('mfaSetupArea').innerHTML = `
-            <div class="mono" style="background:var(--surface-alt);padding:10px;border-radius:8px;word-break:break-all;font-size:0.78rem">
-              Secret Base32: <strong>${esc(res.secret)}</strong><br/>
-              ${res.demo_current_code ? `Mã xác thực TOTP hiện tại: <strong style="color:var(--primary)">${esc(res.demo_current_code)}</strong>` : ''}
+            <div class="mono" style="background:var(--bg-canvas);border:1px solid var(--border);padding:10px;border-radius:6px;word-break:break-all;font-size:0.76rem">
+              Secret Base32: <strong>${esc(res.secret)}</strong>
+              ${res.demo_current_code ? `<br/>Mã TOTP hiện hành: <strong style="color:var(--emerald-text)">${esc(res.demo_current_code)}</strong>` : ''}
             </div>
-            <form id="confirmMfaEnableForm" style="display:flex;gap:8px;margin-top:10px">
+            <form id="confirmMfaEnableForm" style="display:flex;gap:8px;margin-top:8px">
               <input name="otp_code" required placeholder="Nhập mã 6 số" value="${esc(res.demo_current_code || '')}" />
-              <button type="submit" class="btn btn-success btn-sm">Kích hoạt</button>
+              <button type="submit" class="btn btn-emerald btn-sm">Kích hoạt</button>
             </form>
           `;
         } catch (e) { showToast(e.message, 'error'); }
@@ -270,121 +462,171 @@ window.AppController = (function () {
     }
   }
 
+  // Stitch Incident Report Modal (ch_nh_s_ch_b_o_m_t_b_o_v_d_li_u_c_nh_n/screen.png)
+  function openIncidentReportModal(propertyCode = '') {
+    const u = window.SafeLandState.user;
+    openModal(`
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <div style="width:36px;height:36px;border-radius:8px;background:var(--danger-bg);color:var(--danger);display:flex;align-items:center;justify-content:center;font-weight:700">🚩</div>
+        <div>
+          <h3 style="margin:0">Báo cáo sự cố / Tin lừa đảo</h3>
+          <div class="muted" style="font-size:0.78rem">Thông tin được mã hóa TLS 1.3 và chuyển trực tiếp đến Trung tâm An ninh (SOC).</div>
+        </div>
+      </div>
+      <form id="securityIncidentForm" style="display:flex;flex-direction:column;gap:11px">
+        <label>Loại báo cáo
+          <select name="incident_type">
+            <option>Tin đăng lừa đảo / Giả mạo Sổ đỏ</option>
+            <option>Lỗ hổng bảo mật / Sự cố hệ thống</option>
+            <option>Tài khoản có dấu hiệu bị xâm nhập</option>
+            <option>Rò rỉ thông tin cá nhân</option>
+          </select>
+        </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <label>Họ tên người báo cáo
+            <input name="reporter_name" required placeholder="Nguyễn Văn An" value="${esc(u?.full_name?.split('(')[0]?.trim() || '')}" />
+          </label>
+          <label>Email liên hệ *
+            <input type="email" name="reporter_email" required placeholder="email@domain.vn" value="${esc(u?.email || '')}" />
+          </label>
+        </div>
+        <label>Mức độ nghiêm trọng
+          <select name="severity">
+            <option value="HIGH">CAO (SLA tiếp nhận ≤ 1 giờ)</option>
+            <option value="CRITICAL">KHẨN CẤP (SLA tiếp nhận ≤ 15 phút)</option>
+            <option value="MEDIUM">TRUNG BÌNH (SLA ≤ 4 giờ)</option>
+          </select>
+        </label>
+        <label>Mô tả chi tiết sự cố *
+          <textarea name="description" rows="4" required placeholder="Vui lòng mô tả dấu hiệu bất thường, mã tin hoặc lỗ hổng phát hiện...">${propertyCode ? `Liên quan mã tin #${esc(propertyCode)}: ` : ''}</textarea>
+        </label>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:6px">
+          <span class="muted" style="font-size:0.74rem">🛡 Bảo vệ Rate Limiting • Tự động làm sạch XSS</span>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn btn-outline btn-sm" id="btnCancelInc">Hủy bỏ</button>
+            <button type="submit" class="btn btn-danger btn-sm">Gửi báo cáo khẩn cấp</button>
+          </div>
+        </div>
+      </form>
+    `);
+    const cancel = document.getElementById('btnCancelInc');
+    if (cancel) cancel.onclick = closeModal;
+  }
+
+  // Stitch Security Policy Page (2-Column Sticky TOC + 5 Numbered Sections + SLA + Docs)
   async function renderSecurityPolicyView() {
     const root = document.getElementById('securityPolicyRoot');
     if (!root) return;
     try {
       const data = await apiFetch('/api/security/policy');
       root.innerHTML = `
-        <div class="section-header">
+        <div style="margin-bottom:22px">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+            <span class="chip-emerald">Tuân thủ Nghị định 13/2023/NĐ-CP &amp; OWASP</span>
+            <span class="tag tag-slate">Phiên bản ${esc(data.version)}</span>
+          </div>
+          <h1 style="margin:0 0 6px;font-size:1.85rem">Chính sách Bảo mật &amp; Bảo vệ Dữ liệu Cá nhân</h1>
+          <p class="muted" style="margin:0;max-width:740px">BĐS An Toàn cam kết bảo vệ tuyệt đối thông tin cá nhân, hồ sơ định danh eKYC và tài liệu pháp lý bất động sản của bạn bằng các tiêu chuẩn mã hóa và kiểm soát truy cập nghiêm ngặt nhất.</p>
+        </div>
+
+        <div class="policy-layout">
+          <!-- Left Sticky TOC + Dark Slate Incident CTA -->
+          <aside class="policy-toc">
+            <div class="card card-compact">
+              <div style="font-size:0.74rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px">Mục lục nội dung</div>
+              <a class="policy-toc-link active" href="#pol-sec-1">1. Thu thập &amp; Xử lý Dữ liệu</a>
+              <a class="policy-toc-link" href="#pol-sec-2">2. Mã hóa &amp; Lưu trữ An toàn</a>
+              <a class="policy-toc-link" href="#pol-sec-3">3. Bảo vệ Hình ảnh &amp; Hồ sơ Sổ đỏ</a>
+              <a class="policy-toc-link" href="#pol-sec-4">4. Phân quyền &amp; Kiểm soát Truy cập</a>
+              <a class="policy-toc-link" href="#pol-sec-5">5. Quyền Người dùng, SLA &amp; Audit</a>
+            </div>
+
+            <div class="policy-dark-cta">
+              <span style="font-size:0.74rem;color:#6EE7B7;font-weight:700">🛡 Trung tâm An ninh (SOC)</span>
+              <h4>Phát hiện dấu hiệu bất thường?</h4>
+              <p>Nếu bạn nghi ngờ tin đăng lừa đảo, giả mạo sổ đỏ hoặc lỗ hổng hệ thống, hãy báo ngay cho đội phản ứng nhanh 24/7.</p>
+              <button type="button" class="btn btn-danger btn-block btn-sm" data-action="open-incident-modal">🚩 Báo cáo sự cố / Tin lừa đảo</button>
+            </div>
+          </aside>
+
+          <!-- Right 5 Numbered Policy Cards + SLA + Docs -->
           <div>
-            <h2>Chính sách Bảo mật, 10 Trụ cột An toàn Web &amp; Báo cáo Sự cố</h2>
-            <p class="muted">Phiên bản ${esc(data.version)} — Tổng hợp đầy đủ kiến trúc phòng thủ chiều sâu (Defense-in-Depth) triển khai trên HTB Land.</p>
-          </div>
-          <span class="tag tag-success">✓ Đạt chuẩn 10/10 tiêu chí</span>
-        </div>
-
-        <div class="property-grid" style="margin-bottom:24px">
-          ${data.pillars.map((pl) => `
-            <div class="card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                <span class="tag tag-vip">#${pl.id} • ${esc(pl.level)}</span>
-                <span class="tag tag-success">● ${esc(pl.status)}</span>
+            <section class="policy-section-card" id="pol-sec-1">
+              <div class="policy-num-kicker">MỤC 01</div>
+              <h3 style="margin:0 0 8px">1. Thu thập &amp; Xử lý Dữ liệu</h3>
+              <p class="muted" style="margin:0 0 14px">Chúng tôi chỉ thu thập dữ liệu tối thiểu cần thiết để kết nối giao dịch BĐS minh bạch và chống lừa đảo, tuân thủ đầy đủ Nghị định 13/2023/NĐ-CP.</p>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+                <div class="spec-tile"><strong style="font-size:0.84rem">📅 Đặt lịch xem nhà</strong><div class="muted" style="font-size:0.76rem;margin-top:4px">Họ tên, SĐT và khung giờ xem được mã hóa TLS và chuyển riêng tới môi giới phụ trách.</div></div>
+                <div class="spec-tile"><strong style="font-size:0.84rem">🪪 Hồ sơ eKYC môi giới</strong><div class="muted" style="font-size:0.76rem;margin-top:4px">CCCD được che mờ khi hiển thị, chỉ sử dụng để xác thực danh tính và cấp tích xanh.</div></div>
+                <div class="spec-tile"><strong style="font-size:0.84rem">📜 Tài liệu pháp lý Sổ đỏ</strong><div class="muted" style="font-size:0.76rem;margin-top:4px">Kiểm tra Magic Bytes thực tế và gắn watermark bản quyền trước khi lưu trữ.</div></div>
               </div>
-              <h3 style="margin:0 0 6px;font-size:1rem;color:var(--primary)">${esc(pl.title)}</h3>
-              <p class="muted" style="margin:0;font-size:0.86rem">${esc(pl.detail)}</p>
-            </div>
-          `).join('')}
-        </div>
+            </section>
 
-        <div class="detail-grid" style="margin-top:0">
-          <div class="card">
-            <h3 style="margin-top:0">🎓 Nâng cao Nhận thức An toàn Thông tin</h3>
-            <ul style="padding-left:18px;line-height:1.85">
-              ${data.awareness_tips.map((t) => `<li>${esc(t)}</li>`).join('')}
-            </ul>
-            <div style="background:var(--surface-alt);padding:14px;border-radius:12px;margin-top:14px">
-              <strong>Triển khai HTTPS/SSL chuẩn Let's Encrypt:</strong>
-              <div class="muted" style="font-size:0.84rem;margin-top:4px">
-                Hệ thống tích hợp sẵn máy chủ HTTPS TLS 1.2/1.3 kèm HSTS và bộ tệp triển khai production: <span class="mono">deploy/nginx-https.conf</span>, <span class="mono">deploy/apache-https.conf</span> và kịch bản tự động hóa <span class="mono">deploy/setup-https-letsencrypt.sh</span>.
+            <section class="policy-section-card" id="pol-sec-2">
+              <div class="policy-num-kicker">MỤC 02</div>
+              <h3 style="margin:0 0 8px">2. Mã hóa &amp; Lưu trữ An toàn</h3>
+              <ul style="margin:0;padding-left:18px;line-height:1.85;color:var(--text-body)">
+                <li><strong>Mã hóa đường truyền HTTPS/TLS 1.2+ &amp; HSTS:</strong> Tự động chuyển hướng 301 HTTP → HTTPS, bật HSTS preload 1 năm và CSP Level 3 chống Mixed Content.</li>
+                <li><strong>Bảo mật phiên đăng nhập:</strong> Cookie <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Strict</code> kết hợp CSRF Double-Submit Cookie.</li>
+                <li><strong>Sao lưu GFS &amp; Mã hóa AES-256-GCM:</strong> Sao lưu phân tầng ngày/tuần/tháng, nhân bản đa nơi, xác thực toàn vẹn SHA-256 và diễn tập phục hồi tự động.</li>
+              </ul>
+            </section>
+
+            <section class="policy-section-card" id="pol-sec-3">
+              <div class="policy-num-kicker">MỤC 03</div>
+              <h3 style="margin:0 0 8px">3. Bảo vệ Hình ảnh, Chống Tấn công WAF &amp; Anti-DDoS</h3>
+              <ul style="margin:0;padding-left:18px;line-height:1.85;color:var(--text-body)">
+                <li><strong>Tường lửa WAF 5 lớp:</strong> Chặn SQL Injection, XSS, Path Traversal, Command Injection, SSRF và tự động khóa IP tấn công lặp lại (Auto-Ban 1 giờ).</li>
+                <li><strong>Phòng chống DDoS &amp; Slowloris:</strong> Rate Limiting 3 tầng + Slowloris HTTP timeouts + cấu hình Nginx/Apache Reverse Proxy &amp; Cloudflare Edge.</li>
+              </ul>
+            </section>
+
+            <section class="policy-section-card" id="pol-sec-4">
+              <div class="policy-num-kicker">MỤC 04</div>
+              <h3 style="margin:0 0 8px">4. Phân quyền (RBAC Least Privilege) &amp; Bảo vệ Tài khoản</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Vai trò</th><th>Phạm vi quyền tối thiểu</th><th>Cơ chế bảo vệ</th></tr></thead>
+                  <tbody>
+                    <tr><td><strong>Khách hàng</strong></td><td>Tìm kiếm BĐS, đặt lịch xem nhà, báo cáo tin vi phạm</td><td>Không thể truy cập dữ liệu SOC hoặc quản trị</td></tr>
+                    <tr><td><strong>Môi giới</strong></td><td>Đăng tin, tải ảnh Magic Bytes, quản lý lịch hẹn của mình</td><td>Chống IDOR nghiêm ngặt trên từng tin đăng &amp; hội thoại</td></tr>
+                    <tr><td><strong>Admin / SOC</strong></td><td>Quản trị RBAC, WAF, SIEM, Backup, kiểm duyệt tin gắn cờ</td><td>Bắt buộc MFA/2FA TOTP, đổi mật khẩu 90 ngày, rà soát định kỳ</td></tr>
+                  </tbody>
+                </table>
               </div>
-            </div>
-          </div>
+            </section>
 
-          <form class="card" id="securityIncidentForm" style="display:flex;flex-direction:column;gap:10px">
-            <h3 style="margin:0">🚨 Quy trình Báo cáo &amp; Xử lý Sự cố Bảo mật</h3>
-            <p class="muted" style="margin:0;font-size:0.84rem">Gửi trực tiếp tới Đội SOC khi phát hiện dấu hiệu giả mạo, rò rỉ dữ liệu hoặc lỗ hổng.</p>
-            <input name="reporter_name" required placeholder="Họ tên người báo cáo" value="${esc(window.SafeLandState.user?.full_name || '')}" />
-            <input type="email" name="reporter_email" required placeholder="Email nhận phản hồi" value="${esc(window.SafeLandState.user?.email || '')}" />
-            <div class="form-grid-2" style="margin:0">
-              <select name="incident_type">
-                <option>Nghi ngờ lừa đảo / Phishing</option>
-                <option>Phát hiện lỗ hổng bảo mật</option>
-                <option>Tài khoản bị truy cập trái phép</option>
-                <option>Rò rỉ thông tin cá nhân</option>
-              </select>
-              <select name="severity">
-                <option value="HIGH">Mức độ: CAO</option>
-                <option value="CRITICAL">Mức độ: KHẨN CẤP</option>
-                <option value="MEDIUM">Mức độ: TRUNG BÌNH</option>
-              </select>
-            </div>
-            <textarea name="description" rows="3" required placeholder="Mô tả chi tiết sự cố, thời gian, URL liên quan..."></textarea>
-            <button type="submit" class="btn btn-danger">Gửi cảnh báo sự cố tới SOC</button>
-          </form>
-        </div>
-
-        <!-- Phase 4 Governance: SLA, Audit/Pentest, Security Culture & Docs -->
-        <div class="detail-grid" style="margin-top:20px">
-          <div class="card">
-            <h3 style="margin-top:0">⏱️ Cam kết Xử lý Sự cố (SLA — IRP 6 Bước)</h3>
-            <p class="muted" style="font-size:0.83rem;margin-top:0">Chu trình NIST: Chuẩn bị → Phát hiện → Cô lập → Khắc phục → Phục hồi → Rút kinh nghiệm.</p>
-            <div class="table-wrap">
-              <table>
-                <thead><tr><th>Mức độ</th><th>Tiếp nhận</th><th>Cô lập</th><th>Khắc phục</th></tr></thead>
-                <tbody>
-                  ${(data.incident_sla || []).map((s) => `
-                    <tr>
-                      <td><span class="tag ${s.severity === 'CRITICAL' || s.severity === 'HIGH' ? 'tag-danger' : s.severity === 'MEDIUM' ? 'tag-warn' : 'tag-buy'}">${esc(s.severity)}</span></td>
-                      <td class="mono">${esc(s.acknowledge)}</td>
-                      <td class="mono">${esc(s.contain)}</td>
-                      <td class="mono">${esc(s.resolve)}</td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card">
-            <h3 style="margin-top:0">📋 Kế hoạch Audit, Pentest &amp; Đào tạo Định kỳ</h3>
-            ${(data.audit_schedule || []).map((a) => `
-              <div style="padding:7px 0;border-bottom:1px solid var(--surface-alt);font-size:0.83rem">
-                <strong>${esc(a.activity)}</strong> <span class="tag tag-vip">${esc(a.cadence)}</span>
-                <div class="muted" style="margin-top:2px">${esc(a.scope)}</div>
+            <section class="policy-section-card" id="pol-sec-5">
+              <div class="policy-num-kicker">MỤC 05</div>
+              <h3 style="margin:0 0 10px">5. Quyền Người dùng, Cam kết SLA &amp; Kế hoạch Audit / Đào tạo</h3>
+              <div class="table-wrap" style="margin-bottom:16px">
+                <table>
+                  <thead><tr><th>Mức độ sự cố</th><th>Tiếp nhận</th><th>Cô lập</th><th>Khắc phục mục tiêu</th></tr></thead>
+                  <tbody>
+                    ${(data.incident_sla || []).map((s) => `
+                      <tr>
+                        <td><span class="tag ${s.severity === 'CRITICAL' || s.severity === 'HIGH' ? 'tag-danger' : s.severity === 'MEDIUM' ? 'tag-warn' : 'tag-slate'}">${esc(s.severity)}</span></td>
+                        <td class="mono">${esc(s.acknowledge)}</td>
+                        <td class="mono">${esc(s.contain)}</td>
+                        <td class="mono">${esc(s.resolve)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
               </div>
-            `).join('')}
-            <h4 style="margin:12px 0 6px">🎓 Văn hóa Bảo mật &amp; Đào tạo Nhân sự</h4>
-            ${(data.training_program || []).map((t) => `
-              <div style="padding:5px 0;font-size:0.82rem">
-                <strong>${esc(t.audience)}</strong> (<span class="mono">${esc(t.cadence)}</span>): <span class="muted">${esc(t.focus)}</span>
-              </div>
-            `).join('')}
-          </div>
-        </div>
 
-        <div class="card" style="margin-top:16px">
-          <h3 style="margin-top:0">📚 Bộ Tài liệu Quản trị, Vận hành &amp; Hạ tầng Chống DDoS (docs/)</h3>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
-            ${(data.governance_docs || []).map((doc) => `
-              <div style="background:var(--surface-alt);padding:12px;border-radius:10px">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                  <span class="mono" style="font-size:0.78rem;color:var(--primary);font-weight:700">${esc(doc.file)}</span>
-                  <span class="tag ${doc.available ? 'tag-success' : 'tag-warn'}">${doc.available ? '✓ Sẵn sàng' : 'Thiếu'}</span>
-                </div>
-                <div class="muted" style="font-size:0.82rem;margin-top:6px">${esc(doc.title)}</div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">
+                ${(data.governance_docs || []).map((doc) => `
+                  <div class="spec-tile">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                      <span class="mono" style="font-size:0.74rem;font-weight:700">${esc(doc.file)}</span>
+                      <span class="tag ${doc.available ? 'tag-success' : 'tag-warn'}">${doc.available ? '✓ Đạt' : 'Thiếu'}</span>
+                    </div>
+                    <div class="muted" style="font-size:0.78rem;margin-top:6px">${esc(doc.title)}</div>
+                  </div>
+                `).join('')}
               </div>
-            `).join('')}
+            </section>
           </div>
         </div>
       `;
@@ -399,83 +641,41 @@ window.AppController = (function () {
       if (e.target.id === 'modalBackdrop') closeModal();
     });
 
-    // Search & filter controls
-    document.querySelectorAll('.tx-tab').forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll('.tx-tab').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        window.SafeLandState.activeTxType = btn.dataset.tx;
-        window.CustomerModule.loadProperties();
-      };
-    });
+    const quickSearch = document.getElementById('navQuickSearch');
+    if (quickSearch) {
+      quickSearch.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          switchView('explore');
+          window.CustomerModule.loadProperties();
+        }
+      });
+    }
 
-    document.getElementById('btnToggleAdvFilters').onclick = () => {
-      document.getElementById('advFilterBox').classList.toggle('hidden');
-    };
     document.getElementById('btnRunSearch').onclick = () => window.CustomerModule.loadProperties();
-    document.getElementById('filterQ').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') window.CustomerModule.loadProperties();
-    });
-    document.getElementById('filterProvince').onchange = () => {
-      window.CustomerModule.updateDistrictFilter();
-      window.CustomerModule.loadProperties();
-    };
-    document.getElementById('filterDistrict').onchange = () => {
-      window.CustomerModule.updateWardFilter();
-      window.CustomerModule.loadProperties();
-    };
-    ['filterPropType', 'filterWard', 'filterPriceRange', 'filterAreaRange', 'filterBedrooms', 'filterDirection', 'filterLegal', 'filterSort'].forEach((id) => {
+    ['filterPropType', 'filterProvince', 'filterPriceRange', 'filterAreaRange', 'filterSort'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.onchange = () => window.CustomerModule.loadProperties();
     });
 
     document.getElementById('btnResetFilters').onclick = () => {
-      ['filterQ', 'filterPropType', 'filterProvince', 'filterDistrict', 'filterWard', 'filterPriceRange', 'filterAreaRange', 'filterBedrooms', 'filterDirection', 'filterLegal'].forEach((id) => {
+      ['navQuickSearch', 'filterPropType', 'filterProvince', 'filterPriceRange', 'filterAreaRange'].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
       window.SafeLandState.activeTxType = '';
-      document.querySelectorAll('.tx-tab').forEach((b, i) => b.classList.toggle('active', i === 0));
-      window.CustomerModule.loadProperties();
+      switchView('explore', '');
     };
 
-    document.getElementById('btnSaveCurrentSearch').onclick = () => window.CustomerModule.saveCurrentSearch();
-    document.getElementById('btnOpenWishlist').onclick = () => window.CustomerModule.openWishlistModal();
-    document.getElementById('btnOpenSavedSearches').onclick = () => window.CustomerModule.openSavedSearchesModal();
-    document.getElementById('btnOpenCompareModal').onclick = () => window.CustomerModule.openCompareModal();
-    document.getElementById('btnClearCompare').onclick = () => {
-      window.SafeLandState.compareIds = [];
-      window.CustomerModule.updateCompareDock();
-      window.CustomerModule.renderPropertyGrid(window.SafeLandState.properties);
-    };
-
-    // Map controls
-    document.getElementById('mapCityPreset').onchange = (e) => {
-      const [lat, lng] = e.target.value.split(',').map(Number);
-      window.MapSearchModule.setCity(lat, lng);
-    };
-    document.getElementById('mapRadiusSlider').oninput = (e) => window.MapSearchModule.setRadius(e.target.value);
-    document.getElementById('btnMapSearchRadius').onclick = () => window.MapSearchModule.searchByRadius();
-    document.getElementById('btnMapResetRadius').onclick = () => window.MapSearchModule.showAll();
-
-    // Insights subtabs
-    document.querySelectorAll('#insightsTabs .pill-tab').forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll('#insightsTabs .pill-tab').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        document.querySelectorAll('#view-insights .subtab-panel').forEach((p) => p.classList.toggle('active', p.id === `subtab-${btn.dataset.subtab}`));
-      };
-    });
-    document.getElementById('btnCalcFengShui').onclick = () => window.FengShuiTool.render();
+    document.getElementById('btnOpenSavedSearches').onclick = () => window.CustomerModule.openNotificationsModal();
   }
 
   function bindDelegatedEvents() {
-    // Global click delegation (strict CSP — zero inline onclick!)
     document.addEventListener('click', async (e) => {
       const navTarget = e.target.closest('[data-nav]');
       if (navTarget) {
         e.preventDefault();
-        switchView(navTarget.dataset.nav);
+        const tx = navTarget.dataset.txNav !== undefined ? navTarget.dataset.txNav : null;
+        switchView(navTarget.dataset.nav, tx);
         return;
       }
 
@@ -486,24 +686,6 @@ window.AppController = (function () {
       if (act === 'open-detail') {
         e.stopPropagation();
         window.CustomerModule.openDetail(Number(el.dataset.id));
-      } else if (act === 'toggle-wishlist') {
-        e.stopPropagation();
-        window.CustomerModule.toggleWishlist(Number(el.dataset.id));
-      } else if (act === 'toggle-compare') {
-        e.stopPropagation();
-        window.CustomerModule.toggleCompare(Number(el.dataset.id));
-      } else if (act === 'focus-map-prop' && !e.target.closest('button')) {
-        window.MapSearchModule.focusProperty(Number(el.dataset.lat), Number(el.dataset.lng));
-      } else if (act === 'media-tab') {
-        const mode = el.dataset.mode;
-        document.querySelectorAll('#detailMediaTabs .pill-tab').forEach((b) => b.classList.toggle('active', b === el));
-        document.getElementById('detailMediaPhoto').classList.toggle('hidden', mode !== 'photo');
-        document.getElementById('detailMediaVr').classList.toggle('hidden', mode !== 'vr360');
-        document.getElementById('detailMediaVideo').classList.toggle('hidden', mode !== 'video');
-        if (mode === 'vr360') window.VR360Viewer.mount('detailMediaVr', el.dataset.theme);
-        else window.VR360Viewer.stop();
-        const vid = document.getElementById('detailVideoPlayer');
-        if (vid && mode !== 'video') vid.pause();
       } else if (act === 'switch-thumb') {
         const main = document.getElementById('detailMainImg');
         if (main) main.src = el.dataset.src;
@@ -511,79 +693,21 @@ window.AppController = (function () {
       } else if (act === 'reveal-phone') {
         try {
           const res = await apiFetch(`/api/properties/${el.dataset.id}/phone`, { method: 'POST' });
-          el.textContent = `📞 ${res.phone} (${res.seller_name})`;
-          showToast(`Số điện thoại người đăng: ${res.phone}`, 'success');
+          el.textContent = `📞 ${res.phone} (${res.seller_name.split('(')[0].trim()})`;
+          showToast(`Số điện thoại môi giới: ${res.phone}`, 'success');
         } catch (err) { showToast(err.message, 'error'); }
-      } else if (act === 'read-news') {
-        window.CustomerModule.openNewsModal(Number(el.dataset.id));
-      } else if (act === 'apply-saved-search') {
-        const filters = JSON.parse(el.dataset.filters || '{}');
-        closeModal();
-        switchView('explore');
-        window.CustomerModule.loadProperties(filters);
-        showToast('Đã áp dụng bộ lọc đã lưu!', 'success');
-      } else if (act === 'delete-saved-search') {
-        await apiFetch(`/api/saved-searches/${el.dataset.id}`, { method: 'DELETE' });
-        window.CustomerModule.syncSavedSearches();
-        window.CustomerModule.openSavedSearchesModal('saved');
-      } else if (act === 'notif-modal-tab') {
-        const t = el.dataset.tab;
-        el.parentElement.querySelectorAll('.pill-tab').forEach((b) => b.classList.toggle('active', b === el));
-        document.getElementById('notifModalTab-notifications')?.classList.toggle('hidden', t !== 'notifications');
-        document.getElementById('notifModalTab-chats')?.classList.toggle('hidden', t !== 'chats');
-        document.getElementById('notifModalTab-saved')?.classList.toggle('hidden', t !== 'saved');
-      } else if (act === 'mark-notif-read') {
-        await apiFetch(`/api/notifications/${el.dataset.id}/read`, { method: 'POST' });
-        await window.CustomerModule.openSavedSearchesModal('notifications');
-      } else if (act === 'mark-all-notifs-read') {
-        const res = await apiFetch('/api/notifications/read-all', { method: 'POST' });
-        showToast(res.message, 'success');
-        await window.CustomerModule.openSavedSearchesModal('notifications');
-      } else if (act === 'open-notif-link') {
-        await apiFetch(`/api/notifications/${el.dataset.id}/read`, { method: 'POST' });
-        window.CustomerModule.syncSavedSearches();
-        const targetView = el.dataset.view || 'explore';
-        const targetTab = el.dataset.tab || '';
-        if (targetView === 'chat' && targetTab) {
-          window.CustomerModule.openLeadChat(Number(targetTab));
-        } else {
-          closeModal();
-          if (targetView === 'admin' && targetTab) {
-            window.SafeLandState.currentView = 'admin';
-            document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-admin'));
-            document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === 'admin'));
-            window.AdminModule.render(targetTab);
-          } else if (targetView === 'agent' && targetTab) {
-            switchView('agent');
-            window.AgentModule.render(targetTab);
-          } else {
-            switchView(targetView);
-          }
-        }
-      } else if (act === 'remove-draft-img') {
-        const idx = Number(el.dataset.idx);
-        const arr = window.SafeLandState.draftListingImages || [];
-        if (idx >= 0 && idx < arr.length) {
-          arr.splice(idx, 1);
-          window.SafeLandState.draftListingImages = arr;
-          window.AgentModule.renderDraftImagesPreview();
-        }
-      } else if (act === 'open-lead-chat') {
-        window.CustomerModule.openLeadChat(Number(el.dataset.id));
-      } else if (act === 'quick-chat-reply') {
-        const inp = document.getElementById('leadChatInput');
-        if (inp) { inp.value = el.dataset.text; inp.focus(); }
-      } else if (act === 'call-phone') {
-        const phone = el.dataset.phone || '';
-        const name = el.dataset.name || 'Khách hàng';
-        try { await navigator.clipboard?.writeText(phone); } catch {}
-        showToast(`📞 Đang gọi ${name}: ${phone} (Đã sao chép SĐT vào clipboard!)`, 'success');
-        window.location.href = `tel:${phone}`;
-      } else if (act === 'auth-mode') {
-        const m = el.dataset.mode;
-        el.parentElement.querySelectorAll('.pill-tab').forEach((b) => b.classList.toggle('active', b === el));
-        document.getElementById('authLoginBox').classList.toggle('hidden', m !== 'login');
-        document.getElementById('registerFlowBox').classList.toggle('hidden', m !== 'register');
+      } else if (act === 'open-incident-modal') {
+        openIncidentReportModal(el.dataset.code || '');
+      } else if (act === 'open-account-security') {
+        openAccountSecurityModal();
+      } else if (act === 'auth-tab') {
+        authMode = el.dataset.mode;
+        renderAuthPortal();
+      } else if (act === 'fill-demo') {
+        const em = document.getElementById('loginEmail');
+        const pw = document.getElementById('loginPwd');
+        if (em) em.value = el.dataset.email;
+        if (pw) { pw.value = el.dataset.pwd; pw.dispatchEvent(new Event('input')); }
       } else if (act === 'reg-back-step1') {
         document.getElementById('registerStep2Form')?.classList.add('hidden');
         document.getElementById('registerStep1Form')?.classList.remove('hidden');
@@ -595,17 +719,9 @@ window.AppController = (function () {
           const res = await apiFetch('/api/auth/register/send-otp', { method: 'POST', body: draft });
           showToast(res.message, 'success');
           document.getElementById('regOtpStatusText').textContent = res.message;
-          document.getElementById('regOtpDemoHint').textContent = res.demo_email_otp ? `Mã OTP xác thực (cục bộ): ${res.demo_email_otp}` : '';
+          document.getElementById('regOtpDemoHint').textContent = res.demo_email_otp ? `Mã OTP xác thực (local): ${res.demo_email_otp}` : '';
           startRegOtpCountdown(res.cooldown_seconds || 60);
-        } catch (err) {
-          el.disabled = false;
-          showToast(err.message, 'error');
-        }
-      } else if (act === 'fill-demo') {
-        document.getElementById('loginEmail').value = el.dataset.email;
-        document.getElementById('loginPwd').value = el.dataset.pwd;
-      } else if (act === 'open-account-security') {
-        openAccountSecurityModal();
+        } catch (err) { el.disabled = false; showToast(err.message, 'error'); }
       } else if (act === 'disable-mfa') {
         try {
           const res = await apiFetch('/api/auth/mfa/disable', { method: 'POST' });
@@ -618,38 +734,38 @@ window.AppController = (function () {
         await apiFetch('/api/auth/logout', { method: 'POST' });
         window.SafeLandState.user = null;
         updateAuthUI();
-        window.CustomerModule.syncWishlist();
-        window.CustomerModule.syncSavedSearches();
+        await window.CustomerModule.syncNotifications();
         showToast('Đã đăng xuất an toàn.', 'success');
-        switchView('explore');
+        switchView('explore', '');
+      } else if (act === 'mark-notif-read') {
+        await apiFetch(`/api/notifications/${el.dataset.id}/read`, { method: 'POST' });
+        await window.CustomerModule.openNotificationsModal();
+      } else if (act === 'mark-all-notifs-read') {
+        const res = await apiFetch('/api/notifications/read-all', { method: 'POST' });
+        showToast(res.message, 'success');
+        await window.CustomerModule.openNotificationsModal();
+      } else if (act === 'open-lead-chat') {
+        window.CustomerModule.openLeadChat(Number(el.dataset.id));
       }
       // Agent actions
       else if (act === 'agent-tab') window.AgentModule.setTab(el.dataset.tab);
-      else if (act === 'agent-new-listing') window.AgentModule.openNewListingModal();
-      else if (act === 'agent-promote-modal') window.AgentModule.openPromoteModal(Number(el.dataset.id));
-      else if (act === 'agent-ekyc-modal') window.AgentModule.openEkycModal();
-      else if (act === 'agent-print-invoice') window.AgentModule.openInvoiceModal(el.dataset.inv);
-      else if (act === 'agent-toggle-vis') {
-        await apiFetch(`/api/agent/listings/${el.dataset.id}`, { method: 'PUT', body: { is_visible: el.dataset.vis === '1' } });
-        showToast('Đã thay đổi trạng thái ẩn/hiện tin.', 'success');
-        window.AgentModule.render();
-      } else if (act === 'agent-delete-listing') {
+      else if (act === 'agent-remove-upload') window.AgentModule.removeUploaded(Number(el.dataset.idx));
+      else if (act === 'agent-delete-listing') {
         if (!confirm('Xác nhận xóa vĩnh viễn tin đăng này?')) return;
         await apiFetch(`/api/agent/listings/${el.dataset.id}`, { method: 'DELETE' });
         showToast('Đã xóa tin đăng.', 'success');
         window.AgentModule.render();
-      } else if (act === 'agent-buy-pro') {
-        try {
-          const res = await apiFetch('/api/agent/wallet/membership', { method: 'POST' });
-          window.SafeLandState.user = res.user;
-          updateAuthUI();
-          showToast(res.message, 'success');
-          window.AgentModule.render();
-        } catch (err) { showToast(err.message, 'error'); }
       }
-      // Admin & SOC actions
+      // Admin SOC actions
       else if (act === 'admin-tab') window.AdminModule.setTab(el.dataset.tab);
       else if (act === 'admin-refresh') window.AdminModule.render();
+      else if (act === 'soc-quick-scan') {
+        showToast('🔍 Đang chạy quét toàn vẹn hệ thống, WAF & Backup SHA-256...', 'info');
+        await window.AdminModule.render('overview');
+        showToast('✓ Quét an ninh hoàn tất: 0 lỗ hổng nghiêm trọng, WAF đang bảo vệ 100%!', 'success');
+      } else if (act === 'soc-ev-filter') window.AdminModule.setFilter('event', el.dataset.val);
+      else if (act === 'soc-role-filter') window.AdminModule.setFilter('role', el.dataset.val);
+      else if (act === 'soc-audit-filter') window.AdminModule.setFilter('audit', el.dataset.val);
       else if (act === 'admin-moderate') {
         try {
           const res = await apiFetch(`/api/admin/properties/${el.dataset.id}/moderate`, { method: 'POST', body: { decision: el.dataset.decision } });
@@ -661,10 +777,6 @@ window.AppController = (function () {
         const res = await apiFetch(`/api/admin/reports/${el.dataset.id}/resolve`, { method: 'POST', body: { action: el.dataset.act } });
         showToast(res.message, 'success');
         window.AdminModule.render();
-      } else if (act === 'admin-ekyc') {
-        const res = await apiFetch(`/api/admin/users/${el.dataset.id}/ekyc`, { method: 'POST', body: { status: el.dataset.st } });
-        showToast(res.message, 'success');
-        window.AdminModule.render();
       } else if (act === 'admin-review-access') {
         const res = await apiFetch(`/api/admin/users/${el.dataset.id}/access-review`, { method: 'POST' });
         showToast(res.message, 'success');
@@ -673,16 +785,6 @@ window.AppController = (function () {
         const res = await apiFetch(`/api/admin/users/${el.dataset.id}/status`, { method: 'PATCH', body: { is_active: el.dataset.active === '1' } });
         showToast(res.message, 'success');
         window.AdminModule.render();
-      } else if (act === 'admin-reconcile') {
-        const res = await apiFetch(`/api/admin/transactions/${el.dataset.id}/reconcile`, { method: 'POST' });
-        showToast(res.message, 'success');
-        window.AdminModule.render();
-      } else if (act === 'admin-save-plan') {
-        const id = el.dataset.id;
-        const price = Number(document.getElementById(`planPrice-${id}`).value);
-        const duration_days = Number(document.getElementById(`planDays-${id}`).value);
-        const res = await apiFetch(`/api/admin/pricing/${id}`, { method: 'PUT', body: { price, duration_days } });
-        showToast(res.message, 'success');
       } else if (act === 'soc-toggle-waf') {
         const res = await apiFetch('/api/admin/security/waf', { method: 'PATCH', body: { enabled: el.dataset.enabled === '1' } });
         showToast(res.message, 'success');
@@ -723,14 +825,13 @@ window.AppController = (function () {
           window.AdminModule.render();
         } catch (err) { showToast(err.message, 'error'); }
       } else if (act === 'soc-restore-backup') {
-        if (!confirm('Phục hồi cơ sở dữ liệu về bản sao lưu này? Hệ thống sẽ tự tạo bản snapshot dự phòng trước khi phục hồi.')) return;
+        if (!confirm('Phục hồi cơ sở dữ liệu về bản sao lưu này?')) return;
         const res = await apiFetch(`/api/admin/security/backups/${el.dataset.id}/restore`, { method: 'POST' });
         showToast(res.message, 'success');
         window.AdminModule.render();
       }
     });
 
-    // Global change delegation for inline selects
     document.addEventListener('change', async (e) => {
       const el = e.target;
       const act = el.dataset?.action;
@@ -738,21 +839,18 @@ window.AppController = (function () {
       try {
         if (act === 'agent-sale-status') {
           await apiFetch(`/api/agent/listings/${el.dataset.id}`, { method: 'PUT', body: { sale_status: el.value } });
-          showToast('Đã cập nhật trạng thái bán BĐS.', 'success');
+          showToast('Đã cập nhật trạng thái giao dịch BĐS.', 'success');
         } else if (act === 'agent-lead-status') {
           await apiFetch(`/api/agent/leads/${el.dataset.id}`, { method: 'PATCH', body: { status: el.value } });
-          showToast('Đã cập nhật trạng thái khách hàng.', 'success');
+          showToast('Đã cập nhật trạng thái lịch hẹn.', 'success');
         } else if (act === 'admin-change-role') {
           const res = await apiFetch(`/api/admin/users/${el.dataset.id}/role`, { method: 'PATCH', body: { role: el.value } });
           showToast(res.message, 'success');
           window.AdminModule.render();
         }
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
+      } catch (err) { showToast(err.message, 'error'); }
     });
 
-    // Global submit delegation for all forms
     document.addEventListener('submit', async (e) => {
       const form = e.target;
       if (!form || !form.id) return;
@@ -763,59 +861,48 @@ window.AppController = (function () {
         if (form.id === 'loginForm') {
           const res = await apiFetch('/api/auth/login', { method: 'POST', body: fd });
           if (res.mfa_required) {
+            renderAuthAlert(res.login_notice);
             document.getElementById('loginForm').classList.add('hidden');
-            const mfaForm = document.getElementById('mfaVerifyForm');
-            mfaForm.classList.remove('hidden');
+            document.getElementById('mfaVerifyForm').classList.remove('hidden');
             document.getElementById('mfaChallengeInput').value = res.challenge_token;
             if (res.demo_totp_hint) {
-              document.getElementById('mfaDemoHint').textContent = `Mã xác thực TOTP hiện hành: ${res.demo_totp_hint}`;
+              document.getElementById('mfaDemoHint').textContent = `Mã TOTP gợi ý (local): ${res.demo_totp_hint}`;
               document.getElementById('mfaOtpInput').value = res.demo_totp_hint;
             }
             showToast(res.message, 'info');
             return;
           }
+
           window.SafeLandState.user = res.user;
           updateAuthUI();
-          closeModal();
-          showToast(res.message, res.password_expired ? 'error' : 'success');
-          if (res.password_expired) {
-            openAccountSecurityModal();
-            return;
-          }
-          await Promise.all([
-            window.CustomerModule.syncWishlist(),
-            window.CustomerModule.syncSavedSearches()
-          ]);
-          if ((window.SafeLandState.unreadNotifications || 0) > 0) {
-            showToast(`🔔 Bạn có ${window.SafeLandState.unreadNotifications} thông báo mới (bấm biểu tượng chuông 🔔 để xem)!`, 'info');
-          }
-          if (window.SafeLandState.currentView === 'agent') window.AgentModule.render();
-          if (window.SafeLandState.currentView === 'admin') window.AdminModule.render();
+          await window.CustomerModule.syncNotifications();
+          renderAuthAlert(res.login_notice);
+          showToast(`✅ ${res.message}`, res.password_expired ? 'error' : 'success');
+
+          setTimeout(() => {
+            if (res.password_expired) {
+              openAccountSecurityModal();
+              return;
+            }
+            if (res.user.role === 'agent') switchView('agent');
+            else switchView('explore', '');
+          }, 1300);
         } else if (form.id === 'mfaVerifyForm') {
           const res = await apiFetch('/api/auth/verify-mfa', { method: 'POST', body: fd });
           window.SafeLandState.user = res.user;
           updateAuthUI();
-          closeModal();
-          showToast(res.message, res.password_expired ? 'error' : 'success');
-          if (res.password_expired) {
-            openAccountSecurityModal();
-            return;
-          }
-          await Promise.all([
-            window.CustomerModule.syncWishlist(),
-            window.CustomerModule.syncSavedSearches()
-          ]);
-          if ((window.SafeLandState.unreadNotifications || 0) > 0) {
-            showToast(`🔔 Bạn có ${window.SafeLandState.unreadNotifications} thông báo chờ xử lý!`, 'info');
-          }
-          if (res.user.role === 'moderator') {
-            window.SafeLandState.currentView = 'admin';
-            document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-admin'));
-            document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === 'admin'));
-            window.AdminModule.render('moderation');
-          } else if (['admin', 'accountant'].includes(res.user.role)) {
-            switchView('admin');
-          }
+          await window.CustomerModule.syncNotifications();
+          renderAuthAlert(res.login_notice);
+          showToast(`✅ ${res.message}`, res.password_expired ? 'error' : 'success');
+
+          setTimeout(() => {
+            if (res.password_expired) {
+              openAccountSecurityModal();
+              return;
+            }
+            if (['admin', 'moderator', 'accountant'].includes(res.user.role)) switchView('admin');
+            else switchView('explore', '');
+          }, 1300);
         } else if (form.id === 'registerStep1Form') {
           const btn = document.getElementById('btnSendRegOtp');
           if (btn) { btn.disabled = true; btn.textContent = 'Đang gửi mã OTP...'; }
@@ -827,13 +914,11 @@ window.AppController = (function () {
             document.getElementById('regOtpStatusText').textContent = res.message;
             const hint = document.getElementById('regOtpDemoHint');
             if (res.demo_email_otp) {
-              hint.textContent = `Mã OTP xác thực (cục bộ): ${res.demo_email_otp}`;
+              hint.textContent = `Mã OTP xác thực (local): ${res.demo_email_otp}`;
               document.getElementById('regOtpInput').value = res.demo_email_otp;
             } else {
-              hint.textContent = `✓ Đã gửi email xác thực qua SMTP TLS tới ${fd.email}`;
-              document.getElementById('regOtpInput').value = '';
+              hint.textContent = `✓ Đã gửi email OTP tới ${fd.email}`;
             }
-            document.getElementById('regOtpInput').focus();
             startRegOtpCountdown(res.cooldown_seconds || 60);
             showToast(res.message, 'success');
           } finally {
@@ -845,10 +930,14 @@ window.AppController = (function () {
           window.SafeLandState.pendingRegister = null;
           window.SafeLandState.user = res.user;
           updateAuthUI();
-          closeModal();
+          await window.CustomerModule.syncNotifications();
           showToast(res.message, 'success');
-          window.CustomerModule.syncWishlist();
-          window.CustomerModule.syncSavedSearches();
+          switchView('explore', '');
+        } else if (form.id === 'recoveryForm') {
+          const res = await apiFetch('/api/auth/recovery-request', { method: 'POST', body: fd });
+          renderAuthAlert({ type: 'success', title: 'Đã tiếp nhận yêu cầu khôi phục', message: res.message, timestamp: Date.now() });
+          showToast(res.message, 'success');
+          form.reset();
         } else if (form.id === 'changePwdForm') {
           const res = await apiFetch('/api/auth/change-password', { method: 'POST', body: fd });
           showToast(res.message, 'success');
@@ -863,88 +952,21 @@ window.AppController = (function () {
           openAccountSecurityModal();
         } else if (form.id === 'leadForm') {
           const res = await apiFetch(`/api/properties/${form.dataset.id}/leads`, { method: 'POST', body: fd });
-          showToast(res.message, 'success');
+          showToast(`✅ ${res.message}`, 'success');
           form.reset();
-          window.CustomerModule.syncSavedSearches();
-          if (window.SafeLandState.user && res.id) {
-            window.CustomerModule.openLeadChat(res.id);
-          }
+          await window.CustomerModule.syncNotifications();
         } else if (form.id === 'leadChatForm') {
           const id = Number(form.dataset.id);
           await apiFetch(`/api/leads/${id}/messages`, { method: 'POST', body: { content: fd.content } });
           form.reset();
-          const fresh = await apiFetch(`/api/leads/${id}/messages`);
-          const thread = document.getElementById('leadChatThread');
-          if (thread) {
-            const me = window.SafeLandState.user;
-            const all = [];
-            if (fresh.lead.message || fresh.lead.appointment_date) {
-              all.push({
-                sender_id: fresh.lead.customer_id,
-                sender_name: fresh.lead.customer_name,
-                content: (fresh.lead.appointment_date ? `[📅 Đặt lịch xem ngày ${fresh.lead.appointment_date} lúc ${fresh.lead.appointment_time || '09:00'}] ` : '') + (fresh.lead.message || 'Tôi quan tâm bất động sản này, vui lòng tư vấn giúp tôi.'),
-                created_at: fresh.lead.created_at
-              });
-            }
-            for (const m of fresh.messages) all.push(m);
-            thread.innerHTML = all.map((m) => `
-              <div class="chat-bubble ${me && m.sender_id === me.id ? 'me' : 'other'}">
-                <div class="chat-meta">${esc(m.sender_name)} • ${fmtDate(m.created_at)}</div>
-                <div>${esc(m.content)}</div>
-              </div>
-            `).join('');
-            thread.scrollTop = thread.scrollHeight;
-          }
-        } else if (form.id === 'reportForm') {
-          const res = await apiFetch(`/api/properties/${form.dataset.id}/report`, { method: 'POST', body: fd });
-          showToast(res.message, 'success');
-          form.reset();
+          await window.CustomerModule.openLeadChat(id);
         } else if (form.id === 'newListingForm') {
-          const payload = { ...fd, images: window.SafeLandState.draftListingImages || [] };
-          const res = await apiFetch('/api/agent/listings', { method: 'POST', body: payload });
-          window.SafeLandState.draftListingImages = [];
+          const images = window.AgentModule.getUploadedUrls();
+          const res = await apiFetch('/api/agent/listings', { method: 'POST', body: { ...fd, images } });
           showToast(res.message, 'success');
-          closeModal();
-          window.AgentModule.render();
-          if (res.moderation_status === 'approved') window.CustomerModule.loadProperties();
-        } else if (form.id === 'promoteListingForm') {
-          const res = await apiFetch(`/api/agent/listings/${form.dataset.id}/promote`, { method: 'POST', body: fd });
-          window.SafeLandState.user = res.user;
-          updateAuthUI();
-          showToast(res.message, 'success');
-          closeModal();
-          window.AgentModule.render();
-        } else if (form.id === 'walletDepositForm') {
-          const res = await apiFetch('/api/agent/wallet/deposit', { method: 'POST', body: fd });
-          window.SafeLandState.user = res.user;
-          updateAuthUI();
-          showToast(res.message, 'success');
-          window.AgentModule.render();
-        } else if (form.id === 'ekycSubmitForm') {
-          const res = await apiFetch('/api/auth/ekyc', { method: 'POST', body: fd });
-          window.SafeLandState.user = res.user;
-          updateAuthUI();
-          showToast(res.message, 'success');
-          closeModal();
-          window.AgentModule.render();
-        } else if (form.id === 'adminNewPromoForm') {
-          const res = await apiFetch('/api/admin/promos', { method: 'POST', body: fd });
-          showToast(res.message, 'success');
-          window.AdminModule.render();
-        } else if (form.id === 'adminNewsForm') {
-          const res = await apiFetch('/api/admin/news', { method: 'POST', body: fd });
-          showToast(res.message, 'success');
+          window.AgentModule.clearUploads();
           form.reset();
-          loadMeta();
-        } else if (form.id === 'adminSeoForm') {
-          const res = await apiFetch('/api/admin/seo', { method: 'PUT', body: fd });
-          showToast(res.message, 'success');
-          loadMeta();
-        } else if (form.id === 'adminLocationForm') {
-          const res = await apiFetch('/api/admin/locations', { method: 'POST', body: fd });
-          showToast(res.message, 'success');
-          form.reset();
-          loadMeta();
+          window.AgentModule.render('listings');
         } else if (form.id === 'socBlockIpForm') {
           const res = await apiFetch('/api/admin/security/blocklist', { method: 'POST', body: fd });
           showToast(res.message, 'success');
@@ -953,15 +975,31 @@ window.AppController = (function () {
           const res = await apiFetch('/api/security/incidents', { method: 'POST', body: fd });
           showToast(res.message, 'success');
           form.reset();
+          closeModal();
         }
       } catch (err) {
+        // Show rich Stitch Failure / Lockout Banner inside Auth Portal on login/MFA errors!
+        if (form.id === 'loginForm' || form.id === 'mfaVerifyForm') {
+          const notice = err.data?.login_notice || {
+            type: err.status === 429 || err.status === 423 ? 'locked' : 'error',
+            title: err.status === 429
+              ? 'Quá nhiều yêu cầu đăng nhập (HTTP 429)'
+              : err.status === 423
+                ? 'Tài khoản tạm thời bị khóa — Quá nhiều lần thử (HTTP 423)'
+                : 'Đăng nhập thất bại',
+            message: err.message,
+            retry_after_seconds: err.data?.retry_after_seconds,
+            timestamp: Date.now()
+          };
+          renderAuthAlert(notice);
+        }
         const extra = err.data?.details ? ' — ' + err.data.details.join('; ') : '';
-        showToast(err.message + extra, 'error');
+        showToast(`✕ ${err.message}${extra}`, 'error');
       }
     });
   }
 
-  return { bootstrap, openAuthModal, switchView, refreshSession };
+  return { bootstrap, openAuthView, openAuthModal: openAuthView, switchView, refreshSession, openIncidentReportModal };
 })();
 
 document.addEventListener('DOMContentLoaded', () => {

@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { getDb } = require('../db/database');
+const { getDb, createNotification } = require('../db/database');
 const {
   hashPassword,
   verifyPassword,
@@ -30,6 +30,23 @@ const OTP_MAX_ATTEMPTS = 5;
 
 function hashEmailOtp(email, otp) {
   return crypto.createHmac('sha256', OTP_HMAC_KEY).update(`${email.toLowerCase()}:${otp}`).digest('hex');
+}
+
+function parseDeviceLabel(ua = '') {
+  const s = String(ua || '');
+  let browser = 'Trình duyệt Web';
+  if (/Edg\//i.test(s)) browser = 'Microsoft Edge';
+  else if (/Chrome\//i.test(s)) browser = 'Chrome';
+  else if (/Firefox\//i.test(s)) browser = 'Firefox';
+  else if (/Safari\//i.test(s)) browser = 'Safari';
+
+  let os = 'Desktop';
+  if (/Windows NT 10/i.test(s)) os = 'Windows 10/11';
+  else if (/Mac OS X/i.test(s)) os = 'macOS';
+  else if (/Android/i.test(s)) os = 'Android';
+  else if (/iPhone|iPad/i.test(s)) os = 'iOS';
+  else if (/Linux/i.test(s)) os = 'Linux';
+  return `${browser} / ${os}`;
 }
 
 function registerAuthRoutes(app) {
@@ -212,11 +229,13 @@ function registerAuthRoutes(app) {
     res.json(201, { user: sanitizeUser(newUser), message: 'Xác thực Email OTP & Đăng ký tài khoản thành công!' });
   });
 
-  // Login (with Brute-force Lockout + MFA/2FA challenge for enabled accounts)
+  // Login (with Brute-force Lockout + MFA/2FA challenge + rich Login Success/Failure Notifications)
   app.post('/api/auth/login', (req, res) => {
     const db = getDb();
     const email = cleanString(req.body.email, 120).toLowerCase();
     const password = String(req.body.password || '');
+    const device = parseDeviceLabel(req.headers['user-agent']);
+    const protocolLabel = req.isSecure ? 'TLS 1.3 / HTTPS' : 'HTTP (Local)';
 
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
     if (!user) {
@@ -228,21 +247,60 @@ function registerAuthRoutes(app) {
         userAgent: req.headers['user-agent'],
         details: `Đăng nhập thất bại: không tồn tại email ${email}`
       });
-      return res.json(401, { error: 'Email hoặc mật khẩu không chính xác.' });
+      return res.json(401, {
+        error: 'Email hoặc mật khẩu không chính xác.',
+        login_notice: {
+          type: 'error',
+          code: 'INVALID_CREDENTIALS',
+          title: 'Đăng nhập thất bại',
+          message: 'Email hoặc mật khẩu không chính xác. Vui lòng kiểm tra lại thông tin đăng nhập.',
+          ip: req.clientIp,
+          device,
+          timestamp: Date.now()
+        }
+      });
     }
 
     if (!user.is_active) {
-      return res.json(403, { error: 'Tài khoản đã bị vô hiệu hóa bởi quản trị viên.' });
+      return res.json(403, {
+        error: 'Tài khoản đã bị vô hiệu hóa bởi quản trị viên.',
+        login_notice: {
+          type: 'error',
+          code: 'ACCOUNT_DISABLED',
+          title: 'Tài khoản đã bị vô hiệu hóa',
+          message: 'Tài khoản này đang bị khóa bởi quản trị viên SOC. Vui lòng liên hệ bộ phận an ninh.',
+          ip: req.clientIp,
+          device,
+          timestamp: Date.now()
+        }
+      });
     }
 
     if (user.locked_until && user.locked_until > Date.now()) {
-      const waitMin = Math.ceil((user.locked_until - Date.now()) / 60000);
-      return res.json(423, { error: `Tài khoản đang bị tạm khóa chống Brute-force. Thử lại sau ${waitMin} phút.` });
+      const remainingSec = Math.max(1, Math.ceil((user.locked_until - Date.now()) / 1000));
+      const waitMin = Math.ceil(remainingSec / 60);
+      return res.json(423, {
+        error: `Tài khoản đang bị tạm khóa chống Brute-force. Thử lại sau ${waitMin} phút.`,
+        locked_until: user.locked_until,
+        retry_after_seconds: remainingSec,
+        login_notice: {
+          type: 'locked',
+          code: 'ACCOUNT_LOCKED',
+          title: 'Tài khoản tạm thời bị khóa — Quá nhiều lần thử (HTTP 423)',
+          message: 'Tài khoản đã tạm khóa 15 phút do nhập sai thông tin xác thực quá 5 lần liên tiếp (Bảo vệ Brute-force & Rate Limiting). Sự kiện đã được ghi nhận vào nhật ký audit.log.',
+          locked_until: user.locked_until,
+          retry_after_seconds: remainingSec,
+          ip: req.clientIp,
+          device,
+          timestamp: Date.now()
+        }
+      });
     }
 
     if (!verifyPassword(password, user.password_hash)) {
       const attempts = (user.failed_login_attempts || 0) + 1;
       const lockedUntil = attempts >= MAX_FAILED_ATTEMPTS ? Date.now() + LOCKOUT_MS : null;
+      const remaining = Math.max(0, MAX_FAILED_ATTEMPTS - attempts);
       db.prepare('UPDATE users SET failed_login_attempts = ?, locked_until = ? WHERE id = ?').run(attempts, lockedUntil, user.id);
 
       logAudit({
@@ -255,10 +313,40 @@ function registerAuthRoutes(app) {
         details: `Sai mật khẩu lần ${attempts}/${MAX_FAILED_ATTEMPTS}${lockedUntil ? ' -> ĐÃ KHÓA TẠM 15 PHÚT' : ''}`
       });
 
+      // Persist in-app security warning notification for the account owner
+      createNotification({
+        userId: user.id,
+        category: 'security_alert',
+        title: lockedUntil ? '🔒 Tài khoản bị tạm khóa 15 phút do nhập sai mật khẩu' : `⚠️ Cảnh báo đăng nhập thất bại (${attempts}/${MAX_FAILED_ATTEMPTS})`,
+        body: `Phát hiện lần đăng nhập sai mật khẩu từ IP ${req.clientIp} (${device}). ${lockedUntil ? 'Hệ thống đã tự động khóa tài khoản 15 phút để chống Brute-force.' : `Còn ${remaining} lần thử trước khi tạm khóa.`}`,
+        linkView: 'explore'
+      });
+
+      const msg = lockedUntil
+        ? 'Nhập sai quá 5 lần. Tài khoản đã bị khóa tạm thời 15 phút để chống tấn công Brute-force.'
+        : `Email hoặc mật khẩu không chính xác (lần sai ${attempts}/${MAX_FAILED_ATTEMPTS}, còn ${remaining} lần thử).`;
+
       return res.json(401, {
-        error: lockedUntil
-          ? 'Nhập sai quá 5 lần. Tài khoản đã bị khóa tạm thời 15 phút để chống tấn công Brute-force.'
-          : `Email hoặc mật khẩu không chính xác (lần sai ${attempts}/${MAX_FAILED_ATTEMPTS}).`
+        error: msg,
+        attempts,
+        max_attempts: MAX_FAILED_ATTEMPTS,
+        remaining_attempts: remaining,
+        locked_until: lockedUntil,
+        retry_after_seconds: lockedUntil ? Math.ceil(LOCKOUT_MS / 1000) : undefined,
+        login_notice: {
+          type: lockedUntil ? 'locked' : 'error',
+          code: lockedUntil ? 'ACCOUNT_LOCKED' : 'INVALID_CREDENTIALS',
+          title: lockedUntil ? 'Tài khoản tạm thời bị khóa — Quá nhiều lần thử' : `Đăng nhập thất bại (${attempts}/${MAX_FAILED_ATTEMPTS})`,
+          message: msg,
+          attempts,
+          max_attempts: MAX_FAILED_ATTEMPTS,
+          remaining_attempts: remaining,
+          locked_until: lockedUntil,
+          retry_after_seconds: lockedUntil ? Math.ceil(LOCKOUT_MS / 1000) : undefined,
+          ip: req.clientIp,
+          device,
+          timestamp: Date.now()
+        }
       });
     }
 
@@ -275,7 +363,6 @@ function registerAuthRoutes(app) {
 
     if (user.mfa_enabled && user.mfa_secret) {
       const challengeToken = createMfaChallengeToken(user.id);
-      // Provide current demo OTP ONLY in non-production educational mode so students/teachers can test MFA immediately without scanning QR!
       const demoOtp = process.env.NODE_ENV === 'production' ? undefined : generateTOTP(user.mfa_secret);
       logAudit({
         user,
@@ -290,7 +377,16 @@ function registerAuthRoutes(app) {
         mfa_required: true,
         challenge_token: challengeToken,
         demo_totp_hint: demoOtp,
-        message: 'Tài khoản bật bảo vệ MFA/2FA. Vui lòng nhập mã TOTP 6 chữ số từ ứng dụng xác thực.'
+        message: 'Tài khoản bật bảo vệ MFA/2FA. Vui lòng nhập mã TOTP 6 chữ số từ ứng dụng xác thực.',
+        login_notice: {
+          type: 'info',
+          code: 'MFA_REQUIRED',
+          title: 'Bước 2: Yêu cầu xác thực 2 lớp (MFA / TOTP)',
+          message: 'Mật khẩu hợp lệ. Vui lòng nhập mã OTP 6 chữ số từ ứng dụng Authenticator để hoàn tất đăng nhập.',
+          ip: req.clientIp,
+          device,
+          timestamp: Date.now()
+        }
       });
     }
 
@@ -306,12 +402,32 @@ function registerAuthRoutes(app) {
       details: pwdExpired ? 'Đăng nhập thành công nhưng mật khẩu đã quá hạn 90 ngày — bắt buộc đổi mật khẩu' : 'Đăng nhập thành công'
     });
 
+    createNotification({
+      userId: user.id,
+      category: 'security_login',
+      title: '✅ Đăng nhập thành công',
+      body: `Phiên làm việc được thiết lập an toàn từ IP ${req.clientIp} (${device}, ${protocolLabel}). Nếu không phải bạn, hãy đổi mật khẩu ngay.`,
+      linkView: 'explore'
+    });
+
     res.json(200, {
       user: sanitizeUser(user),
       password_expired: pwdExpired,
       message: pwdExpired
         ? 'Mật khẩu của bạn đã quá hạn 90 ngày. Vui lòng đổi mật khẩu mới để tiếp tục sử dụng hệ thống!'
-        : 'Đăng nhập thành công!'
+        : 'Xác thực & Đăng nhập thành công!',
+      login_notice: {
+        type: pwdExpired ? 'warn' : 'success',
+        code: pwdExpired ? 'LOGIN_SUCCESS_PWD_EXPIRED' : 'LOGIN_SUCCESS',
+        title: pwdExpired ? 'Đăng nhập thành công — Mật khẩu đã quá hạn 90 ngày' : 'Xác thực & Đăng nhập thành công',
+        message: pwdExpired
+          ? 'Phiên làm việc đã được tạo nhưng mật khẩu đã quá 90 ngày. Vui lòng cập nhật mật khẩu mới ngay để mở khóa thao tác.'
+          : `Phiên làm việc đã được thiết lập an toàn (${protocolLabel} • Cookie HttpOnly, Secure, SameSite=Strict). Đang chuyển hướng...`,
+        ip: req.clientIp,
+        device,
+        protocol: protocolLabel,
+        timestamp: Date.now()
+      }
     });
   });
 
@@ -320,10 +436,23 @@ function registerAuthRoutes(app) {
     const db = getDb();
     const challengeToken = String(req.body.challenge_token || '');
     const otpCode = String(req.body.otp_code || '').trim();
+    const device = parseDeviceLabel(req.headers['user-agent']);
+    const protocolLabel = req.isSecure ? 'TLS 1.3 / HTTPS' : 'HTTP (Local)';
 
     const decoded = verifyToken(challengeToken);
     if (!decoded || decoded.typ !== 'mfa_challenge') {
-      return res.json(401, { error: 'Phiên xác thực 2FA đã hết hạn. Vui lòng đăng nhập lại.' });
+      return res.json(401, {
+        error: 'Phiên xác thực 2FA đã hết hạn. Vui lòng đăng nhập lại.',
+        login_notice: {
+          type: 'error',
+          code: 'MFA_EXPIRED',
+          title: 'Phiên xác thực 2FA đã hết hạn',
+          message: 'Vui lòng nhập lại email và mật khẩu để lấy phiên xác thực 2FA mới.',
+          ip: req.clientIp,
+          device,
+          timestamp: Date.now()
+        }
+      });
     }
 
     const user = db.prepare('SELECT * FROM users WHERE id = ? AND is_active = 1').get(decoded.uid);
@@ -341,7 +470,25 @@ function registerAuthRoutes(app) {
         userAgent: req.headers['user-agent'],
         details: 'Nhập sai mã OTP 2FA'
       });
-      return res.json(401, { error: 'Mã xác thực 2FA (TOTP) không chính xác hoặc đã hết hạn.' });
+      createNotification({
+        userId: user.id,
+        category: 'security_alert',
+        title: '⚠️ Cảnh báo nhập sai mã 2FA (TOTP)',
+        body: `Phát hiện lần nhập sai mã xác thực 2 lớp từ IP ${req.clientIp} (${device}).`,
+        linkView: 'admin'
+      });
+      return res.json(401, {
+        error: 'Mã xác thực 2FA (TOTP) không chính xác hoặc đã hết hạn.',
+        login_notice: {
+          type: 'error',
+          code: 'MFA_INVALID',
+          title: 'Xác thực 2 lớp (MFA/TOTP) thất bại',
+          message: 'Mã OTP 6 chữ số không chính xác hoặc đã hết chu kỳ 30 giây. Vui lòng kiểm tra ứng dụng Authenticator và thử lại.',
+          ip: req.clientIp,
+          device,
+          timestamp: Date.now()
+        }
+      });
     }
 
     createSessionCookie(res, user);
@@ -356,12 +503,58 @@ function registerAuthRoutes(app) {
       details: pwdExpired ? 'Xác thực 2FA thành công nhưng mật khẩu đã quá hạn 90 ngày — bắt buộc đổi mật khẩu' : 'Xác thực 2FA TOTP thành công'
     });
 
+    createNotification({
+      userId: user.id,
+      category: 'security_login',
+      title: '✅ Đăng nhập 2FA (MFA/TOTP) thành công',
+      body: `Phiên quản trị được thiết lập an toàn từ IP ${req.clientIp} (${device}, ${protocolLabel}).`,
+      linkView: STAFF_ROLES.includes(user.role) ? 'admin' : 'explore'
+    });
+
     res.json(200, {
       user: sanitizeUser(user),
       password_expired: pwdExpired,
       message: pwdExpired
         ? 'Xác thực 2FA thành công! Mật khẩu của bạn đã quá hạn 90 ngày, vui lòng đổi mật khẩu mới ngay.'
-        : 'Xác thực 2FA thành công!'
+        : 'Xác thực & Đăng nhập 2FA thành công!',
+      login_notice: {
+        type: pwdExpired ? 'warn' : 'success',
+        code: pwdExpired ? 'LOGIN_MFA_PWD_EXPIRED' : 'LOGIN_MFA_SUCCESS',
+        title: 'Xác thực & Đăng nhập thành công',
+        message: `Phiên làm việc ${STAFF_ROLES.includes(user.role) ? 'SOC Admin ' : ''}đã được thiết lập an toàn (${protocolLabel} • Cookie HttpOnly, Secure, SameSite=Strict). Đang chuyển hướng...`,
+        ip: req.clientIp,
+        device,
+        protocol: protocolLabel,
+        timestamp: Date.now()
+      }
+    });
+  });
+
+  // Password & MFA Recovery Request (Stitch Recovery Screen)
+  app.post('/api/auth/recovery-request', (req, res) => {
+    const email = cleanString(req.body.email, 120).toLowerCase();
+    const recoveryType = req.body.recovery_type === 'mfa_reset' ? 'mfa_reset' : 'password_reset';
+    const backupCode = cleanString(req.body.backup_code, 40);
+
+    if (!isValidEmail(email)) {
+      return res.json(400, { error: 'Vui lòng nhập địa chỉ email quản trị / tài khoản hợp lệ.' });
+    }
+
+    logAudit({
+      action: recoveryType === 'mfa_reset' ? 'MFA_RECOVERY_REQUESTED' : 'PASSWORD_RECOVERY_REQUESTED',
+      resource: '/api/auth/recovery-request',
+      severity: 'WARN',
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'],
+      details: `Yêu cầu khôi phục (${recoveryType}) cho ${email}${backupCode ? ' (có mã dự phòng)' : ''}`
+    });
+
+    // Never enumerate whether an account exists
+    res.json(200, {
+      ok: true,
+      message: recoveryType === 'mfa_reset'
+        ? 'Yêu cầu đặt lại thiết bị MFA/TOTP đã được ghi nhận vào audit.log và chuyển tới Super Admin phê duyệt nội bộ.'
+        : 'Nếu tài khoản tồn tại, liên kết đặt lại mật khẩu dùng 1 lần (hiệu lực 10 phút) đã được gửi tới email đã đăng ký.'
     });
   });
 

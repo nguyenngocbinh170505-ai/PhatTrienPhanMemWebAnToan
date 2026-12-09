@@ -661,8 +661,8 @@ async function runTests() {
     assert.equal(resolved.status, 200);
 
     const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-    assert.ok(html.includes('integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="'));
-    assert.ok(html.includes('integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="'));
+    assert.ok(html.includes('BĐS An Toàn'));
+    assert.ok(!html.includes('unpkg.com')); // Zero third-party JS dependencies in streamlined Stitch UI
     const renderYaml = fs.readFileSync(path.join(__dirname, '..', 'render.yaml'), 'utf8');
     assert.ok(renderYaml.includes('NODE_ENV') && renderYaml.includes('production'));
   });
@@ -978,6 +978,52 @@ async function runTests() {
     const pub = await request({ path: `/api/properties?province=${encodeURIComponent('Hải Dương')}` });
     assert.equal(pub.status, 200);
     assert.ok(pub.json.items.some((p) => p.code === created.json.code && p.images[0] === okUpload.json.url));
+  });
+
+  await check('32. Login Success/Failure Notifications (login_notice + in-app Bell) & Recovery Request', async () => {
+    const nJar = {};
+    const init = await request({ path: '/api/auth/me' });
+    mergeCookies(nJar, init.headers['set-cookie']);
+    const nCsrf = init.json.csrfToken;
+
+    // 1. Failed login must return structured error login_notice + remaining_attempts
+    const bad = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(nJar), 'X-CSRF-Token': nCsrf },
+      body: { email: 'khachhang@safeland.vn', password: 'WrongPassword@12345!' }
+    });
+    assert.equal(bad.status, 401);
+    assert.equal(bad.json.login_notice?.type, 'error');
+    assert.equal(bad.json.login_notice?.code, 'INVALID_CREDENTIALS');
+    assert.equal(typeof bad.json.login_notice?.remaining_attempts, 'number');
+
+    // 2. Successful login must return structured success login_notice + persist notifications in Bell
+    const good = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(nJar), 'X-CSRF-Token': nCsrf },
+      body: { email: 'khachhang@safeland.vn', password: 'Khach@SafeLand2026!' }
+    });
+    assert.equal(good.status, 200);
+    assert.equal(good.json.login_notice?.type, 'success');
+    assert.ok(good.json.login_notice?.title.includes('thành công'));
+    mergeCookies(nJar, good.headers['set-cookie']);
+
+    const bell = await request({ path: '/api/notifications', headers: { Cookie: cookieHeader(nJar) } });
+    assert.equal(bell.status, 200);
+    assert.ok(bell.json.items.some((n) => n.category === 'security_alert'), 'Failed login warning must be in notifications');
+    assert.ok(bell.json.items.some((n) => n.category === 'security_login'), 'Login success notice must be in notifications');
+
+    // 3. Recovery request endpoint
+    const rec = await request({
+      method: 'POST',
+      path: '/api/auth/recovery-request',
+      headers: { Cookie: cookieHeader(nJar), 'X-CSRF-Token': nCsrf },
+      body: { email: 'khachhang@safeland.vn', recovery_type: 'password_reset' }
+    });
+    assert.equal(rec.status, 200);
+    assert.equal(rec.json.ok, true);
   });
 
   httpServer.close();

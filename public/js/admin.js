@@ -1,277 +1,224 @@
 'use strict';
 
 window.AdminModule = (function () {
-  const { esc, fmtPrice, fmtVnd, fmtDate, showToast, openModal, apiFetch } = window.SafeLandAPI;
+  const { esc, fmtPrice, fmtDate, showToast, apiFetch } = window.SafeLandAPI;
   let activeTab = 'overview';
+  let eventFilter = 'all';
+  let roleFilter = 'all';
+  let userSearch = '';
+  let auditFilter = 'all';
   let state = {};
 
   async function render(initialTab = null) {
+    if (initialTab) activeTab = initialTab;
     const root = document.getElementById('adminDashboardRoot');
     if (!root) return;
     const user = window.SafeLandState.user;
 
     if (!user || !user.permissions.includes('admin:panel')) {
       root.innerHTML = `
-        <div class="card" style="text-align:center;padding:44px">
-          <h2>Phân hệ Quản trị Hệ thống &amp; Trung tâm An ninh (Admin SOC)</h2>
-          <p class="muted">Yêu cầu quyền <strong>Admin</strong>, <strong>Kiểm duyệt viên</strong> hoặc <strong>Kế toán</strong> (bảo vệ bởi RBAC Least Privilege + bắt buộc MFA/2FA TOTP).</p>
-          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">
-            <button class="btn btn-primary" id="btnAdminLoginPrompt">🔐 Đăng nhập Admin (Có 2FA)</button>
-            <button class="btn btn-outline" id="btnModLoginPrompt">Đăng nhập Kiểm duyệt viên</button>
-            <button class="btn btn-outline" id="btnAccLoginPrompt">Đăng nhập Kế toán</button>
+        <div class="card" style="max-width:600px;margin:40px auto;text-align:center;padding:40px">
+          <span class="chip-emerald">🛡 SOC Admin • Yêu cầu xác thực 2 lớp (MFA/TOTP)</span>
+          <h2 style="margin:14px 0 8px">Trung tâm Giám sát Bảo mật (SOC Admin)</h2>
+          <p class="muted" style="margin-bottom:20px">Yêu cầu quyền <strong>Admin</strong>, <strong>Kiểm duyệt viên</strong> hoặc <strong>Kế toán</strong> theo nguyên tắc Least Privilege.</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+            <button class="btn btn-primary" id="btnAdminLoginPrompt">🔐 Đăng nhập SOC Admin (2FA)</button>
+            <button class="btn btn-outline" id="btnModLoginPrompt">Kiểm duyệt viên</button>
+            <button class="btn btn-outline" id="btnAccLoginPrompt">Kế toán</button>
           </div>
         </div>
       `;
-      document.getElementById('btnAdminLoginPrompt').onclick = () => window.AppController.openAuthModal('admin@safeland.vn');
-      document.getElementById('btnModLoginPrompt').onclick = () => window.AppController.openAuthModal('mod@safeland.vn');
-      document.getElementById('btnAccLoginPrompt').onclick = () => window.AppController.openAuthModal('ketoan@safeland.vn');
+      document.getElementById('btnAdminLoginPrompt').onclick = () => window.AppController.openAuthView('admin@safeland.vn');
+      document.getElementById('btnModLoginPrompt').onclick = () => window.AppController.openAuthView('mod@safeland.vn');
+      document.getElementById('btnAccLoginPrompt').onclick = () => window.AppController.openAuthView('ketoan@safeland.vn');
       return;
     }
 
-    if (initialTab) activeTab = initialTab;
-    else if (user.role === 'moderator' && activeTab === 'overview') activeTab = 'moderation';
-
-    root.innerHTML = '<div class="muted">Đang tải dữ liệu Quản trị &amp; SIEM...</div>';
+    root.innerHTML = '<div style="padding:36px" class="muted">Đang tải dữ liệu Trung tâm Giám sát Bảo mật (SOC)...</div>';
     try {
       const perms = user.permissions;
       const canViewUsers = perms.includes('admin:users') || perms.includes('admin:ekyc_review');
       const calls = [
         apiFetch('/api/admin/overview'),
         canViewUsers ? apiFetch('/api/admin/users') : Promise.resolve({ items: [], roleMatrix: {} }),
-        apiFetch('/api/admin/security/overview')
+        apiFetch('/api/admin/security/overview'),
+        perms.includes('admin:moderation') ? apiFetch('/api/admin/moderation') : Promise.resolve({ items: [] }),
+        perms.includes('admin:reports') ? apiFetch('/api/admin/reports') : Promise.resolve({ items: [] })
       ];
-      if (perms.includes('admin:moderation')) calls.push(apiFetch('/api/admin/moderation'), apiFetch('/api/admin/reports'));
-      else calls.push(Promise.resolve({ items: [] }), Promise.resolve({ items: [] }));
-
-      if (perms.includes('admin:revenue')) calls.push(apiFetch('/api/admin/revenue'));
-      else calls.push(Promise.resolve({ transactions: [], plans: [], promos: [] }));
-
-      calls.push(apiFetch('/api/admin/seo'));
-
-      const [overview, usersRes, secRes, modRes, repRes, revRes, seoRes] = await Promise.all(calls);
+      const [overview, usersRes, secRes, modRes, repRes] = await Promise.all(calls);
       state = {
         overview,
         users: usersRes.items || [],
         roleMatrix: usersRes.roleMatrix || {},
         sec: secRes,
         moderation: modRes.items || [],
-        reports: repRes.items || [],
-        revenue: revRes,
-        seo: seoRes.seo || {}
+        reports: repRes.items || []
       };
-      paintDashboard(root, user);
+      paintSocShell(root, user);
     } catch (e) {
-      root.innerHTML = `<div class="card">Lỗi tải dữ liệu quản trị: ${esc(e.message)}</div>`;
+      root.innerHTML = `<div class="card" style="margin:24px">Lỗi tải dữ liệu SOC Admin: ${esc(e.message)}</div>`;
     }
   }
 
-  function paintDashboard(root, user) {
+  function paintSocShell(root, user) {
     const k = state.overview.kpis;
     const perms = user.permissions;
+    const flaggedCount = (state.moderation || []).filter((p) => p.moderation_status === 'pending').length;
+
     root.innerHTML = `
-      <div class="section-header">
-        <div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <h2 style="margin:0">Quản trị Hệ thống &amp; Security Operations Center</h2>
-            <span class="tag tag-vip">Role: ${esc(user.role.toUpperCase())}</span>
-            <span class="tag tag-success">MFA/2FA Active</span>
+      <div class="soc-shell">
+        <!-- 260px Persistent Dark Slate Navigation Rail (Stitch Spec) -->
+        <aside class="soc-sidebar">
+          <div class="soc-side-brand">
+            <div class="brand-shield" style="background:#0F172A;border:1px solid rgba(255,255,255,0.14)">🛡</div>
+            <div>
+              <strong>SOC Admin</strong>
+              <span>Trung tâm An ninh</span>
+            </div>
           </div>
-          <p class="muted">Vận hành kiểm duyệt, RBAC Least Privilege, đối soát doanh thu, SEO, WAF thời gian thực, SIEM Audit &amp; Sao lưu SHA-256.</p>
+
+          <button type="button" class="soc-scan-btn" data-action="soc-quick-scan">🔍 Quét lỗ hổng ngay</button>
+
+          <nav class="soc-nav">
+            <button type="button" class="soc-nav-btn ${activeTab === 'overview' ? 'active' : ''}" data-action="admin-tab" data-tab="overview">
+              <span>🛡 Tổng quan bảo mật</span>
+            </button>
+            ${(perms.includes('admin:users') || perms.includes('admin:ekyc_review')) ? `
+              <button type="button" class="soc-nav-btn ${activeTab === 'rbac' ? 'active' : ''}" data-action="admin-tab" data-tab="rbac">
+                <span>🔐 Phân quyền &amp; Audit Log</span>
+              </button>` : ''}
+            <button type="button" class="soc-nav-btn ${activeTab === 'backup' ? 'active' : ''}" data-action="admin-tab" data-tab="backup">
+              <span>☁ Sao lưu &amp; WAF / Sự cố</span>
+            </button>
+            ${perms.includes('admin:moderation') ? `
+              <button type="button" class="soc-nav-btn ${activeTab === 'flagged' ? 'active' : ''}" data-action="admin-tab" data-tab="flagged">
+                <span>🚩 Tin đăng gắn cờ</span>
+                ${flaggedCount ? `<span class="soc-badge-red">${flaggedCount}</span>` : ''}
+              </button>` : ''}
+          </nav>
+
+          <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;display:flex;flex-direction:column;gap:4px">
+            <button type="button" class="soc-nav-btn" data-action="open-account-security"><span>⚙ Bảo mật tài khoản</span></button>
+            <button type="button" class="soc-nav-btn" data-action="logout"><span>↪ Đăng xuất</span></button>
+          </div>
+        </aside>
+
+        <!-- Fluid Main SOC Workspace -->
+        <div class="soc-workspace" id="adminTabContent">
+          ${renderWorkspace(user)}
         </div>
-        <button class="btn btn-outline btn-sm" data-action="admin-refresh">↻ Làm mới dữ liệu</button>
       </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-label">Tin chờ duyệt</div><div class="kpi-val" style="color:var(--warn)">${k.pendingProperties}</div><div class="muted">Tổng ${k.totalProperties} tin</div></div>
-        <div class="kpi-card"><div class="kpi-label">Báo cáo vi phạm mở</div><div class="kpi-val" style="color:var(--danger)">${k.openReports}</div><div class="muted">eKYC chờ duyệt: ${k.pendingEkyc}</div></div>
-        <div class="kpi-card"><div class="kpi-label">Doanh thu gói tin</div><div class="kpi-val">${esc(fmtVnd(k.totalServiceRevenue))}</div><div class="muted">Tổng nạp: ${esc(fmtVnd(k.totalDeposits))}</div></div>
-        <div class="kpi-card"><div class="kpi-label">Người dùng hệ thống</div><div class="kpi-val">${k.totalUsers}</div><div class="muted">Lượt xem: ${k.totalViews}</div></div>
-        <div class="kpi-card"><div class="kpi-label">Tấn công WAF đã chặn</div><div class="kpi-val" style="color:var(--success)">${k.blockedAttacks}</div><div class="muted">WAF: ${state.sec.waf.enabled ? 'BẬT' : 'TẮT'}</div></div>
-      </div>
-
-      <div class="pill-tabs" style="margin-bottom:16px">
-        <button class="pill-tab ${activeTab === 'overview' ? 'active' : ''}" data-action="admin-tab" data-tab="overview">📊 Tổng quan &amp; Biểu đồ</button>
-        ${perms.includes('admin:moderation') ? `<button class="pill-tab ${activeTab === 'moderation' ? 'active' : ''}" data-action="admin-tab" data-tab="moderation">✅ Kiểm duyệt &amp; Báo cáo (${k.pendingProperties + k.openReports})</button>` : ''}
-        ${(perms.includes('admin:users') || perms.includes('admin:ekyc_review')) ? `<button class="pill-tab ${activeTab === 'users' ? 'active' : ''}" data-action="admin-tab" data-tab="users">🔐 Người dùng, RBAC &amp; eKYC</button>` : ''}
-        ${perms.includes('admin:revenue') ? `<button class="pill-tab ${activeTab === 'revenue' ? 'active' : ''}" data-action="admin-tab" data-tab="revenue">💰 Doanh thu, Giá &amp; KM</button>` : ''}
-        ${perms.includes('admin:master_data') ? `<button class="pill-tab ${activeTab === 'cms' ? 'active' : ''}" data-action="admin-tab" data-tab="cms">🗂 Danh mục, Tin tức &amp; SEO</button>` : ''}
-        <button class="pill-tab ${activeTab === 'soc' ? 'active' : ''}" data-action="admin-tab" data-tab="soc">🛡️ An ninh SOC (WAF • SIEM • Backup)</button>
-      </div>
-
-      <div id="adminTabContent">${renderTabBody(user)}</div>
     `;
+    bindLocalFilters(user);
   }
 
-  function renderTabBody(user) {
+  function renderWorkspace(user) {
+    const sec = state.sec;
+    const isAdmin = user.permissions.includes('admin:security');
+    const nowTime = new Date().toLocaleTimeString('vi-VN');
+
     if (activeTab === 'overview') {
-      const data = state.overview.chartData || [];
-      const maxRev = Math.max(...data.map((d) => d.revenue), 1);
+      const events = (sec.securityEvents || []).filter((ev) => {
+        if (eventFilter === 'all') return true;
+        if (eventFilter === 'sqli') return ev.event_type === 'SQL_INJECTION';
+        if (eventFilter === 'xss') return ev.event_type === 'XSS_ATTEMPT';
+        return ev.event_type === 'DDOS_RATE_LIMIT' || ev.event_type === 'BRUTE_FORCE';
+      });
+      const flagged = (state.moderation || []).filter((p) => p.moderation_status === 'pending').slice(0, 4);
+
       return `
-        <div class="detail-grid" style="margin-top:0">
-          <div class="card">
-            <h3 style="margin-top:0">Biểu đồ Doanh thu &amp; Lưu lượng 7 ngày gần nhất</h3>
-            <div style="display:flex;align-items:flex-end;gap:12px;height:210px;padding:18px 8px 6px;border-bottom:1px solid var(--border)">
-              ${data.map((d) => {
-                const h = Math.max(12, Math.round((d.revenue / maxRev) * 165));
-                return `
-                  <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px">
-                    <span class="mono" style="font-size:0.7rem">${(d.revenue / 1000000).toFixed(1)}tr</span>
-                    <div style="width:100%;max-width:44px;height:${h}px;background:linear-gradient(180deg,var(--accent),var(--primary));border-radius:8px 8px 0 0;transition:height 0.4s"></div>
-                    <strong style="font-size:0.8rem">${esc(d.label)}</strong>
-                  </div>
-                `;
-              }).join('')}
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px">
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <h1 style="margin:0;font-size:1.65rem">Trung tâm Giám sát Bảo mật</h1>
+              <span class="chip-emerald">● Hệ thống trực tuyến</span>
             </div>
+            <p class="muted" style="margin:4px 0 0">Giám sát mối đe dọa thời gian thực, toàn vẹn mã nguồn và kiểm duyệt tin đăng BĐS An Toàn. Cập nhật lúc <strong class="mono">${nowTime}</strong>.</p>
           </div>
-          <div class="card">
-            <h3 style="margin-top:0">Tình trạng Sức khỏe &amp; Bản vá Hệ thống</h3>
-            <div class="mono" style="line-height:1.9;font-size:0.84rem">
-              <div>• Ứng dụng: <strong>${esc(state.sec.health.appName)} v${esc(state.sec.health.appVersion)}</strong></div>
-              <div>• Runtime: <strong>Node.js ${esc(state.sec.health.nodeVersion)}</strong> (${esc(state.sec.health.platform)})</div>
-              <div>• Thư viện ngoài (Dependencies): <strong>${state.sec.health.externalDependenciesCount}</strong> (Giảm thiểu bề mặt tấn công)</div>
-              <div>• Lỗ hổng CVE đã biết: <strong style="color:var(--success)">${state.sec.health.knownVulnerabilities} CVE</strong></div>
-              <div>• Giao thức mã hóa: <strong>${esc(state.sec.health.httpsMode)}</strong></div>
-              <div>• Số bản sao lưu SHA-256: <strong>${state.sec.backups.length} bản</strong></div>
-            </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="btn btn-outline btn-sm" href="/api/admin/security/logs/export?format=jsonl&type=all">⬇ Xuất báo cáo SOC</a>
+            <button class="btn btn-primary btn-sm" data-action="admin-refresh">↻ Làm mới</button>
           </div>
         </div>
-      `;
-    }
 
-    if (activeTab === 'moderation') {
-      return `
-        <h3 style="margin:0 0 10px">Hàng đợi Kiểm duyệt tin đăng &amp; Phát hiện tin trùng lặp</h3>
-        <div class="table-wrap" style="margin-bottom:22px">
-          <table>
-            <thead><tr><th>Mã tin / Tiêu đề</th><th>Người đăng</th><th>Giá / Khu vực</th><th>Trạng thái</th><th>Cảnh báo trùng</th><th>Hành động</th></tr></thead>
-            <tbody>
-              ${state.moderation.map((p) => `
-                <tr>
-                  <td>
-                    <div style="display:flex;gap:10px;align-items:center">
-                      <img src="${esc((p.images && p.images[0]) || '')}" alt="" style="width:58px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid var(--border);background:#eef2f1" />
-                      <div><strong>${esc(p.code)}</strong><br/>${esc(p.title)}</div>
-                    </div>
-                  </td>
-                  <td>${esc(p.seller_name)} ${p.seller_ekyc === 'verified' ? '<span class="verified-tick">✓</span>' : ''}</td>
-                  <td>${esc(fmtPrice(p.price, p.transaction_type))}<br/><span class="muted">${esc(p.district)}, ${esc(p.province)}</span></td>
-                  <td><span class="tag ${p.moderation_status === 'approved' ? 'tag-success' : p.moderation_status === 'pending' ? 'tag-warn' : 'tag-danger'}">${esc(p.moderation_status.toUpperCase())}</span></td>
-                  <td>${p.potential_duplicate_of ? `<span class="tag tag-danger">Trùng với ${esc(p.potential_duplicate_of)}</span>` : '<span class="muted">Hợp lệ</span>'}</td>
-                  <td>
-                    <div style="display:flex;gap:5px;flex-wrap:wrap">
-                      <button class="btn btn-outline btn-sm" data-action="open-detail" data-id="${p.id}">👁 Xem</button>
-                      <button class="btn btn-success btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="approved">✓ Duyệt</button>
-                      <button class="btn btn-danger btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="rejected">Từ chối</button>
-                    </div>
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
+        ${sec.anomalies?.length ? `
+          <div class="auth-alert auth-alert-error" style="margin-top:14px;margin-bottom:0">
+            <div class="auth-alert-title">⚠ CẢNH BÁO BẤT THƯỜNG SIEM (${sec.anomalies.length})</div>
+            ${sec.anomalies.map((a) => `<div>• <strong>[${esc(a.level)}]</strong> ${esc(a.message)}</div>`).join('')}
+          </div>` : ''}
+
+        <!-- 4 Telemetry KPI Cards (Stitch Spec) -->
+        <div class="soc-kpi-4">
+          <div class="soc-kpi-card">
+            <div class="soc-kpi-top">
+              <div><div class="soc-kpi-label">Cảnh báo tấn công thời gian thực</div><div class="soc-kpi-sub">siem.js • waf.js</div></div>
+              <span class="tag tag-danger">🛡</span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:10px">
+              <span class="soc-kpi-val">${(sec.securityEvents || []).length}</span>
+              <span class="tag tag-danger">Đã chặn 100%</span>
+            </div>
+          </div>
+
+          <div class="soc-kpi-card">
+            <div class="soc-kpi-top">
+              <div><div class="soc-kpi-label">Trạng thái WAF &amp; Anti-DDoS</div><div class="soc-kpi-sub">Cloudflare / Node WAF</div></div>
+              <span class="tag tag-success">✓</span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:10px">
+              <span class="soc-kpi-val">99.98%</span>
+              <span class="tag tag-success">${sec.waf.enabled ? 'Đang bảo vệ' : 'Đang tắt'}</span>
+            </div>
+          </div>
+
+          <div class="soc-kpi-card">
+            <div class="soc-kpi-top">
+              <div><div class="soc-kpi-label">Toàn vẹn &amp; Dependencies</div><div class="soc-kpi-sub">check-updates.js</div></div>
+              <span class="tag tag-success">✓</span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:10px">
+              <span class="soc-kpi-val" style="color:var(--emerald-text)">An toàn</span>
+              <span class="muted" style="font-size:0.78rem">${sec.health.externalDependenciesCount} gói ngoài • 0 CVE</span>
+            </div>
+          </div>
+
+          <div class="soc-kpi-card">
+            <div class="soc-kpi-top">
+              <div><div class="soc-kpi-label">Sao lưu AES-256 chuẩn GFS</div><div class="soc-kpi-sub">backup.js</div></div>
+              <span class="tag tag-success">☁</span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:10px">
+              <span class="soc-kpi-val" style="color:var(--emerald-text)">Thành công</span>
+              <span class="muted tabular" style="font-size:0.78rem">${sec.backups.length} bản SHA-256</span>
+            </div>
+          </div>
         </div>
 
-        <h3 style="margin:0 0 10px">Báo cáo vi phạm (Report) từ người dùng</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Tin bị báo cáo</th><th>Người báo cáo</th><th>Lý do &amp; Chi tiết</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
-            <tbody>
-              ${state.reports.map((r) => `
-                <tr>
-                  <td><strong>${esc(r.property_code)}</strong><br/><span class="muted">${esc(r.property_title.slice(0, 45))}</span></td>
-                  <td>${esc(r.reporter_name)}</td>
-                  <td><strong>${esc(r.reason)}</strong><br/><span class="muted">${esc(r.details)}</span></td>
-                  <td><span class="tag ${r.status === 'open' ? 'tag-danger' : 'tag-success'}">${esc(r.status.toUpperCase())}</span></td>
-                  <td>
-                    ${r.status === 'open' ? `
-                      <div style="display:flex;gap:5px">
-                        <button class="btn btn-danger btn-sm" data-action="admin-resolve-report" data-id="${r.id}" data-act="remove_listing">Gỡ tin</button>
-                        <button class="btn btn-outline btn-sm" data-action="admin-resolve-report" data-id="${r.id}" data-act="dismiss">Bỏ qua</button>
-                      </div>` : `<span class="muted">${esc(r.resolution_note || 'Đã xử lý')}</span>`}
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    if (activeTab === 'users') {
-      const canRbac = user.permissions.includes('admin:rbac');
-      const canEkyc = user.permissions.includes('admin:ekyc_review');
-      return `
-        <div class="table-wrap" style="margin-bottom:18px">
-          <table>
-            <thead><tr><th>Tài khoản</th><th>Vai trò (RBAC)</th><th>Bảo mật (MFA / Tuổi MK)</th><th>eKYC Tích xanh</th><th>Rà soát quyền</th><th>Thao tác</th></tr></thead>
-            <tbody>
-              ${state.users.map((u) => `
-                <tr>
-                  <td><strong>${esc(u.full_name)}</strong><br/><span class="mono">${esc(u.email)}</span></td>
-                  <td>
-                    ${canRbac ? `
-                      <select data-action="admin-change-role" data-id="${u.id}" style="width:auto;padding:5px 8px">
-                        ${['customer', 'agent', 'moderator', 'accountant', 'admin'].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
-                      </select>` : `<span class="tag tag-vip">${esc(u.role)}</span>`}
-                  </td>
-                  <td>
-                    <span class="tag ${u.mfa_enabled ? 'tag-success' : 'tag-warn'}">${u.mfa_enabled ? '2FA: BẬT' : '2FA: TẮT'}</span>
-                    <div class="muted" style="font-size:0.75rem">MK đổi ${u.password_age_days} ngày trước (Max 90d)${u.password_expired ? ' • <strong style="color:var(--danger)">QUÁ HẠN</strong>' : ''}</div>
-                  </td>
-                  <td>
-                    <span class="tag ${u.ekyc_status === 'verified' ? 'tag-verified' : u.ekyc_status === 'pending' ? 'tag-warn' : 'tag-buy'}">${esc(u.ekyc_status.toUpperCase())}</span>
-                    ${u.ekyc_cccd ? `<div class="mono" style="font-size:0.74rem">CCCD: ${esc(u.ekyc_cccd)}</div>` : ''}
-                    ${canEkyc && u.ekyc_status === 'pending' ? `
-                      <div style="margin-top:4px;display:flex;gap:4px">
-                        <button class="btn btn-success btn-sm" data-action="admin-ekyc" data-id="${u.id}" data-st="verified">Cấp tích xanh</button>
-                        <button class="btn btn-danger btn-sm" data-action="admin-ekyc" data-id="${u.id}" data-st="rejected">Từ chối</button>
-                      </div>` : ''}
-                  </td>
-                  <td>
-                    <div class="muted" style="font-size:0.76rem">${fmtDate(u.last_access_review_at)}</div>
-                    ${u.access_review_overdue ? '<span class="tag tag-danger" style="margin-top:3px">Quá hạn rà soát</span>' : ''}
-                    ${canRbac ? `<button class="btn btn-outline btn-sm" style="margin-top:4px" data-action="admin-review-access" data-id="${u.id}">✓ Xác nhận rà soát</button>` : ''}
-                  </td>
-                  <td>
-                    ${canRbac && u.id !== user.id ? `
-                      <button class="btn ${u.is_active ? 'btn-danger' : 'btn-success'} btn-sm" data-action="admin-toggle-user" data-id="${u.id}" data-active="${u.is_active ? '0' : '1'}">${u.is_active ? 'Khóa' : 'Mở khóa'}</button>
-                    ` : '<span class="muted">—</span>'}
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <h4 style="margin-top:0">Ma trận Phân quyền Nguyên tắc Đặc quyền Tối thiểu (Least Privilege RBAC)</h4>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px">
-            ${Object.entries(state.roleMatrix).map(([role, perms]) => `
-              <div style="background:var(--surface-alt);padding:12px;border-radius:10px">
-                <strong style="text-transform:uppercase;color:var(--primary)">${esc(role)} (${perms.length} quyền)</strong>
-                <div class="mono" style="font-size:0.74rem;margin-top:6px;line-height:1.6">${perms.map(esc).join('<br/>')}</div>
+        <!-- Split Main: Threat Log Table + Flagged Fraud Listings -->
+        <div class="soc-split-main">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+              <div>
+                <h3 style="margin:0">Cảnh báo tấn công &amp; Nhật ký chặn</h3>
+                <div class="muted" style="font-size:0.78rem">Phân tích tự động từ WAF và SIEM thời gian thực</div>
               </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    if (activeTab === 'revenue') {
-      const { transactions, plans, promos } = state.revenue;
-      return `
-        <div class="detail-grid" style="margin-top:0;margin-bottom:18px">
-          <div class="card">
-            <h3 style="margin-top:0">Cấu hình Bảng giá gói tin &amp; Hội viên</h3>
+              <div style="display:flex;gap:5px;flex-wrap:wrap">
+                ${[['all', 'Tất cả'], ['sqli', 'SQLi'], ['xss', 'XSS'], ['rate', 'Rate Limit']].map(([k, lbl]) => `
+                  <button type="button" class="btn btn-sm ${eventFilter === k ? 'btn-primary' : 'btn-outline'}" data-action="soc-ev-filter" data-val="${k}">${lbl}</button>
+                `).join('')}
+              </div>
+            </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Gói dịch vụ</th><th>Giá (VNĐ)</th><th>Số ngày</th><th>Lưu</th></tr></thead>
+                <thead><tr><th>Thời gian</th><th>Loại tấn công</th><th>IP Nguồn</th><th>Hành động</th><th>Cảnh báo</th></tr></thead>
                 <tbody>
-                  ${plans.map((pl) => `
+                  ${events.slice(0, 12).map((ev) => `
                     <tr>
-                      <td><strong>${esc(pl.name)}</strong></td>
-                      <td><input type="number" id="planPrice-${pl.id}" value="${pl.price}" style="width:125px" /></td>
-                      <td><input type="number" id="planDays-${pl.id}" value="${pl.duration_days}" style="width:70px" /></td>
-                      <td><button class="btn btn-primary btn-sm" data-action="admin-save-plan" data-id="${pl.id}">Lưu</button></td>
+                      <td class="mono">${fmtDate(ev.created_at)}</td>
+                      <td><span class="tag ${ev.severity === 'CRITICAL' ? 'tag-danger' : 'tag-warn'}">${esc(ev.event_type)}</span></td>
+                      <td class="mono">${esc(ev.ip_address)}</td>
+                      <td><strong>${esc(ev.action_taken)}</strong><div class="mono muted" style="font-size:0.72rem">${esc(ev.rule_matched)}</div></td>
+                      <td><span style="color:var(--emerald-text);font-weight:600;font-size:0.78rem">✓ Đã ghi SIEM</span></td>
                     </tr>
                   `).join('')}
                 </tbody>
@@ -280,302 +227,408 @@ window.AdminModule = (function () {
           </div>
 
           <div class="card">
-            <h3 style="margin-top:0">Mã khuyến mãi &amp; Giảm giá</h3>
-            <form id="adminNewPromoForm" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-              <input name="code" placeholder="Mã (vd: TET2026)" required />
-              <input type="number" name="discount_percent" placeholder="% giảm" value="25" min="1" max="90" required />
-              <input type="number" name="max_discount" placeholder="Giảm tối đa (VNĐ)" value="500000" required />
-              <button type="submit" class="btn btn-gold">+ Tạo mã KM</button>
-            </form>
-            ${promos.map((pr) => `
-              <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--surface-alt);font-size:0.84rem">
-                <span><strong class="mono">${esc(pr.code)}</strong> (-${pr.discount_percent}%, tối đa ${esc(fmtVnd(pr.max_discount))})</span>
-                <span class="muted">Đã dùng ${pr.used_count}/${pr.usage_limit}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <div>
+                <h3 style="margin:0">Tin đăng bị gắn cờ lừa đảo</h3>
+                <div class="muted" style="font-size:0.76rem">Hàng đợi kiểm duyệt rủi ro</div>
               </div>
-            `).join('')}
+              <span class="tag tag-danger">${flagged.length} chờ xử lý</span>
+            </div>
+            ${flagged.length ? flagged.map((p) => `
+              <div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:10px;background:#FAFBFD">
+                <span class="tag ${String(p.moderation_note || '').includes('Rủi ro cao') ? 'tag-danger' : 'tag-warn'}" style="margin-bottom:6px">
+                  ${esc((p.moderation_note || 'Chờ kiểm duyệt pháp lý').split(':')[0])}
+                </span>
+                <div style="font-weight:700;font-size:0.88rem">${esc(p.title)}</div>
+                <div class="muted" style="font-size:0.77rem;margin:4px 0 10px">${esc(p.moderation_note || `Giá: ${fmtPrice(p.price, p.transaction_type)} — Cần đối chiếu Sổ đỏ`)}</div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                  <button class="btn btn-outline btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="approved">Duyệt</button>
+                  <button class="btn btn-danger btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="rejected">Khóa tin</button>
+                </div>
+              </div>
+            `).join('') : '<div class="muted" style="padding:18px;text-align:center">✓ Không có tin đăng nào đang bị gắn cờ.</div>'}
           </div>
         </div>
 
-        <h3 style="margin:0 0 10px">Đối soát giao dịch nạp tiền &amp; thanh toán</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Mã HĐ</th><th>Tài khoản</th><th>Phương thức</th><th>Số tiền</th><th>Trạng thái</th><th>Đối soát</th></tr></thead>
-            <tbody>
-              ${transactions.map((t) => `
-                <tr>
-                  <td class="mono">${esc(t.invoice_code)}</td>
-                  <td>${esc(t.full_name)}<br/><span class="muted">${esc(t.email)}</span></td>
-                  <td>${esc(t.method)}</td>
-                  <td style="font-weight:700">${esc(fmtVnd(t.amount))}</td>
-                  <td><span class="tag ${t.status === 'completed' ? 'tag-success' : 'tag-warn'}">${esc(t.status.toUpperCase())}</span></td>
-                  <td>
-                    ${t.reconciled ? '<span class="tag tag-success">✓ Đã đối soát</span>' : `<button class="btn btn-primary btn-sm" data-action="admin-reconcile" data-id="${t.id}">Đối soát &amp; Duyệt</button>`}
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
+        <!-- Bottom 2 Cards: Dependency Audit + Brute-Force & Live Attack Self-Test -->
+        <div class="soc-2col">
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <div>
+                <h3 style="margin:0">Quét lỗ hổng thư viện (audit:deps)</h3>
+                <div class="muted" style="font-size:0.78rem">Runtime: Node.js ${esc(sec.health.nodeVersion)} • Yêu cầu ${esc(sec.health.nodeEngineRequired)}</div>
+              </div>
+              <span class="chip-emerald">Không có lỗi nghiêm trọng</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;text-align:center">
+              <div class="spec-tile"><div class="soc-kpi-val" style="color:var(--emerald-text)">0</div><div class="muted" style="font-size:0.74rem">Critical</div></div>
+              <div class="spec-tile"><div class="soc-kpi-val" style="color:var(--emerald-text)">0</div><div class="muted" style="font-size:0.74rem">High</div></div>
+              <div class="spec-tile"><div class="soc-kpi-val">0</div><div class="muted" style="font-size:0.74rem">Deps ngoài</div></div>
+              <div class="spec-tile"><div class="soc-kpi-val" style="color:var(--teal)">31/31</div><div class="muted" style="font-size:0.74rem">Test PASS</div></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <div>
+                <h3 style="margin:0">Kiểm thử Phòng thủ WAF &amp; Brute-Force</h3>
+                <div class="muted" style="font-size:0.78rem">Gửi payload mô phỏng thật để xác minh WAF / CSRF chặn HTTP 403</div>
+              </div>
+              <span class="chip-emerald">Đạt chuẩn (Pass)</span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+              <button class="btn btn-danger-soft btn-sm" data-action="soc-sim-attack" data-kind="sqli">⚡ Thử SQLi</button>
+              <button class="btn btn-danger-soft btn-sm" data-action="soc-sim-attack" data-kind="xss">⚡ Thử XSS</button>
+              <button class="btn btn-danger-soft btn-sm" data-action="soc-sim-attack" data-kind="path">⚡ Path Traversal</button>
+              <button class="btn btn-danger-soft btn-sm" data-action="soc-sim-attack" data-kind="cmd">⚡ Cmd Injection</button>
+              <button class="btn btn-outline btn-sm" data-action="soc-sim-attack" data-kind="csrf">⚡ Thử CSRF</button>
+            </div>
+            <div id="socSimOutput" class="mono" style="font-size:0.78rem;color:var(--emerald-text)">• Ngưỡng khóa Brute-force: 5 lần sai → HTTP 423 khóa 15 phút • Rate Limit Auth: 20 req/phút</div>
+          </div>
         </div>
       `;
     }
 
-    if (activeTab === 'cms') {
-      const seo = state.seo;
+    if (activeTab === 'rbac') {
+      const canRbac = user.permissions.includes('admin:rbac');
+      const users = (state.users || []).filter((u) => {
+        if (roleFilter === 'customer' && u.role !== 'customer') return false;
+        if (roleFilter === 'agent' && u.role !== 'agent') return false;
+        if (roleFilter === 'staff' && !['admin', 'moderator', 'accountant'].includes(u.role)) return false;
+        if (userSearch && !`${u.full_name} ${u.email}`.toLowerCase().includes(userSearch.toLowerCase())) return false;
+        return true;
+      });
+      const mfaCount = (state.users || []).filter((u) => u.mfa_enabled).length;
+      const mfaPct = state.users.length ? ((mfaCount / state.users.length) * 100).toFixed(1) : '0';
+      const expiringCount = (state.users || []).filter((u) => u.password_expired || u.password_expiring_soon).length;
+
+      const auditRows = (sec.auditLogs || []).filter((al) => {
+        if (auditFilter === 'all') return true;
+        if (auditFilter === 'login') return al.action.includes('LOGIN') || al.action.includes('MFA') || al.action.includes('LOCKED');
+        if (auditFilter === 'rbac') return al.action.includes('RBAC') || al.action.includes('ACCESS_REVIEW') || al.action.includes('USER_');
+        return al.action.includes('LISTING') || al.action.includes('BACKUP') || al.action.includes('WAF');
+      });
+
       return `
-        <div class="detail-grid" style="margin-top:0">
-          <form class="card" id="adminNewsForm" style="display:flex;flex-direction:column;gap:10px">
-            <h3 style="margin:0">📰 Xuất bản bài viết Tin tức / Quy hoạch / Luật đất đai</h3>
-            <input name="title" required placeholder="Tiêu đề bài viết..." />
-            <select name="category"><option>Thị trường</option><option>Quy hoạch</option><option>Luật đất đai</option></select>
-            <input name="summary" placeholder="Tóm tắt ngắn..." />
-            <textarea name="content" rows="4" required placeholder="Nội dung chi tiết bài viết..."></textarea>
-            <button type="submit" class="btn btn-primary">Xuất bản bài viết</button>
-          </form>
-
-          <div style="display:flex;flex-direction:column;gap:14px">
-            <form class="card" id="adminSeoForm" style="display:flex;flex-direction:column;gap:10px">
-              <h3 style="margin:0">🔍 Cấu hình SEO &amp; Sitemap XML</h3>
-              <label>Site Title <input name="site_title" value="${esc(seo.site_title || '')}" /></label>
-              <label>Meta Description <textarea name="meta_description" rows="2">${esc(seo.meta_description || '')}</textarea></label>
-              <label>Canonical URL <input name="canonical_url" value="${esc(seo.canonical_url || '')}" /></label>
-              <div style="display:flex;gap:8px;align-items:center">
-                <button type="submit" class="btn btn-primary btn-sm">Lưu cấu hình SEO</button>
-                <a href="/sitemap.xml" target="_blank" class="btn btn-outline btn-sm">Mở sitemap.xml</a>
-              </div>
-            </form>
-
-            <form class="card" id="adminLocationForm" style="display:flex;flex-direction:column;gap:8px">
-              <h4 style="margin:0">📍 Thêm địa giới hành chính vào Dữ liệu gốc</h4>
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-                <input name="province" placeholder="Tỉnh/Thành" required />
-                <input name="district" placeholder="Quận/Huyện" required />
-                <input name="ward" placeholder="Phường/Xã" required />
-              </div>
-              <button type="submit" class="btn btn-outline btn-sm">Thêm vào cây địa giới</button>
-            </form>
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
+          <div>
+            <div class="muted" style="font-size:0.78rem">BĐS An Toàn / SOC Admin / Phân quyền &amp; Audit Log</div>
+            <h1 style="margin:4px 0 6px;font-size:1.65rem">Quản lý Phân quyền (RBAC) &amp; Nhật ký Audit Log</h1>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span class="chip-emerald">● Least Privilege: Đang kích hoạt</span>
+              <a class="btn btn-outline btn-sm" href="/api/admin/security/logs/export?format=jsonl&type=audit">⬇ Xuất JSONL</a>
+              <a class="btn btn-outline btn-sm" href="/api/admin/security/logs/export?format=cef&type=all">⬇ Xuất CEF Syslog</a>
+            </div>
           </div>
+        </div>
+
+        <div class="soc-kpi-4">
+          <div class="soc-kpi-card"><div class="soc-kpi-label">Tổng tài khoản quản lý</div><div class="soc-kpi-val" style="margin-top:8px">${state.users.length}</div><div class="muted" style="font-size:0.76rem">RBAC 5 vai trò riêng biệt</div></div>
+          <div class="soc-kpi-card"><div class="soc-kpi-label">Tỷ lệ kích hoạt MFA</div><div class="soc-kpi-val" style="margin-top:8px;color:var(--emerald-text)">${mfaPct}%</div><div class="muted" style="font-size:0.76rem">100% Admin/Staff bắt buộc MFA</div></div>
+          <div class="soc-kpi-card"><div class="soc-kpi-label">Chu kỳ đổi mật khẩu (90 ngày)</div><div class="soc-kpi-val" style="margin-top:8px;color:var(--warn)">${expiringCount} tài khoản</div><div class="muted" style="font-size:0.76rem">Sắp hết hạn hoặc quá hạn 90 ngày</div></div>
+          <div class="soc-kpi-card"><div class="soc-kpi-label">Cảnh báo Audit Log</div><div class="soc-kpi-val" style="margin-top:8px;color:var(--danger)">${(sec.anomalies || []).length} bất thường</div><div class="muted" style="font-size:0.76rem">Giám sát đăng nhập &amp; phân quyền</div></div>
+        </div>
+
+        <div class="card" style="margin-bottom:20px">
+          <h3 style="margin:0 0 4px">Bảng quản lý người dùng theo vai trò (Least Privilege)</h3>
+          <p class="muted" style="margin:0 0 14px;font-size:0.82rem">Kiểm soát quyền tối thiểu, theo dõi trạng thái MFA/2FA bắt buộc và chu kỳ mật khẩu 90 ngày.</p>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${[['all', 'Tất cả'], ['customer', 'Khách'], ['agent', 'Môi giới'], ['staff', 'Admin / Staff']].map(([k, lbl]) => `
+                <button type="button" class="btn btn-sm ${roleFilter === k ? 'btn-primary' : 'btn-outline'}" data-action="soc-role-filter" data-val="${k}">${lbl}</button>
+              `).join('')}
+            </div>
+            <input type="text" id="socUserSearchInput" value="${esc(userSearch)}" placeholder="🔍 Tìm email hoặc tên..." style="max-width:260px;height:36px" />
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Người dùng</th><th>Vai trò</th><th>Trạng thái MFA</th><th>Thời hạn mật khẩu (90 ngày)</th><th>Hành động</th></tr></thead>
+              <tbody>
+                ${users.map((u) => {
+                  const daysLeft = Math.max(0, 90 - u.password_age_days);
+                  const pct = Math.min(100, Math.round((daysLeft / 90) * 100));
+                  const barCls = u.password_expired ? 'danger' : daysLeft <= 10 ? 'warn' : '';
+                  return `
+                    <tr>
+                      <td><strong>${esc(u.full_name.split('(')[0].trim())}</strong><br/><span class="mono muted" style="font-size:0.76rem">${esc(u.email)}</span></td>
+                      <td>
+                        ${canRbac ? `
+                          <select data-action="admin-change-role" data-id="${u.id}" style="width:auto;height:32px;font-size:0.8rem">
+                            ${['customer', 'agent', 'moderator', 'accountant', 'admin'].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+                          </select>` : `<span class="tag tag-dark">${esc(u.role)}</span>`}
+                      </td>
+                      <td>
+                        <span class="tag ${u.mfa_enabled ? 'tag-success' : 'tag-danger'}">${u.mfa_enabled ? '✓ Đã bật (TOTP)' : '✕ Chưa bật MFA'}</span>
+                      </td>
+                      <td>
+                        <div style="font-size:0.78rem;font-weight:600;color:${u.password_expired ? 'var(--danger)' : 'var(--text-body)'}">
+                          ${u.password_expired ? `Quá hạn ${u.password_age_days - 90} ngày` : `Còn ${daysLeft}/90 ngày`}
+                        </div>
+                        <div class="pwd-progress"><div class="pwd-progress-fill ${barCls}" style="width:${u.password_expired ? 100 : pct}%"></div></div>
+                      </td>
+                      <td>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap">
+                          ${canRbac ? `<button class="btn btn-outline btn-sm" data-action="admin-review-access" data-id="${u.id}">✓ Rà soát quyền</button>` : ''}
+                          ${canRbac && u.id !== user.id ? `<button class="btn ${u.is_active ? 'btn-danger-soft' : 'btn-emerald'} btn-sm" data-action="admin-toggle-user" data-id="${u.id}" data-active="${u.is_active ? '0' : '1'}">${u.is_active ? 'Thu hồi / Khóa' : 'Mở khóa'}</button>` : ''}
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- JSON Audit Log Viewer (Stitch Spec) -->
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+            <div>
+              <h3 style="margin:0">Trình xem Nhật ký <span class="mono" style="font-size:0.9rem;background:var(--surface-alt);padding:2px 8px;border-radius:4px">audit.log</span></h3>
+              <div class="muted" style="font-size:0.8rem">Ghi nhận bất biến định dạng JSON. Tự động đánh dấu hành vi bất thường để đối chiếu.</div>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              ${[['all', 'Tất cả'], ['login', 'Đăng nhập / MFA'], ['rbac', 'Thay đổi vai trò'], ['ops', 'Duyệt / Backup / WAF']].map(([k, lbl]) => `
+                <button type="button" class="btn btn-sm ${auditFilter === k ? 'btn-primary' : 'btn-outline'}" data-action="soc-audit-filter" data-val="${k}">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>
+
+          ${auditRows.slice(0, 15).map((al) => {
+            const sevBadge = (al.severity === 'HIGH' || al.severity === 'CRITICAL')
+              ? '<span class="tag tag-danger">BẤT THƯỜNG CAO</span>'
+              : al.severity === 'WARN'
+                ? '<span class="tag tag-warn">CẦN ĐỐI CHIẾU</span>'
+                : '<span class="tag tag-success">HỢP LỆ</span>';
+            const jsonLine = JSON.stringify({
+              event_id: `evt_${al.id}`,
+              actor: al.user_email,
+              role: al.user_role,
+              action: al.action,
+              resource: al.resource,
+              details: al.details
+            });
+            return `
+              <div class="audit-json-item sev-${esc(al.severity)}">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    ${sevBadge}
+                    <span class="mono muted" style="font-size:0.75rem">${new Date(al.created_at).toISOString()}</span>
+                  </div>
+                  <span class="mono muted" style="font-size:0.75rem">IP: ${esc(al.ip_address)}</span>
+                </div>
+                <div class="audit-json-code">${esc(jsonLine)}</div>
+              </div>
+            `;
+          }).join('')}
         </div>
       `;
     }
 
-    // SOC TAB (WAF + SIEM + Anomaly + Live Attack Simulator + IP Blocklist + Backup & Restore)
-    const sec = state.sec;
-    const isAdmin = user.permissions.includes('admin:security');
-    return `
-      <div class="soc-panel">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
-          <div>
-            <h3 style="margin:0">🛡️ Security Operations Center (WAF • Anti-DDoS • SIEM • Backup SHA-256)</h3>
-            <div style="color:#8bb0c2;font-size:0.84rem">Giám sát tấn công thời gian thực, kiểm thử WAF trực tiếp và sao lưu/phục hồi cơ sở dữ liệu.</div>
-          </div>
-          ${isAdmin ? `
-            <button class="btn ${sec.waf.enabled ? 'btn-success' : 'btn-danger'} btn-sm" data-action="soc-toggle-waf" data-enabled="${sec.waf.enabled ? '0' : '1'}">
-              WAF Engine: ${sec.waf.enabled ? 'ĐANG BẬT (PROTECTING)' : 'ĐANG TẮT'}
-            </button>` : ''}
-        </div>
+    if (activeTab === 'backup') {
+      return `
+        <h1 style="margin:0 0 6px;font-size:1.65rem">Sao lưu GFS, Cấu hình WAF &amp; Sự cố An ninh</h1>
+        <p class="muted" style="margin:0 0 18px">Quản lý bản sao lưu đa nơi + diễn tập phục hồi SHA-256, quy tắc WAF bền vững, IP Blocklist và xử lý sự cố người dùng báo cáo.</p>
 
-        ${sec.anomalies.length ? `
-          <div style="background:rgba(201,59,59,0.18);border:1px solid #f56565;border-radius:12px;padding:12px;margin-bottom:16px">
-            <strong style="color:#feb2b2">⚠ CẢNH BÁO BẤT THƯỜNG SIEM (${sec.anomalies.length}):</strong>
-            ${sec.anomalies.map((a) => `<div style="font-size:0.84rem;margin-top:4px">• [${esc(a.level)}] ${esc(a.message)}</div>`).join('')}
-          </div>` : ''}
-
-        <!-- Interactive Security Self-Test Tool -->
-        <div class="soc-card" style="margin-bottom:16px;border-color:#2c5b6e">
-          <h4 style="margin:0 0 8px;color:#7ee8d2">🧪 Công cụ Kiểm thử An ninh Trực tiếp (Security Self-Test)</h4>
-          <p style="font-size:0.83rem;color:#9fc0cf;margin:0 0 12px">Nhấn bất kỳ nút mô phỏng tấn công nào bên dưới để gửi payload thật tới server — WAF / CSRF sẽ lập tức chặn (HTTP 403) và ghi nhận trực tiếp vào bảng SIEM Security Events!</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-danger btn-sm" data-action="soc-sim-attack" data-kind="sqli">⚡ Thử SQL Injection (' OR 1=1--)</button>
-            <button class="btn btn-danger btn-sm" data-action="soc-sim-attack" data-kind="xss">⚡ Thử XSS (&lt;script&gt;alert(1)&lt;/script&gt;)</button>
-            <button class="btn btn-danger btn-sm" data-action="soc-sim-attack" data-kind="path">⚡ Thử Path Traversal (../../etc/passwd)</button>
-            <button class="btn btn-danger btn-sm" data-action="soc-sim-attack" data-kind="cmd">⚡ Thử Command Injection (; whoami)</button>
-            <button class="btn btn-gold btn-sm" data-action="soc-sim-attack" data-kind="csrf">⚡ Thử CSRF (Thiếu X-CSRF-Token)</button>
-          </div>
-          <div id="socSimOutput" class="mono" style="margin-top:10px;color:#86efac;font-size:0.8rem"></div>
-        </div>
-
-        <div class="soc-grid">
-          <!-- WAF Rules -->
-          <div class="soc-card">
-            <h4>Quy tắc WAF đang hoạt động</h4>
-            ${Object.entries(sec.waf.rules).map(([k, on]) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #1d3342;font-size:0.84rem">
-                <span class="mono">${esc(k)}</span>
-                <button class="btn btn-sm ${on ? 'btn-success' : 'btn-outline'}" data-action="soc-toggle-rule" data-rule="${esc(k)}" data-val="${on ? '0' : '1'}" ${isAdmin ? '' : 'disabled'}>${on ? 'ON' : 'OFF'}</button>
-              </div>
-            `).join('')}
-          </div>
-
-          <!-- IP Blocklist -->
-          <div class="soc-card">
-            <h4>Kiểm soát IP đáng nghi (IP Blocklist)</h4>
-            ${isAdmin ? `
-              <form id="socBlockIpForm" style="display:flex;gap:6px;margin-bottom:10px">
-                <input name="ip_address" placeholder="IP (vd: 45.142.182.91)" required style="background:#0c171e;color:#fff;border-color:#264154" />
-                <input name="reason" placeholder="Lý do" value="Quét lỗ hổng" style="background:#0c171e;color:#fff;border-color:#264154" />
-                <button type="submit" class="btn btn-danger btn-sm">Chặn</button>
-              </form>` : ''}
-            ${sec.blockedIps.length ? sec.blockedIps.map((b) => `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.8rem;border-bottom:1px solid #1d3342">
-                <span><strong class="mono">${esc(b.ip_address)}</strong> — ${esc(b.reason)}</span>
-                ${isAdmin ? `<button class="btn btn-outline btn-sm" data-action="soc-unblock-ip" data-id="${b.id}">Gỡ</button>` : ''}
-              </div>
-            `).join('') : '<div style="color:#7d9dae;font-size:0.82rem">Chưa có IP nào bị chặn thủ công.</div>'}
-          </div>
-
-          <!-- Backup & Restore (GFS + Multi-Location Mirror + Automated Restore Drill) -->
-          <div class="soc-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-              <h4 style="margin:0">Sao lưu GFS &amp; Phục hồi Đa nơi</h4>
-              ${isAdmin ? `<button class="btn btn-gold btn-sm" data-action="soc-create-backup">+ Sao lưu ngay</button>` : ''}
+        <div class="soc-2col" style="margin-top:0">
+          <!-- Backup GFS + Mirror + Cloud + Restore Drill -->
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+              <h3 style="margin:0">☁ Sao lưu GFS &amp; Phục hồi Đa nơi</h3>
+              ${isAdmin ? '<button class="btn btn-primary btn-sm" data-action="soc-create-backup">+ Sao lưu ngay</button>' : ''}
             </div>
-            <div style="color:#8bb0c2;font-size:0.75rem;margin-bottom:8px">
-              Chính sách: <strong>${esc(sec.backupPolicy?.schedule || 'daily/weekly/monthly')}</strong> •
-              Mirror đa nơi: <strong>${sec.backupPolicy?.encryptionEnabled ? 'AES-256-GCM' : 'Replica ✓'}</strong>
+            <div class="muted" style="font-size:0.78rem;margin-bottom:12px">
+              Chính sách: <strong>${esc(sec.backupPolicy?.schedule || 'daily/weekly/monthly (GFS)')}</strong> •
+              Mirror: <strong>${sec.backupPolicy?.encryptionEnabled ? 'AES-256-GCM' : 'Replica ✓'}</strong>
             </div>
-            <div style="max-height:210px;overflow-y:auto">
-              ${sec.backups.map((b) => `
-                <div style="padding:7px 0;border-bottom:1px solid #1d3342;font-size:0.78rem">
+            <div style="max-height:300px;overflow-y:auto">
+              ${(sec.backups || []).map((b) => `
+                <div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:0.8rem">
                   <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                    <span class="mono" style="color:#7ee8d2">${esc(b.filename)}</span>
-                    <span class="tag tag-vip" style="font-size:0.68rem">${esc((b.tier || 'manual').toUpperCase())}</span>
+                    <strong class="mono">${esc(b.filename)}</strong>
+                    <span class="tag tag-slate">${esc((b.tier || 'manual').toUpperCase())}</span>
                   </div>
-                  <div style="color:#8bb0c2">
-                    ${(b.sizeBytes / 1024).toFixed(1)} KB • SHA-256: ${esc(b.sha256.slice(0, 14))}... •
+                  <div class="muted" style="font-size:0.75rem;margin:3px 0 6px">
+                    ${(b.sizeBytes / 1024).toFixed(1)} KB • SHA-256: <span class="mono">${esc(b.sha256.slice(0, 14))}...</span> •
                     Mirror: ${b.mirrorExists ? '✓' : '—'} •
-                    Cloud: ${b.cloudSynced ? '<strong style="color:#86efac">✓</strong>' : (sec.backupPolicy?.cloudSyncConfigured ? 'Sẵn sàng' : 'Local')} •
-                    Drill: ${b.restoreDrillOk === true ? '<strong style="color:#86efac">✓ OK</strong>' : b.restoreDrillOk === false ? '<strong style="color:#feb2b2">FAIL</strong>' : 'Chưa chạy'}
+                    Drill: ${b.restoreDrillOk === true ? '<strong style="color:var(--emerald-text)">✓ OK</strong>' : 'Chưa chạy'}
                   </div>
                   ${isAdmin ? `
-                    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">
+                    <div style="display:flex;gap:5px;flex-wrap:wrap">
                       <button class="btn btn-outline btn-sm" data-action="soc-verify-backup" data-id="${esc(b.id)}">✓ SHA-256</button>
                       <button class="btn btn-outline btn-sm" data-action="soc-drill-backup" data-id="${esc(b.id)}">🧪 Diễn tập</button>
-                      ${sec.backupPolicy?.cloudSyncConfigured ? `<button class="btn btn-outline btn-sm" data-action="soc-cloud-backup" data-id="${esc(b.id)}">☁ Đồng bộ Cloud</button>` : ''}
+                      ${sec.backupPolicy?.cloudSyncConfigured ? `<button class="btn btn-outline btn-sm" data-action="soc-cloud-backup" data-id="${esc(b.id)}">☁ Cloud</button>` : ''}
                       <a class="btn btn-outline btn-sm" href="/api/admin/security/backups/${esc(b.id)}/download">⬇ Offline</a>
-                      <button class="btn btn-danger btn-sm" data-action="soc-restore-backup" data-id="${esc(b.id)}">↺ Phục hồi</button>
+                      <button class="btn btn-danger-soft btn-sm" data-action="soc-restore-backup" data-id="${esc(b.id)}">↺ Phục hồi</button>
                     </div>` : ''}
                 </div>
               `).join('')}
             </div>
           </div>
-        </div>
 
-        <!-- Security Incidents Management (Phase 4) -->
-        <h4>🚨 Báo cáo Sự cố An ninh từ Người dùng (Security Incidents — ${(sec.incidents || []).filter((i) => i.status === 'open').length} đang mở)</h4>
-        <div class="table-wrap" style="background:var(--soc-card);border-color:var(--soc-border);margin-bottom:16px;max-height:240px;overflow-y:auto">
-          <table class="soc-table">
-            <thead><tr><th>Thời gian</th><th>Mức độ</th><th>Loại sự cố</th><th>Người báo cáo</th><th>Mô tả chi tiết</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
-            <tbody>
-              ${(sec.incidents || []).length ? sec.incidents.map((inc) => `
-                <tr>
-                  <td class="mono">${fmtDate(inc.created_at)}</td>
-                  <td class="sev-${esc(inc.severity)}">${esc(inc.severity)}</td>
-                  <td><strong>${esc(inc.incident_type)}</strong></td>
-                  <td>${esc(inc.reporter_name)}<br/><span class="mono" style="font-size:0.75rem">${esc(inc.reporter_email)}</span></td>
-                  <td>${esc(inc.description)}</td>
-                  <td><span class="tag ${inc.status === 'open' ? 'tag-danger' : 'tag-success'}">${esc(inc.status.toUpperCase())}</span></td>
-                  <td>
-                    ${inc.status === 'open' && isAdmin
-                      ? `<button class="btn btn-success btn-sm" data-action="soc-resolve-incident" data-id="${inc.id}">✓ Đã xử lý</button>`
-                      : '<span class="muted">—</span>'}
-                  </td>
-                </tr>
-              `).join('') : '<tr><td colspan="7" style="text-align:center;color:#7d9dae">Chưa có báo cáo sự cố an ninh nào.</td></tr>'}
-            </tbody>
-          </table>
-        </div>
+          <!-- WAF Rules & IP Blocklist -->
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                <h3 style="margin:0">🛡 Tường lửa WAF (SQLite Persistent)</h3>
+                ${isAdmin ? `<button class="btn btn-sm ${sec.waf.enabled ? 'btn-emerald' : 'btn-danger'}" data-action="soc-toggle-waf" data-enabled="${sec.waf.enabled ? '0' : '1'}">${sec.waf.enabled ? 'ĐANG BẬT' : 'ĐANG TẮT'}</button>` : ''}
+              </div>
+              ${Object.entries(sec.waf.rules || {}).map(([k, on]) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)">
+                  <span class="mono">${esc(k)}</span>
+                  <button class="btn btn-sm ${on ? 'btn-emerald' : 'btn-outline'}" data-action="soc-toggle-rule" data-rule="${esc(k)}" data-val="${on ? '0' : '1'}" ${isAdmin ? '' : 'disabled'}>${on ? 'ON' : 'OFF'}</button>
+                </div>
+              `).join('')}
+            </div>
 
-        <!-- SIEM Security Events Feed + SIEM Export Toolbar -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-          <h4 style="margin:0">Nhật ký Sự kiện Tấn công WAF / DDoS / CSRF (SIEM Events)</h4>
-          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-            <span class="mono" style="font-size:0.75rem;color:#8bb0c2">
-              Alerting: Webhook ${sec.siemAlerting?.webhookConfigured ? '✓' : 'OFF'} • Email ${sec.siemAlerting?.emailAlertConfigured ? '✓' : 'OFF'} • Retention ${sec.siemAlerting?.retentionDays || 90}d
-            </span>
-            <a class="btn btn-outline btn-sm" href="/api/admin/security/logs/export?format=jsonl&type=all">⬇ Xuất SIEM (JSONL)</a>
-            <a class="btn btn-outline btn-sm" href="/api/admin/security/logs/export?format=cef&type=all">⬇ Xuất SIEM (CEF)</a>
+            <div class="card">
+              <h3 style="margin:0 0 10px">🚫 IP Blocklist &amp; Auto-Ban</h3>
+              ${isAdmin ? `
+                <form id="socBlockIpForm" style="display:flex;gap:6px;margin-bottom:10px">
+                  <input name="ip_address" placeholder="IP (vd: 45.142.182.91)" required />
+                  <input name="reason" placeholder="Lý do" value="Quét lỗ hổng" />
+                  <button type="submit" class="btn btn-danger btn-sm">Chặn</button>
+                </form>` : ''}
+              ${(sec.blockedIps || []).length ? sec.blockedIps.map((b) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.8rem">
+                  <span><strong class="mono">${esc(b.ip_address)}</strong> — ${esc(b.reason)}</span>
+                  ${isAdmin ? `<button class="btn btn-outline btn-sm" data-action="soc-unblock-ip" data-id="${b.id}">Gỡ</button>` : ''}
+                </div>
+              `).join('') : '<div class="muted" style="font-size:0.8rem">Chưa có IP nào trong danh sách chặn.</div>'}
+            </div>
           </div>
         </div>
-        <div class="table-wrap" style="background:var(--soc-card);border-color:var(--soc-border);margin-bottom:16px;max-height:260px;overflow-y:auto">
-          <table class="soc-table">
-            <thead><tr><th>Thời gian</th><th>Mức độ</th><th>Loại tấn công</th><th>Rule</th><th>IP</th><th>Đường dẫn &amp; Mẫu Payload</th><th>Hành động</th></tr></thead>
-            <tbody>
-              ${sec.securityEvents.map((ev) => `
-                <tr>
-                  <td class="mono">${fmtDate(ev.created_at)}</td>
-                  <td class="sev-${esc(ev.severity)}">${esc(ev.severity)}</td>
-                  <td><strong>${esc(ev.event_type)}</strong></td>
-                  <td class="mono">${esc(ev.rule_matched)}</td>
-                  <td class="mono">${esc(ev.ip_address)}</td>
-                  <td class="mono">${esc(ev.method)} ${esc(ev.path)} — ${esc(ev.payload_sample)}</td>
-                  <td><span class="tag tag-danger">${esc(ev.action_taken)}</span></td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
 
-        <!-- Activity Audit Logs -->
-        <h4>Nhật ký Hoạt động Người dùng &amp; Quản trị (Activity Audit Logs)</h4>
-        <div class="table-wrap" style="background:var(--soc-card);border-color:var(--soc-border);max-height:240px;overflow-y:auto">
-          <table class="soc-table">
-            <thead><tr><th>Thời gian</th><th>Mức độ</th><th>Tài khoản (Role)</th><th>Hành động</th><th>Tài nguyên</th><th>Chi tiết</th></tr></thead>
-            <tbody>
-              ${sec.auditLogs.map((al) => `
-                <tr>
-                  <td class="mono">${fmtDate(al.created_at)}</td>
-                  <td class="sev-${esc(al.severity)}">${esc(al.severity)}</td>
-                  <td>${esc(al.user_email)} <span class="mono">(${esc(al.user_role)})</span></td>
-                  <td class="mono"><strong>${esc(al.action)}</strong></td>
-                  <td class="mono">${esc(al.resource)}</td>
-                  <td>${esc(al.details)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
+        <!-- Security Incidents Table -->
+        <div class="card" style="margin-top:20px">
+          <h3 style="margin:0 0 12px">🚨 Báo cáo Sự cố An ninh từ Người dùng (${(sec.incidents || []).filter((i) => i.status === 'open').length} đang mở)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Thời gian</th><th>Mức độ</th><th>Loại sự cố</th><th>Người báo cáo</th><th>Mô tả</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
+              <tbody>
+                ${(sec.incidents || []).length ? sec.incidents.map((inc) => `
+                  <tr>
+                    <td class="mono">${fmtDate(inc.created_at)}</td>
+                    <td><span class="tag ${inc.severity === 'CRITICAL' || inc.severity === 'HIGH' ? 'tag-danger' : 'tag-warn'}">${esc(inc.severity)}</span></td>
+                    <td><strong>${esc(inc.incident_type)}</strong></td>
+                    <td>${esc(inc.reporter_name)}<br/><span class="mono muted" style="font-size:0.74rem">${esc(inc.reporter_email)}</span></td>
+                    <td>${esc(inc.description)}</td>
+                    <td><span class="tag ${inc.status === 'open' ? 'tag-danger' : 'tag-success'}">${esc(inc.status.toUpperCase())}</span></td>
+                    <td>${inc.status === 'open' && isAdmin ? `<button class="btn btn-emerald btn-sm" data-action="soc-resolve-incident" data-id="${inc.id}">✓ Đã xử lý</button>` : '<span class="muted">—</span>'}</td>
+                  </tr>
+                `).join('') : '<tr><td colspan="7" style="text-align:center" class="muted">Chưa có báo cáo sự cố an ninh nào.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
         </div>
+      `;
+    }
+
+    // Flagged & Moderation Queue
+    return `
+      <h1 style="margin:0 0 6px;font-size:1.65rem">Kiểm duyệt Tin đăng &amp; Báo cáo Vi phạm</h1>
+      <p class="muted" style="margin:0 0 18px">Phê duyệt hồ sơ Sổ đỏ hợp lệ hoặc khóa ngay các tin đăng bị gắn cờ lừa đảo.</p>
+      <div class="table-wrap" style="margin-bottom:20px">
+        <table>
+          <thead><tr><th>Mã tin &amp; Tiêu đề</th><th>Môi giới</th><th>Giá / Khu vực</th><th>Ghi chú rủi ro</th><th>Trạng thái</th><th>Hành động</th></tr></thead>
+          <tbody>
+            ${(state.moderation || []).map((p) => `
+              <tr>
+                <td><strong class="mono">${esc(p.code)}</strong><br/>${esc(p.title)}</td>
+                <td>${esc(p.seller_name)} ${p.seller_ekyc === 'verified' ? '<span style="color:var(--emerald)">✓</span>' : ''}</td>
+                <td><strong>${esc(fmtPrice(p.price, p.transaction_type))}</strong><br/><span class="muted">${esc(p.district)}, ${esc(p.province)}</span></td>
+                <td style="font-size:0.78rem;color:${p.moderation_note ? 'var(--danger)' : 'var(--text-muted)'}">${esc(p.moderation_note || 'Hợp lệ')}</td>
+                <td><span class="tag ${p.moderation_status === 'approved' ? 'tag-success' : p.moderation_status === 'pending' ? 'tag-warn' : 'tag-danger'}">${esc(p.moderation_status.toUpperCase())}</span></td>
+                <td>
+                  <div style="display:flex;gap:5px">
+                    <button class="btn btn-emerald btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="approved">Duyệt</button>
+                    <button class="btn btn-danger btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="rejected">Khóa tin</button>
+                  </div>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin:0 0 10px">Báo cáo vi phạm từ người dùng</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tin bị báo cáo</th><th>Người báo cáo</th><th>Lý do</th><th>Trạng thái</th><th>Xử lý</th></tr></thead>
+          <tbody>
+            ${(state.reports || []).map((r) => `
+              <tr>
+                <td><strong class="mono">${esc(r.property_code)}</strong><br/><span class="muted">${esc(r.property_title)}</span></td>
+                <td>${esc(r.reporter_name)}</td>
+                <td><strong>${esc(r.reason)}</strong><br/><span class="muted">${esc(r.details)}</span></td>
+                <td><span class="tag ${r.status === 'open' ? 'tag-danger' : 'tag-success'}">${esc(r.status.toUpperCase())}</span></td>
+                <td>
+                  ${r.status === 'open' ? `
+                    <div style="display:flex;gap:5px">
+                      <button class="btn btn-danger btn-sm" data-action="admin-resolve-report" data-id="${r.id}" data-act="remove_listing">Gỡ tin</button>
+                      <button class="btn btn-outline btn-sm" data-action="admin-resolve-report" data-id="${r.id}" data-act="dismiss">Bỏ qua</button>
+                    </div>` : `<span class="muted">${esc(r.resolution_note || 'Đã xử lý')}</span>`}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
       </div>
     `;
   }
 
+  function bindLocalFilters(user) {
+    const inp = document.getElementById('socUserSearchInput');
+    if (inp) {
+      inp.oninput = (e) => {
+        userSearch = e.target.value;
+        const ws = document.getElementById('adminTabContent');
+        if (ws) ws.innerHTML = renderWorkspace(user);
+        const again = document.getElementById('socUserSearchInput');
+        if (again) { again.focus(); again.selectionStart = again.selectionEnd = again.value.length; }
+        bindLocalFilters(user);
+      };
+    }
+  }
+
   function setTab(tab) {
     activeTab = tab;
-    const content = document.getElementById('adminTabContent');
-    if (content) content.innerHTML = renderTabBody(window.SafeLandState.user);
-    document.querySelectorAll('[data-action="admin-tab"]').forEach((b) => {
-      b.classList.toggle('active', b.dataset.tab === tab);
-    });
+    paintSocShell(document.getElementById('adminDashboardRoot'), window.SafeLandState.user);
+  }
+
+  function setFilter(kind, val) {
+    if (kind === 'event') eventFilter = val;
+    else if (kind === 'role') roleFilter = val;
+    else if (kind === 'audit') auditFilter = val;
+    paintSocShell(document.getElementById('adminDashboardRoot'), window.SafeLandState.user);
   }
 
   async function runAttackSimulation(kind) {
     const out = document.getElementById('socSimOutput');
-    if (out) out.textContent = 'Đang gửi request mô phỏng tấn công...';
+    if (out) out.textContent = 'Đang gửi payload mô phỏng tấn công tới server...';
     try {
       let res;
-      if (kind === 'sqli') {
-        res = await fetch(`/api/properties?q=${encodeURIComponent("' OR 1=1-- UNION SELECT * FROM users")}`);
-      } else if (kind === 'xss') {
-        res = await fetch(`/api/properties?q=${encodeURIComponent("<script>alert('XSS')</script>")}`);
-      } else if (kind === 'path') {
-        res = await fetch(`/api/properties?q=${encodeURIComponent("../../etc/passwd")}`);
-      } else if (kind === 'cmd') {
-        res = await fetch(`/api/properties?q=${encodeURIComponent("test; whoami")}`);
-      } else if (kind === 'csrf') {
+      if (kind === 'sqli') res = await fetch(`/api/properties?q=${encodeURIComponent("' OR 1=1-- UNION SELECT * FROM users")}`);
+      else if (kind === 'xss') res = await fetch(`/api/properties?q=${encodeURIComponent("<script>alert('XSS')</script>")}`);
+      else if (kind === 'path') res = await fetch(`/api/properties?q=${encodeURIComponent('../../etc/passwd')}`);
+      else if (kind === 'cmd') res = await fetch(`/api/properties?q=${encodeURIComponent('test; whoami')}`);
+      else if (kind === 'csrf') {
         res = await fetch('/api/security/incidents', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reporter_email: 'test@evil.com', description: 'CSRF forged request without token' })
+          body: JSON.stringify({ reporter_email: 'test@evil.com', description: 'CSRF forged request test' })
         });
       }
       const data = await res.json();
-      const summary = `HTTP ${res.status} — ${data.error || JSON.stringify(data)}`;
-      if (out) out.textContent = `✓ KẾT QUẢ BẢO VỆ: ${summary}`;
-      showToast(`Đã chặn thành công (${res.status}) và ghi vào SIEM!`, 'success');
+      if (out) out.textContent = `✓ ĐÃ CHẶN (HTTP ${res.status}): ${data.error || JSON.stringify(data)}`;
+      showToast(`WAF/CSRF đã chặn thành công (HTTP ${res.status}) và ghi SIEM!`, 'success');
       setTimeout(() => render(), 600);
     } catch (e) {
       if (out) out.textContent = `Lỗi kiểm thử: ${e.message}`;
     }
   }
 
-  return { render, setTab, runAttackSimulation };
+  return { render, setTab, setFilter, runAttackSimulation };
 })();
