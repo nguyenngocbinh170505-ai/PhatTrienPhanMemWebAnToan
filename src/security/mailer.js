@@ -61,7 +61,7 @@ function httpsJsonRequest(urlString, { method = 'POST', headers = {}, body = nul
         const text = Buffer.concat(chunks).toString('utf8');
         let json = null;
         try { json = JSON.parse(text); } catch {}
-        resolve({ status: res.statusCode, text, json });
+        resolve({ status: res.statusCode, finalUrl: urlString, text, json });
       });
     });
 
@@ -76,7 +76,8 @@ function httpsJsonRequest(urlString, { method = 'POST', headers = {}, body = nul
 
 // Option 1 (HTTPS 443 - Free via Google Apps Script Web App using user's own Gmail)
 async function sendViaWebhook({ webhookUrl, secret, to, subject, html, otp }) {
-  const res = await httpsJsonRequest(webhookUrl.trim(), {
+  const cleanUrl = webhookUrl.trim();
+  const res = await httpsJsonRequest(cleanUrl, {
     method: 'POST',
     body: {
       secret: secret || '',
@@ -88,10 +89,21 @@ async function sendViaWebhook({ webhookUrl, secret, to, subject, html, otp }) {
     }
   });
   if (res.status >= 200 && res.status < 300) {
+    if (res.json && res.json.ok === true) {
+      return { sent: true, mode: 'https_webhook' };
+    }
     if (res.json && res.json.ok === false) {
       throw new Error(res.json.error || 'Webhook gửi email trả về lỗi.');
     }
-    return { sent: true, mode: 'https_webhook' };
+    const finalUrl = String(res.finalUrl || '');
+    const snippet = String(res.text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (finalUrl.includes('accounts.google.com') || /ServiceLogin|Sign in/i.test(snippet)) {
+      throw new Error('Google Apps Script đang yêu cầu đăng nhập — hãy vào Deploy -> Manage deployments đặt "Người có quyền truy cập = Bất kỳ ai (Anyone)" và chắc chắn dán đúng link kết thúc bằng /exec.');
+    }
+    if (/Script function not found:\s*doPost/i.test(snippet)) {
+      throw new Error('Google Apps Script chưa có hàm doPost — hãy bấm Ctrl+S lưu code rồi bấm Triển khai -> Tùy chọn triển khai mới và cập nhật lại MAIL_WEBHOOK_URL.');
+    }
+    throw new Error(`Webhook không trả về xác nhận JSON hợp lệ (${snippet.slice(0, 140) || 'empty response'}).`);
   }
   throw new Error(`HTTPS Mail Webhook lỗi HTTP ${res.status}: ${(res.text || '').slice(0, 140)}`);
 }
