@@ -189,20 +189,14 @@
   transition: transform 300ms var(--ease-out);
 }
 
-/* Live pulsing seal beacon on Navbar CTA */
-@keyframes uiBeaconPulse {
-  0% { box-shadow: 0 0 0 0 rgba(235, 64, 70, 0.7); }
-  70% { box-shadow: 0 0 0 7px rgba(235, 64, 70, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(235, 64, 70, 0); }
-}
-
+/* Static architectural oxblood seal dot on Navbar CTA (scales only on hover) */
 .btn-seal-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #F0484E;
   flex-shrink: 0;
-  animation: uiBeaconPulse 2.4s ease-out infinite;
+  transition: transform 200ms var(--ease-out), background-color 180ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -608,7 +602,6 @@
     transition: opacity 150ms ease;
     transform: none !important;
   }
-  .btn-seal-dot,
   #btnOpenSavedSearches:hover svg,
   .ui-loader {
     animation: none;
