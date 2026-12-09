@@ -14,6 +14,9 @@ const { generateTOTP } = require('../src/security/totp');
 const { getDb } = require('../src/db/database');
 const { WAF_CONFIG, loadWafConfigFromDb } = require('../src/security/waf');
 const { dispatchSecurityAlert } = require('../src/security/siem');
+const { isValidSafeUrl } = require('../src/security/validator');
+const { createBackup, decryptBackupAes256Gcm, syncBackupToCloud, BACKUP_DIR } = require('../src/security/backup');
+const { runPhase1Audit } = require('./check-updates');
 
 function request({ protocol = 'http', port = 3199, method = 'GET', path = '/', headers = {}, body = null }) {
   return new Promise((resolve, reject) => {
@@ -773,6 +776,99 @@ async function runTests() {
     assert.ok(apache.includes('RequestReadTimeout') && apache.includes('LimitRequestBody'));
     const ci = fs.readFileSync(path.join(rootDir, '.github', 'workflows', 'security-audit.yml'), 'utf8');
     assert.ok(ci.includes('schedule:') && ci.includes('cron:') && ci.includes('npm run test:security'));
+  });
+
+  await check('28. Phase 1.1 & 1.2: Strict CSP Level 3, WAF images XSS check & Zero Mixed Content', async () => {
+    const res = await request({ path: '/api/auth/me' });
+    const csp = res.headers['content-security-policy'] || '';
+    assert.ok(csp.includes("script-src-attr 'none'"));
+    assert.ok(csp.includes("style-src-elem 'self' https://fonts.googleapis.com https://unpkg.com"));
+    assert.ok(!csp.includes("style-src-elem 'self' 'unsafe-inline'"));
+
+    // WAF must catch javascript: XSS smuggled inside images/cover_image body fields
+    const xssImg = await request({
+      method: 'POST',
+      path: '/api/agent/listings',
+      headers: { Cookie: cookieHeader(jar), 'X-CSRF-Token': csrf },
+      body: { title: 'Test XSS image payload', images: ['javascript:alert(1)'] }
+    });
+    assert.equal(xssImg.status, 403);
+    assert.equal(xssImg.json.waf_blocked, true);
+
+    // Mixed content & dangerous protocol validator
+    assert.equal(isValidSafeUrl('http://insecure.example.com/img.png'), false);
+    assert.equal(isValidSafeUrl('javascript:alert(1)'), false);
+    assert.equal(isValidSafeUrl('https://cdn.example.com/photo.jpg'), true);
+    assert.equal(isValidSafeUrl('/images/properties/duplex-hotay.jpg'), true);
+  });
+
+  await check('29. Phase 1.3: Automated Update, Zero-Dependency, SRI & Mixed-Content Audit (npm run audit:deps)', async () => {
+    const report = runPhase1Audit();
+    assert.equal(report.ok, true);
+    assert.equal(report.checks.nodeEngineCompliant, true);
+    assert.equal(report.checks.zeroExternalDependencies, true);
+    assert.equal(report.checks.zeroInlineHtmlScripts, true);
+    assert.equal(report.checks.zeroInlineHtmlStyles, true);
+    assert.equal(report.checks.externalCdnSriVerified, true);
+    assert.equal(report.checks.zeroMixedContent, true);
+  });
+
+  await check('30. Phase 1.4: AES-256-GCM Backup Encrypt/Decrypt Round-Trip & Off-Site Cloud Sync', async () => {
+    const prevKey = process.env.BACKUP_ENCRYPTION_KEY;
+    const prevUrl = process.env.BACKUP_CLOUD_UPLOAD_URL;
+    const prevTok = process.env.BACKUP_CLOUD_AUTH_TOKEN;
+
+    let uploaded = null;
+    const cloudSrv = http.createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        uploaded = {
+          method: req.method,
+          url: req.url,
+          auth: req.headers.authorization,
+          sha256: req.headers['x-backup-sha256'],
+          encrypted: req.headers['x-backup-encrypted'],
+          size: Buffer.concat(chunks).length
+        };
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{"stored":true}');
+      });
+    });
+    await new Promise((resolve) => cloudSrv.listen(0, '127.0.0.1', resolve));
+    const port = cloudSrv.address().port;
+
+    process.env.BACKUP_ENCRYPTION_KEY = 'TestSuperSecretBackupKey@2026!';
+    process.env.BACKUP_CLOUD_UPLOAD_URL = `http://127.0.0.1:${port}/bucket`;
+    process.env.BACKUP_CLOUD_AUTH_TOKEN = 'cloud-bearer-token-2026';
+
+    const tmpDec = path.join(BACKUP_DIR, `.test-dec-${Date.now()}.db`);
+    try {
+      const entry = createBackup('daily');
+      assert.equal(entry.encryptedMirror, true);
+      assert.ok(entry.mirrorFilename.endsWith('.enc'));
+
+      // Verify AES-256-GCM decryption recovers exact SHA-256 of original backup
+      const encPath = path.join(BACKUP_DIR, 'replica', entry.mirrorFilename);
+      const decSha = decryptBackupAes256Gcm(encPath, tmpDec, process.env.BACKUP_ENCRYPTION_KEY);
+      assert.equal(decSha, entry.sha256);
+
+      // Verify explicit off-site Cloud Sync via HTTP PUT with Bearer auth + SHA-256 header
+      const syncRes = await syncBackupToCloud(entry.id, null, '127.0.0.1');
+      assert.equal(syncRes.ok, true);
+      assert.equal(syncRes.encrypted, true);
+      assert.equal(uploaded?.method, 'PUT');
+      assert.equal(uploaded?.auth, 'Bearer cloud-bearer-token-2026');
+      assert.equal(uploaded?.encrypted, 'aes-256-gcm');
+      assert.equal(uploaded?.sha256, entry.mirrorSha256);
+      assert.ok(uploaded.size > 1000);
+    } finally {
+      cloudSrv.close();
+      try { if (fs.existsSync(tmpDec)) fs.unlinkSync(tmpDec); } catch (_) {}
+      if (prevKey === undefined) delete process.env.BACKUP_ENCRYPTION_KEY; else process.env.BACKUP_ENCRYPTION_KEY = prevKey;
+      if (prevUrl === undefined) delete process.env.BACKUP_CLOUD_UPLOAD_URL; else process.env.BACKUP_CLOUD_UPLOAD_URL = prevUrl;
+      if (prevTok === undefined) delete process.env.BACKUP_CLOUD_AUTH_TOKEN; else process.env.BACKUP_CLOUD_AUTH_TOKEN = prevTok;
+    }
   });
 
   httpServer.close();

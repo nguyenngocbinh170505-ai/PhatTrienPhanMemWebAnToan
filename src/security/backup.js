@@ -93,6 +93,92 @@ function encryptBackupAes256Gcm(srcPath, destPath, keyMaterial) {
   return sha256File(destPath);
 }
 
+function decryptBackupAes256Gcm(encPath, destPath, keyMaterial) {
+  const raw = fs.readFileSync(encPath);
+  if (raw.length <= 28) throw new Error('Tệp sao lưu mã hóa không hợp lệ.');
+  const key = crypto.createHash('sha256').update(String(keyMaterial)).digest();
+  const iv = raw.subarray(0, 12);
+  const authTag = raw.subarray(12, 28);
+  const ciphertext = raw.subarray(28);
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  decipher.setAuthTag(authTag);
+  const plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  fs.writeFileSync(destPath, plaintext);
+  return sha256File(destPath);
+}
+
+async function syncBackupToCloud(backupId, actor = null, ip = '127.0.0.1') {
+  const uploadBase = process.env.BACKUP_CLOUD_UPLOAD_URL;
+  if (!uploadBase || !/^https?:\/\//i.test(uploadBase)) {
+    return { ok: false, configured: false, error: 'Chưa cấu hình BACKUP_CLOUD_UPLOAD_URL trong biến môi trường (.env).' };
+  }
+
+  const manifest = readManifest();
+  const entry = manifest.backups.find((b) => b.id === backupId);
+  if (!entry) return { ok: false, configured: true, error: 'Không tìm thấy bản sao lưu.' };
+
+  const secFp = path.join(getSecondaryBackupDir(), entry.mirrorFilename || entry.filename);
+  const uploadPath = fs.existsSync(secFp) ? secFp : path.join(BACKUP_DIR, entry.filename);
+  if (!fs.existsSync(uploadPath)) {
+    return { ok: false, configured: true, error: 'Tệp sao lưu không tồn tại trên ổ đĩa.' };
+  }
+
+  const uploadName = path.basename(uploadPath);
+  const targetUrl = uploadBase.includes('{filename}')
+    ? uploadBase.replace('{filename}', encodeURIComponent(uploadName))
+    : `${uploadBase.replace(/\/+$/, '')}/${encodeURIComponent(uploadName)}`;
+
+  const method = (process.env.BACKUP_CLOUD_UPLOAD_METHOD || 'PUT').toUpperCase();
+  const headers = {
+    'Content-Type': 'application/octet-stream',
+    'X-Backup-Filename': uploadName,
+    'X-Backup-Tier': entry.tier || 'manual',
+    'X-Backup-SHA256': entry.mirrorSha256 || entry.sha256,
+    'X-Backup-Encrypted': entry.encryptedMirror ? 'aes-256-gcm' : 'none'
+  };
+  if (process.env.BACKUP_CLOUD_AUTH_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.BACKUP_CLOUD_AUTH_TOKEN}`;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    const body = fs.readFileSync(uploadPath);
+    const resp = await fetch(targetUrl, { method, headers, body, signal: controller.signal });
+    clearTimeout(timer);
+
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+
+    entry.cloudSynced = true;
+    entry.cloudSyncedAt = Date.now();
+    entry.cloudUploadStatus = `ok_${resp.status}`;
+    writeManifest(manifest);
+
+    logAudit({
+      user: actor,
+      action: 'BACKUP_CLOUD_SYNCED',
+      resource: `/backups/${uploadName}`,
+      severity: 'INFO',
+      ip,
+      details: `Đồng bộ bản sao lưu lên Cloud Object Storage thành công (${method} HTTP ${resp.status}, encrypted=${entry.encryptedMirror})`
+    });
+
+    return { ok: true, configured: true, status: resp.status, filename: uploadName, encrypted: entry.encryptedMirror };
+  } catch (err) {
+    logAudit({
+      user: actor,
+      action: 'BACKUP_CLOUD_SYNC_FAILED',
+      resource: `/backups/${uploadName}`,
+      severity: 'HIGH',
+      ip,
+      details: `Lỗi đồng bộ Cloud Backup: ${err.message}`
+    });
+    return { ok: false, configured: true, error: `Đồng bộ Cloud thất bại: ${err.message}` };
+  }
+}
+
 function enforceGfsRetention(manifest) {
   const secDir = getSecondaryBackupDir();
   const kept = [];
@@ -161,6 +247,8 @@ function createBackup(trigger = 'manual', actor = null, ip = '127.0.0.1') {
       'Offline Download Ready (SHA-256)'
     ],
     verified: true,
+    cloudSynced: false,
+    cloudSyncedAt: null,
     restoreDrillOk: null,
     lastRestoreDrillAt: null,
     createdAt: Date.now()
@@ -170,6 +258,11 @@ function createBackup(trigger = 'manual', actor = null, ip = '127.0.0.1') {
   manifest.backups.unshift(entry);
   enforceGfsRetention(manifest);
   writeManifest(manifest);
+
+  // Asynchronous off-site cloud sync when BACKUP_CLOUD_UPLOAD_URL is configured
+  if (process.env.BACKUP_CLOUD_UPLOAD_URL) {
+    syncBackupToCloud(entry.id, actor, ip).catch(() => {});
+  }
 
   logAudit({
     user: actor,
@@ -211,6 +304,7 @@ function getBackupPolicySummary() {
     tierCounts,
     secondaryMirrorDir: getSecondaryBackupDir(),
     encryptionEnabled: Boolean(process.env.BACKUP_ENCRYPTION_KEY),
+    cloudSyncConfigured: Boolean(process.env.BACKUP_CLOUD_UPLOAD_URL),
     totalBackups: list.length
   };
 }
@@ -381,6 +475,9 @@ module.exports = {
   runRestoreDrill,
   restoreBackup,
   getBackupFilePath,
+  encryptBackupAes256Gcm,
+  decryptBackupAes256Gcm,
+  syncBackupToCloud,
   startBackupScheduler,
   GFS_RETENTION,
   BACKUP_DIR

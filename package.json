@@ -8,6 +8,7 @@
     "start:https": "FORCE_HTTPS=true node --no-warnings server.js",
     "cert:gen": "node scripts/generate-cert.js",
     "backup": "node --no-warnings -e \"require('./src/db/database').initDatabase(); const b = require('./src/security/backup'); console.log(b.createBackup('cli-manual'));\"",
+    "audit:deps": "node --no-warnings scripts/check-updates.js",
     "test:security": "node --no-warnings scripts/security-test.js"
   },
   "engines": {

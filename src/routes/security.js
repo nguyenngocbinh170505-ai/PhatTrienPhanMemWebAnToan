@@ -7,7 +7,7 @@ const { requirePermission } = require('../security/auth');
 const { WAF_CONFIG, RULES, loadWafConfigFromDb, saveWafConfigToDb } = require('../security/waf');
 const { getRateLimitStats } = require('../security/rateLimit');
 const { detectAnomalies, logAudit, dispatchSecurityAlert, getSiemAlertingStatus, exportLogs, pruneOldLogs } = require('../security/siem');
-const { createBackup, listBackups, getBackupPolicySummary, verifyBackupIntegrity, runRestoreDrill, restoreBackup, getBackupFilePath } = require('../security/backup');
+const { createBackup, listBackups, getBackupPolicySummary, verifyBackupIntegrity, runRestoreDrill, restoreBackup, getBackupFilePath, syncBackupToCloud } = require('../security/backup');
 const { cleanString, isValidEmail, toSafeNumber } = require('../security/validator');
 
 function registerSecurityRoutes(app) {
@@ -122,7 +122,8 @@ function registerSecurityRoutes(app) {
 
     loadWafConfigFromDb();
     const extDeps = Object.keys(pkg.dependencies || {});
-    const minNodeMajor = parseInt(String(pkg.engines?.node || '22').replace(/[^\d]/g, ''), 10) || 22;
+    const majorMatch = String(pkg.engines?.node || '22').match(/(\d+)/);
+    const minNodeMajor = majorMatch ? parseInt(majorMatch[1], 10) : 22;
     const currentNodeMajor = parseInt(process.versions.node.split('.')[0], 10) || 0;
     const nodeCompliant = currentNodeMajor >= minNodeMajor;
 
@@ -236,6 +237,16 @@ function registerSecurityRoutes(app) {
     res.json(200, {
       ...result,
       message: `Diễn tập phục hồi thành công! SQLite PRAGMA integrity_check = ${result.integrity} (${result.tableStats.users} users, ${result.tableStats.properties} BĐS).`
+    });
+  });
+
+  // Off-site Cloud Object Storage Sync (S3 Presigned / R2 / WebDAV / Backup Receiver)
+  app.post('/api/admin/security/backups/:id/cloud-sync', requirePermission('admin:backup'), async (req, res) => {
+    const result = await syncBackupToCloud(req.params.id, req.user, req.clientIp);
+    if (!result.ok) return res.json(result.configured ? 502 : 400, result);
+    res.json(200, {
+      ...result,
+      message: `Đã đồng bộ bản sao lưu ${result.filename} lên Cloud Object Storage thành công (HTTP ${result.status})!`
     });
   });
 

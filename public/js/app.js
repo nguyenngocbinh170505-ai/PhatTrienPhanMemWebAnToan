@@ -697,6 +697,12 @@ window.AppController = (function () {
           showToast(res.message, 'success');
           window.AdminModule.render();
         } catch (err) { showToast(err.message, 'error'); }
+      } else if (act === 'soc-cloud-backup') {
+        try {
+          const res = await apiFetch(`/api/admin/security/backups/${el.dataset.id}/cloud-sync`, { method: 'POST' });
+          showToast(res.message, 'success');
+          window.AdminModule.render();
+        } catch (err) { showToast(err.message, 'error'); }
       } else if (act === 'soc-restore-backup') {
         if (!confirm('Phục hồi cơ sở dữ liệu về bản sao lưu này? Hệ thống sẽ tự tạo bản snapshot dự phòng trước khi phục hồi.')) return;
         const res = await apiFetch(`/api/admin/security/backups/${el.dataset.id}/restore`, { method: 'POST' });

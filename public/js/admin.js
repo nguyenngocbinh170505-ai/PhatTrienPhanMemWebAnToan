@@ -434,12 +434,14 @@ window.AdminModule = (function () {
                   <div style="color:#8bb0c2">
                     ${(b.sizeBytes / 1024).toFixed(1)} KB • SHA-256: ${esc(b.sha256.slice(0, 14))}... •
                     Mirror: ${b.mirrorExists ? '✓' : '—'} •
+                    Cloud: ${b.cloudSynced ? '<strong style="color:#86efac">✓</strong>' : (sec.backupPolicy?.cloudSyncConfigured ? 'Sẵn sàng' : 'Local')} •
                     Drill: ${b.restoreDrillOk === true ? '<strong style="color:#86efac">✓ OK</strong>' : b.restoreDrillOk === false ? '<strong style="color:#feb2b2">FAIL</strong>' : 'Chưa chạy'}
                   </div>
                   ${isAdmin ? `
                     <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">
                       <button class="btn btn-outline btn-sm" data-action="soc-verify-backup" data-id="${esc(b.id)}">✓ SHA-256</button>
                       <button class="btn btn-outline btn-sm" data-action="soc-drill-backup" data-id="${esc(b.id)}">🧪 Diễn tập</button>
+                      ${sec.backupPolicy?.cloudSyncConfigured ? `<button class="btn btn-outline btn-sm" data-action="soc-cloud-backup" data-id="${esc(b.id)}">☁ Đồng bộ Cloud</button>` : ''}
                       <a class="btn btn-outline btn-sm" href="/api/admin/security/backups/${esc(b.id)}/download">⬇ Offline</a>
                       <button class="btn btn-danger btn-sm" data-action="soc-restore-backup" data-id="${esc(b.id)}">↺ Phục hồi</button>
                     </div>` : ''}

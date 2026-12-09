@@ -27,19 +27,8 @@ jobs:
         with:
           node-version-file: ".node-version"
 
-      - name: Verify Zero External Dependencies & Runtime Compliance
-        run: |
-          node -e "
-            const fs = require('node:fs');
-            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-            const deps = Object.keys(pkg.dependencies || {});
-            console.log('Node runtime:', process.version);
-            console.log('External dependencies:', deps.length);
-            if (deps.length > 0) {
-              console.error('Unexpected external dependencies:', deps);
-              process.exit(1);
-            }
-          "
+      - name: Verify Zero External Dependencies, SRI & Mixed Content Compliance
+        run: npm run audit:deps
 
       - name: Run npm audit (if lockfile exists)
         run: |

@@ -59,6 +59,10 @@ function saveWafConfigToDb() {
 
 function maybeAutoBanIp(ip, triggerEvent = 'WAF_VIOLATION') {
   if (!ip) return false;
+  // Never auto-ban loopback localhost (prevents self-lockout during local Admin SOC self-tests)
+  if ((ip === '127.0.0.1' || ip === '::1' || ip === 'localhost') && process.env.WAF_AUTOBAN_LOOPBACK !== 'true') {
+    return false;
+  }
   const threshold = Number(process.env.WAF_AUTOBAN_THRESHOLD || WAF_CONFIG.autoBanThreshold || 10);
   if (threshold <= 0) return false;
   try {
@@ -161,7 +165,6 @@ function inspectValues(obj, depth = 0, out = []) {
   }
   if (typeof obj === 'object') {
     for (const [k, v] of Object.entries(obj)) {
-      if (k === 'images' || k === 'cover_image') continue;
       out.push(k);
       inspectValues(v, depth + 1, out);
     }
