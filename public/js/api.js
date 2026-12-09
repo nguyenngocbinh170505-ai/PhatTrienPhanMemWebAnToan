@@ -54,24 +54,29 @@ function showToast(message, type = 'info') {
   el.textContent = message;
   stack.appendChild(el);
   setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateX(20px)';
-    el.style.transition = 'all 0.25s ease';
-    setTimeout(() => el.remove(), 260);
+    el.dataset.closing = 'true';
+    setTimeout(() => el.remove(), 240);
   }, 4200);
 }
 
 function openModal(htmlContent) {
   const backdrop = document.getElementById('modalBackdrop');
   const body = document.getElementById('modalBody');
+  if (!backdrop || !body) return;
+  delete backdrop.dataset.instant;
   body.innerHTML = htmlContent;
-  backdrop.classList.remove('hidden');
+  backdrop.dataset.open = 'true';
+  backdrop.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
 }
 
-function closeModal() {
+function closeModal(instant = false) {
   const backdrop = document.getElementById('modalBackdrop');
-  backdrop.classList.add('hidden');
+  if (!backdrop) return;
+  if (instant) backdrop.dataset.instant = 'true';
+  else delete backdrop.dataset.instant;
+  backdrop.dataset.open = 'false';
+  backdrop.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
   if (window.VR360Viewer) window.VR360Viewer.stop();
   if (window.CustomerModule?.stopLeadChatPoll) window.CustomerModule.stopLeadChatPoll();

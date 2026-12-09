@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=14" />
+  <link rel="stylesheet" href="/css/styles.css?v=15" />
 </head>
 <body>
   <a class="skip-link" href="#mainAppContainer">Chuyển tới nội dung chính</a>
@@ -35,7 +35,23 @@
         <button type="button" class="nav-btn active" data-nav="explore" data-tx-nav="">Trang chủ</button>
         <button type="button" class="nav-btn" data-nav="buy" data-tx-nav="buy">Mua bán</button>
         <button type="button" class="nav-btn" data-nav="rent" data-tx-nav="rent">Cho thuê</button>
+        <div class="nav-menu-anchor">
+          <button type="button" class="nav-btn nav-btn-dropdown" id="btnCategoryMenu" aria-expanded="false" aria-controls="categoryMenuPopover" aria-haspopup="menu">
+            <span>Loại hình</span>
+            <svg class="nav-chevron" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <path d="m4 6 4 4 4-4"></path>
+            </svg>
+          </button>
+          <div class="menu-popover" id="categoryMenuPopover" role="menu" data-open="false">
+            <button type="button" class="menu-item" role="menuitem" data-action="quick-prop-type" data-type="Căn hộ">Căn hộ chung cư</button>
+            <button type="button" class="menu-item" role="menuitem" data-action="quick-prop-type" data-type="Nhà phố">Nhà phố liền kề</button>
+            <button type="button" class="menu-item" role="menuitem" data-action="quick-prop-type" data-type="Biệt thự">Biệt thự</button>
+            <button type="button" class="menu-item" role="menuitem" data-action="quick-prop-type" data-type="Đất nền">Đất nền thổ cư</button>
+            <button type="button" class="menu-item" role="menuitem" data-action="quick-prop-type" data-type="Shophouse">Shophouse</button>
+          </div>
+        </div>
         <button type="button" class="nav-btn" data-nav="security">Pháp lý &amp; Bảo mật</button>
+        <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
       </nav>
 
       <div class="nav-search">
@@ -60,6 +76,20 @@
           <button type="button" class="btn-text-nav" id="btnOpenAuth">Đăng nhập</button>
         </div>
         <button type="button" class="btn btn-primary" data-nav="agent" id="navAgentBtn">Đăng tin nhà đất</button>
+        <div class="mobile-menu-anchor">
+          <button type="button" class="icon-btn nav-mobile-toggle" id="btnMobileMenu" aria-label="Mở trình đơn điều hướng" aria-expanded="false" aria-controls="mobileMenuPopover" aria-haspopup="menu">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="square" aria-hidden="true">
+              <path d="M3 6h14M3 10h14M3 14h14"></path>
+            </svg>
+          </button>
+          <div class="menu-popover menu-popover--right" id="mobileMenuPopover" role="menu" data-open="false">
+            <button type="button" class="menu-item" role="menuitem" data-nav="explore" data-tx-nav="">Trang chủ</button>
+            <button type="button" class="menu-item" role="menuitem" data-nav="buy" data-tx-nav="buy">Mua bán</button>
+            <button type="button" class="menu-item" role="menuitem" data-nav="rent" data-tx-nav="rent">Cho thuê</button>
+            <button type="button" class="menu-item" role="menuitem" data-nav="security">Pháp lý &amp; Bảo mật</button>
+            <button type="button" class="menu-item" role="menuitem" data-action="open-incident-modal">Báo tin bất thường</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -227,7 +257,7 @@
   </main>
 
   <!-- Universal Modal Container -->
-  <div class="modal-backdrop hidden" id="modalBackdrop">
+  <div class="modal-backdrop" id="modalBackdrop" data-open="false" aria-hidden="true">
     <div class="modal-dialog" id="modalDialog" role="dialog" aria-modal="true">
       <button type="button" class="modal-close" id="btnCloseModal" aria-label="Đóng cửa sổ">✕</button>
       <div id="modalBody"></div>
@@ -255,9 +285,9 @@
     </div>
   </footer>
 
-  <script src="/js/api.js?v=13"></script>
-  <script src="/js/customer.js?v=13"></script>
-  <script src="/js/agent.js?v=13"></script>
-  <script src="/js/app.js?v=13"></script>
+  <script src="/js/api.js?v=15"></script>
+  <script src="/js/customer.js?v=15"></script>
+  <script src="/js/agent.js?v=15"></script>
+  <script src="/js/app.js?v=15"></script>
 </body>
 </html>

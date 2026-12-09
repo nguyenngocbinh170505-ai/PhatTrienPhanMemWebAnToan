@@ -57,9 +57,61 @@ window.AppController = (function () {
     }
   }
 
+  function updateNavIndicator(immediate = false) {
+    const nav = document.getElementById('mainNav');
+    const indicator = document.getElementById('navIndicator');
+    if (!nav || !indicator) return;
+    const activeBtn = nav.querySelector('.nav-btn.active');
+    if (!activeBtn || activeBtn.offsetWidth === 0) {
+      indicator.classList.remove('is-ready');
+      return;
+    }
+    const x = activeBtn.offsetLeft;
+    const w = activeBtn.offsetWidth;
+    if (immediate) indicator.style.transition = 'none';
+    indicator.style.transform = `translateX(${x}px) scaleX(${w})`;
+    indicator.classList.add('is-ready');
+    if (immediate) {
+      // Force commit before restoring transition so initial placement never slides from 0
+      void indicator.offsetWidth;
+      indicator.style.transition = '';
+    }
+  }
+
+  function closeAllMenus(instant = false) {
+    [
+      ['btnCategoryMenu', 'categoryMenuPopover'],
+      ['btnMobileMenu', 'mobileMenuPopover']
+    ].forEach(([btnId, popId]) => {
+      const btn = document.getElementById(btnId);
+      const pop = document.getElementById(popId);
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      if (pop) {
+        if (instant) pop.dataset.instant = 'true';
+        else delete pop.dataset.instant;
+        pop.dataset.open = 'false';
+      }
+    });
+  }
+
+  function toggleMenu(btnId, popId) {
+    const btn = document.getElementById(btnId);
+    const pop = document.getElementById(popId);
+    if (!btn || !pop) return;
+    const wasOpen = pop.dataset.open === 'true';
+    closeAllMenus(false);
+    if (!wasOpen) {
+      delete pop.dataset.instant;
+      pop.dataset.open = 'true';
+      btn.setAttribute('aria-expanded', 'true');
+    }
+  }
+
   async function bootstrap() {
     bindStaticControls();
     bindDelegatedEvents();
+    requestAnimationFrame(() => updateNavIndicator(true));
+    window.addEventListener('resize', () => updateNavIndicator(true));
     await Promise.all([refreshSession(), loadMeta()]);
     await window.CustomerModule.loadProperties();
     renderSecurityPolicyView();
@@ -70,7 +122,7 @@ window.AppController = (function () {
       const nowUnread = window.SafeLandState.unreadNotifications || 0;
       if (nowUnread > prevUnread) {
         const latest = (window.SafeLandState.notifications || [])[0];
-        showToast(`🔔 ${latest ? latest.title : `Bạn có ${nowUnread} thông báo mới!`}`, 'info');
+        showToast(`${latest ? latest.title : `Bạn có ${nowUnread} thông báo mới.`}`, 'info');
       }
     }, 6000);
   }
@@ -151,11 +203,28 @@ window.AppController = (function () {
       syncAdminPortalMount(true);
     }
 
-    if (!document.getElementById(`view-${target}`)) return;
+    const targetEl = document.getElementById(`view-${target}`);
+    if (!targetEl) return;
 
+    closeAllMenus(false);
+    const viewChanged = window.SafeLandState.currentView !== target;
     window.SafeLandState.currentView = target;
-    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${target}`));
+
+    document.querySelectorAll('.view').forEach((v) => {
+      const isTarget = v.id === `view-${target}`;
+      v.classList.toggle('active', isTarget);
+      if (!isTarget) v.classList.remove('view-entering');
+    });
+
+    if (viewChanged) {
+      targetEl.classList.add('view-entering');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => targetEl.classList.remove('view-entering'));
+      });
+    }
+
     document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === viewName));
+    updateNavIndicator(false);
 
     // Full-bleed layout for SOC Admin 260px sidebar rail
     const isSoc = target === 'admin' && canAccessSoc;
@@ -698,9 +767,36 @@ window.AppController = (function () {
   }
 
   function bindStaticControls() {
-    document.getElementById('btnCloseModal').onclick = closeModal;
+    document.getElementById('btnCloseModal').onclick = () => closeModal(false);
     document.getElementById('modalBackdrop').addEventListener('click', (e) => {
-      if (e.target.id === 'modalBackdrop') closeModal();
+      if (e.target.id === 'modalBackdrop') closeModal(false);
+    });
+
+    const catBtn = document.getElementById('btnCategoryMenu');
+    if (catBtn) {
+      catBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleMenu('btnCategoryMenu', 'categoryMenuPopover');
+      };
+    }
+
+    const mobBtn = document.getElementById('btnMobileMenu');
+    if (mobBtn) {
+      mobBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleMenu('btnMobileMenu', 'mobileMenuPopover');
+      };
+    }
+
+    // Keyboard Escape closes menus & modals instantaneously (Emil Kowalski: never animate keyboard dismissal)
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const modal = document.getElementById('modalBackdrop');
+      if (modal && modal.dataset.open === 'true') {
+        closeModal(true);
+        return;
+      }
+      closeAllMenus(true);
     });
 
     const quickSearch = document.getElementById('navQuickSearch');
@@ -733,6 +829,10 @@ window.AppController = (function () {
 
   function bindDelegatedEvents() {
     document.addEventListener('click', async (e) => {
+      if (!e.target.closest('.nav-menu-anchor') && !e.target.closest('.mobile-menu-anchor')) {
+        closeAllMenus(false);
+      }
+
       const navTarget = e.target.closest('[data-nav]');
       if (navTarget) {
         e.preventDefault();
@@ -744,6 +844,16 @@ window.AppController = (function () {
       const el = e.target.closest('[data-action]');
       if (!el) return;
       const act = el.dataset.action;
+
+      if (act === 'quick-prop-type') {
+        closeAllMenus(false);
+        const sel = document.getElementById('filterPropType');
+        if (sel) sel.value = el.dataset.type || '';
+        window.SafeLandState.activeTxType = '';
+        switchView('explore', '');
+        document.getElementById('catalogAnchor')?.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
 
       if (act === 'open-detail') {
         e.stopPropagation();

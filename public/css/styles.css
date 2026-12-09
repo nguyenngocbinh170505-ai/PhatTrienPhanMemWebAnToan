@@ -54,6 +54,9 @@
   --radius-pill: 2px;
 
   --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-enter: cubic-bezier(.22, 1, .36, 1);
   --shadow-hover: 0 14px 32px -14px rgba(29, 26, 23, 0.14);
   --shadow-modal: 0 24px 60px -16px rgba(29, 26, 23, 0.28);
@@ -175,6 +178,7 @@ h1, h2, h3, h4 {
 }
 
 .nav-links {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -192,32 +196,132 @@ h1, h2, h3, h4 {
   color: var(--text-body);
   cursor: pointer;
   white-space: nowrap;
-  transition: color 150ms var(--ease);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: color 150ms ease, transform 160ms var(--ease-out);
 }
 
-.nav-btn::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--primary);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 180ms var(--ease);
+.nav-btn:active {
+  transform: scale(0.97);
 }
 
-.nav-btn:hover { color: var(--primary); }
-.nav-btn:hover::after { transform: scaleX(1); }
+@media (hover: hover) and (pointer: fine) {
+  .nav-btn:hover { color: var(--primary); }
+}
 
 .nav-btn.active {
   color: var(--primary);
   font-weight: 600;
 }
-.nav-btn.active::after {
-  transform: scaleX(1);
+
+/* Single GPU-composited sliding indicator (transform only, zero layout thrash) */
+.nav-indicator {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 1px;
+  height: 2px;
   background: var(--accent);
+  transform-origin: left center;
+  transform: translateX(0) scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 240ms var(--ease-in-out), opacity 160ms var(--ease-out);
+}
+
+.nav-indicator.is-ready {
+  opacity: 1;
+}
+
+.nav-chevron {
+  transition: transform 180ms var(--ease-out);
+}
+
+.nav-btn-dropdown[aria-expanded="true"] .nav-chevron {
+  transform: rotate(180deg);
+}
+
+/* Origin-Aware Navigation Menu Popover (Emil Kowalski recipe) */
+.nav-menu-anchor,
+.mobile-menu-anchor {
+  position: relative;
+}
+
+.mobile-menu-anchor {
+  display: none;
+}
+
+.menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 224px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-hover);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: top left;
+  opacity: 0;
+  transform: scale(0.95) translateY(-4px);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out),
+    visibility 0s linear 150ms;
+}
+
+.menu-popover--right {
+  left: auto;
+  right: 0;
+  transform-origin: top right;
+}
+
+.menu-popover[data-open="true"] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out),
+    visibility 0s;
+}
+
+.menu-popover[data-instant="true"] {
+  transition-duration: 0ms !important;
+}
+
+.menu-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-body);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, transform 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-item:hover {
+    background: var(--bg-canvas);
+    color: var(--primary);
+  }
+}
+
+.menu-item:active {
+  transform: scale(0.98);
 }
 
 .nav-btn-soc {
@@ -274,7 +378,10 @@ h1, h2, h3, h4 {
   cursor: pointer;
   white-space: nowrap;
   position: relative;
+  transition: color 150ms ease, transform 160ms var(--ease-out);
 }
+
+.btn-text-nav:active { transform: scale(0.97); }
 
 .btn-text-nav::after {
   content: '';
@@ -286,9 +393,11 @@ h1, h2, h3, h4 {
   background: var(--primary);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 150ms var(--ease);
+  transition: transform 150ms var(--ease-out);
 }
-.btn-text-nav:hover::after { transform: scaleX(1); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-text-nav:hover::after { transform: scaleX(1); }
+}
 
 .icon-btn {
   position: relative;
@@ -302,12 +411,18 @@ h1, h2, h3, h4 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: border-color 150ms var(--ease), background 150ms var(--ease);
+  transition: border-color 150ms ease, background-color 150ms ease, transform 160ms var(--ease-out);
 }
 
-.icon-btn:hover {
-  background: var(--surface-alt);
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover {
+    background: var(--surface-alt);
+    border-color: var(--border-strong);
+  }
+}
+
+.icon-btn:active {
+  transform: scale(0.96);
 }
 
 .badge-count {
@@ -377,16 +492,15 @@ h1, h2, h3, h4 {
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
-  transition: background 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
-  transition-duration: 90ms;
+  transform: scale(0.97);
 }
 
 .btn-sm { height: 38px; padding: 0 14px; font-size: 0.875rem; }
@@ -530,7 +644,24 @@ label {
 }
 
 .view { display: none; }
-.view.active { display: block; }
+.view.active {
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
+}
+.view.active.view-entering {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: none;
+}
+
+@starting-style {
+  .view.active {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
 
 /* Non-explore views get balanced top air */
 #view-detail,
@@ -1266,12 +1397,16 @@ tbody tr:hover td { background: #F5F5F4; }
   border: 1px solid transparent;
   font-size: 0.9rem;
   line-height: 1.55;
-  animation: fadeSlideIn 200ms var(--ease);
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
 
-@keyframes fadeSlideIn {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+@starting-style {
+  .auth-alert {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .auth-alert-success {
@@ -1409,7 +1544,10 @@ tbody tr:hover td { background: #F5F5F4; }
   font-weight: 500;
   color: var(--text-muted);
   cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out);
 }
+
+.seg-tab:active { transform: scale(0.97); }
 
 .seg-tab.active {
   background: var(--surface);
@@ -1685,16 +1823,32 @@ tbody tr:hover td { background: #F5F5F4; }
   margin-bottom: 6px;
 }
 
-/* ---------------- Modal & Toasts ---------------- */
+/* ---------------- Modal & Toasts (Emil Kowalski interruptible transitions) ---------------- */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(29, 26, 23, 0.56);
+  background: rgba(20, 20, 19, 0.52);
   z-index: 200;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 18px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 160ms var(--ease-out), visibility 0s linear 160ms;
+}
+
+.modal-backdrop[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 220ms var(--ease-out), visibility 0s;
+}
+
+.modal-backdrop[data-instant="true"],
+.modal-backdrop[data-instant="true"] .modal-dialog {
+  transition-duration: 0ms !important;
 }
 
 .modal-dialog {
@@ -1708,6 +1862,16 @@ tbody tr:hover td { background: #F5F5F4; }
   border-radius: var(--radius-sm);
   padding: 28px 30px;
   box-shadow: var(--shadow-modal);
+  transform-origin: center;
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.modal-backdrop[data-open="true"] .modal-dialog {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out);
 }
 
 .modal-close {
@@ -1722,8 +1886,12 @@ tbody tr:hover td { background: #F5F5F4; }
   color: var(--primary);
   cursor: pointer;
   font-size: 0.95rem;
+  transition: background-color 150ms ease, transform 160ms var(--ease-out);
 }
-.modal-close:hover { background: var(--surface-alt); }
+@media (hover: hover) and (pointer: fine) {
+  .modal-close:hover { background: var(--surface-alt); }
+}
+.modal-close:active { transform: scale(0.95); }
 
 .toast-stack {
   position: fixed;
@@ -1745,6 +1913,22 @@ tbody tr:hover td { background: #F5F5F4; }
   box-shadow: var(--shadow-hover);
   font-size: 0.9rem;
   font-weight: 500;
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 360ms ease, transform 360ms ease;
+}
+
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+.toast[data-closing="true"] {
+  opacity: 0;
+  transform: translateY(-100%);
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
 }
 
 .toast.success { background: var(--emerald-bg); color: var(--emerald-text); border-color: var(--emerald-border); }
@@ -1805,11 +1989,12 @@ tbody tr:hover td { background: #F5F5F4; }
   :root { --gut: 16px; }
   .nav-inner { height: 64px; gap: 8px; justify-content: space-between; }
   .nav-links { display: none; }
+  .mobile-menu-anchor { display: block; }
   .brand { gap: 8px; font-size: 1rem; }
   .brand-seal { width: 28px; height: 28px; }
-  .nav-actions { gap: 8px; }
-  .nav-actions .btn { height: 36px; padding: 0 11px; font-size: 0.8125rem; }
-  .nav-actions .btn-text-nav { font-size: 0.8125rem; padding: 6px 4px; }
+  .nav-actions { gap: 6px; }
+  .nav-actions .btn { height: 36px; padding: 0 10px; font-size: 0.8rem; }
+  .nav-actions .btn-text-nav { font-size: 0.8rem; padding: 6px 3px; }
   .icon-btn { width: 36px; height: 36px; }
   .property-grid { grid-template-columns: 1fr; }
   .prop-card--lead { grid-column: span 1; grid-template-columns: 1fr; }
@@ -1818,4 +2003,40 @@ tbody tr:hover td { background: #F5F5F4; }
   .hero-actions-row .btn { width: 100%; }
   .detail-sidebar { position: static; }
   .process-band { padding: 52px 0 56px; }
+}
+
+/* Reduced motion: drop positional/scale movement, keep gentle opacity cues */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .btn:active:not(:disabled),
+  .icon-btn:active,
+  .nav-btn:active,
+  .btn-text-nav:active,
+  .modal-close:active,
+  .menu-item:active,
+  .seg-tab:active {
+    transform: none;
+  }
+  .menu-popover,
+  .menu-popover[data-open="true"],
+  .modal-dialog,
+  .modal-backdrop[data-open="true"] .modal-dialog,
+  .toast,
+  .toast[data-closing="true"],
+  .auth-alert,
+  .view.active,
+  .view.active.view-entering {
+    transform: none;
+  }
+  .nav-indicator {
+    transition: opacity 150ms ease;
+  }
+  .prop-card,
+  .prop-media img {
+    transition: border-color 150ms ease;
+  }
+  .prop-card:hover,
+  .prop-card:hover .prop-media img {
+    transform: none;
+  }
 }
