@@ -13,14 +13,18 @@ window.AppController = (function () {
     setInterval(async () => {
       if (!window.SafeLandState.user) return;
       const prevUnread = window.SafeLandState.unreadNotifications || 0;
+      const prevTopId = (window.SafeLandState.notifications || [])[0]?.id || 0;
       await window.CustomerModule.syncSavedSearches();
       const nowUnread = window.SafeLandState.unreadNotifications || 0;
-      if (nowUnread > prevUnread) {
-        const latest = (window.SafeLandState.notifications || [])[0];
+      const latest = (window.SafeLandState.notifications || [])[0];
+      const latestId = latest?.id || 0;
+      if (nowUnread > prevUnread || (latestId && latestId !== prevTopId && !latest.is_read)) {
         showToast(`🔔 ${latest ? latest.title : `Bạn có ${nowUnread} thông báo mới!`}`, 'info');
         if (window.SafeLandState.currentView === 'agent') window.AgentModule.render();
+        if (window.SafeLandState.currentView === 'admin') window.AdminModule.render();
+        if (window.SafeLandState.currentView === 'explore') window.CustomerModule.loadProperties();
       }
-    }, 5000);
+    }, 4000);
   }
 
   async function refreshSession() {
@@ -544,10 +548,25 @@ window.AppController = (function () {
           window.CustomerModule.openLeadChat(Number(targetTab));
         } else {
           closeModal();
-          switchView(targetView);
-          if (targetView === 'agent' && targetTab) {
+          if (targetView === 'admin' && targetTab) {
+            window.SafeLandState.currentView = 'admin';
+            document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-admin'));
+            document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === 'admin'));
+            window.AdminModule.render(targetTab);
+          } else if (targetView === 'agent' && targetTab) {
+            switchView('agent');
             window.AgentModule.render(targetTab);
+          } else {
+            switchView(targetView);
           }
+        }
+      } else if (act === 'remove-draft-img') {
+        const idx = Number(el.dataset.idx);
+        const arr = window.SafeLandState.draftListingImages || [];
+        if (idx >= 0 && idx < arr.length) {
+          arr.splice(idx, 1);
+          window.SafeLandState.draftListingImages = arr;
+          window.AgentModule.renderDraftImagesPreview();
         }
       } else if (act === 'open-lead-chat') {
         window.CustomerModule.openLeadChat(Number(el.dataset.id));
@@ -782,7 +801,21 @@ window.AppController = (function () {
             openAccountSecurityModal();
             return;
           }
-          if (['admin', 'moderator', 'accountant'].includes(res.user.role)) switchView('admin');
+          await Promise.all([
+            window.CustomerModule.syncWishlist(),
+            window.CustomerModule.syncSavedSearches()
+          ]);
+          if ((window.SafeLandState.unreadNotifications || 0) > 0) {
+            showToast(`🔔 Bạn có ${window.SafeLandState.unreadNotifications} thông báo chờ xử lý!`, 'info');
+          }
+          if (res.user.role === 'moderator') {
+            window.SafeLandState.currentView = 'admin';
+            document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-admin'));
+            document.querySelectorAll('#mainNav .nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.nav === 'admin'));
+            window.AdminModule.render('moderation');
+          } else if (['admin', 'accountant'].includes(res.user.role)) {
+            switchView('admin');
+          }
         } else if (form.id === 'registerStep1Form') {
           const btn = document.getElementById('btnSendRegOtp');
           if (btn) { btn.disabled = true; btn.textContent = 'Đang gửi mã OTP...'; }
@@ -867,10 +900,13 @@ window.AppController = (function () {
           showToast(res.message, 'success');
           form.reset();
         } else if (form.id === 'newListingForm') {
-          const res = await apiFetch('/api/agent/listings', { method: 'POST', body: fd });
+          const payload = { ...fd, images: window.SafeLandState.draftListingImages || [] };
+          const res = await apiFetch('/api/agent/listings', { method: 'POST', body: payload });
+          window.SafeLandState.draftListingImages = [];
           showToast(res.message, 'success');
           closeModal();
           window.AgentModule.render();
+          if (res.moderation_status === 'approved') window.CustomerModule.loadProperties();
         } else if (form.id === 'promoteListingForm') {
           const res = await apiFetch(`/api/agent/listings/${form.dataset.id}/promote`, { method: 'POST', body: fd });
           window.SafeLandState.user = res.user;

@@ -88,6 +88,10 @@
                 <option value="Biệt thự">Biệt thự</option>
                 <option value="Đất nền">Đất nền</option>
                 <option value="Shophouse">Shophouse</option>
+                <option value="Văn phòng">Văn phòng</option>
+                <option value="Kho xưởng">Kho xưởng</option>
+                <option value="Condotel / Nghỉ dưỡng">Condotel / Nghỉ dưỡng</option>
+                <option value="Phòng trọ / CCMN">Phòng trọ / CCMN</option>
               </select>
               <select id="filterProvince"><option value="">Tất cả Tỉnh/Thành</option></select>
               <select id="filterDistrict"><option value="">Quận/Huyện</option></select>
@@ -98,18 +102,21 @@
               <select id="filterWard"><option value="">Phường/Xã</option></select>
               <select id="filterPriceRange">
                 <option value="">Mọi mức giá</option>
-                <option value="0-50000000">Dưới 50 triệu (Thuê)</option>
-                <option value="50000000-200000000">50 - 200 triệu (Thuê)</option>
-                <option value="1000000000-10000000000">1 - 10 tỷ</option>
-                <option value="10000000000-25000000000">10 - 25 tỷ</option>
-                <option value="25000000000-999999999999">Trên 25 tỷ</option>
+                <option value="0-10000000">Dưới 10 triệu (Thuê)</option>
+                <option value="10000000-50000000">10 - 50 triệu (Thuê)</option>
+                <option value="50000000-250000000">50 - 250 triệu (Thuê)</option>
+                <option value="1000000000-5000000000">1 - 5 tỷ</option>
+                <option value="5000000000-15000000000">5 - 15 tỷ</option>
+                <option value="15000000000-30000000000">15 - 30 tỷ</option>
+                <option value="30000000000-999999999999">Trên 30 tỷ</option>
               </select>
               <select id="filterAreaRange">
                 <option value="">Mọi diện tích</option>
-                <option value="0-80">Dưới 80 m²</option>
-                <option value="80-150">80 - 150 m²</option>
-                <option value="150-300">150 - 300 m²</option>
-                <option value="300-99999">Trên 300 m²</option>
+                <option value="0-50">Dưới 50 m²</option>
+                <option value="50-100">50 - 100 m²</option>
+                <option value="100-250">100 - 250 m²</option>
+                <option value="250-1000">250 - 1.000 m²</option>
+                <option value="1000-99999">Trên 1.000 m² (Kho xưởng)</option>
               </select>
               <select id="filterBedrooms">
                 <option value="">Số phòng ngủ</option>
@@ -176,11 +183,16 @@
         </div>
         <div class="map-toolbar">
           <select id="mapCityPreset">
-            <option value="21.045,105.805">Hà Nội (Tây Hồ / Cầu Giấy / Long Biên)</option>
-            <option value="10.775,106.718">TP. Hồ Chí Minh (Q1 / Thảo Điền / Q7)</option>
-            <option value="16.062,108.238">Đà Nẵng (Sơn Trà / Mỹ An)</option>
+            <option value="21.045,105.805">Hà Nội (Tây Hồ / Hoàn Kiếm / Cầu Giấy / Đống Đa)</option>
+            <option value="10.775,106.718">TP. Hồ Chí Minh (Q1 / Thảo Điền / Q4 / Q7 / Phú Nhuận)</option>
+            <option value="16.062,108.238">Đà Nẵng (Sơn Trà / Hải Châu / Mỹ An)</option>
+            <option value="20.9598,107.0432">Hạ Long (Quảng Ninh)</option>
+            <option value="10.0252,104.0125">Phú Quốc (Kiên Giang)</option>
+            <option value="22.332,103.8455">Sa Pa (Lào Cai)</option>
             <option value="11.940,108.458">Đà Lạt (Lâm Đồng)</option>
             <option value="12.238,109.196">Nha Trang (Khánh Hòa)</option>
+            <option value="10.0315,105.7568">Cần Thơ (Ninh Kiều)</option>
+            <option value="21.1125,105.9562">Bắc Ninh (Từ Sơn)</option>
           </select>
           <label class="radius-control">
             Bán kính: <strong id="mapRadiusVal">15</strong> km
@@ -329,10 +341,10 @@
   <script src="/js/vr360.js?v=3"></script>
   <script src="/js/fengshui.js?v=3"></script>
   <script src="/js/map.js?v=3"></script>
-  <script src="/js/customer.js?v=6"></script>
-  <script src="/js/agent.js?v=3"></script>
-  <script src="/js/admin.js?v=5"></script>
+  <script src="/js/customer.js?v=7"></script>
+  <script src="/js/agent.js?v=4"></script>
+  <script src="/js/admin.js?v=6"></script>
   <script src="/js/assistant.js?v=8"></script>
-  <script src="/js/app.js?v=6"></script>
+  <script src="/js/app.js?v=7"></script>
 </body>
 </html>

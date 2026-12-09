@@ -8,6 +8,7 @@ const https = require('node:https');
 
 process.env.PORT = '3199';
 process.env.HTTPS_PORT = '3543';
+process.env.DISABLE_SMTP = '1';
 
 const { startServers } = require('../server');
 const { generateTOTP } = require('../src/security/totp');
@@ -869,6 +870,114 @@ async function runTests() {
       if (prevUrl === undefined) delete process.env.BACKUP_CLOUD_UPLOAD_URL; else process.env.BACKUP_CLOUD_UPLOAD_URL = prevUrl;
       if (prevTok === undefined) delete process.env.BACKUP_CLOUD_AUTH_TOKEN; else process.env.BACKUP_CLOUD_AUTH_TOKEN = prevTok;
     }
+  });
+
+  await check('31. Full 63 Provinces, Magic-Byte Image Upload & Real-Time Moderator Notification', async () => {
+    // 1. Verify all 63 Vietnam provinces exist in /api/meta
+    const meta = await request({ path: '/api/meta' });
+    assert.equal(meta.status, 200);
+    const provs = [...new Set((meta.json.locations || []).map((l) => l.province))];
+    assert.equal(provs.length, 63, `Expected 63 provinces, got ${provs.length}`);
+    assert.ok(provs.includes('Hải Dương') && provs.includes('TP. Huế') && provs.includes('Yên Bái'));
+
+    // 2. Login as Agent
+    const agJar = {};
+    const agInit = await request({ path: '/api/auth/me' });
+    mergeCookies(agJar, agInit.headers['set-cookie']);
+    const agCsrf = agInit.json.csrfToken;
+    const agLogin = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(agJar), 'X-CSRF-Token': agCsrf },
+      body: { email: 'moigioi@safeland.vn', password: 'Agent@SafeLand2026!' }
+    });
+    assert.equal(agLogin.status, 200);
+    mergeCookies(agJar, agLogin.headers['set-cookie']);
+
+    // 3. Reject fake file disguised as JPEG (magic-byte security check)
+    const fakeDataUrl = 'data:image/jpeg;base64,' + Buffer.from('<?php echo "evil"; ?>'.repeat(10)).toString('base64');
+    const badUpload = await request({
+      method: 'POST',
+      path: '/api/agent/upload-image',
+      headers: { Cookie: cookieHeader(agJar), 'X-CSRF-Token': agCsrf },
+      body: { data_url: fakeDataUrl }
+    });
+    assert.equal(badUpload.status, 400);
+
+    // 4. Accept real JPEG binary magic bytes & serve with nosniff
+    const validJpegBuf = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.alloc(160, 0x42), Buffer.from([0xFF, 0xD9])]);
+    const okUpload = await request({
+      method: 'POST',
+      path: '/api/agent/upload-image',
+      headers: { Cookie: cookieHeader(agJar), 'X-CSRF-Token': agCsrf },
+      body: { data_url: 'data:image/jpeg;base64,' + validJpegBuf.toString('base64') }
+    });
+    assert.equal(okUpload.status, 201);
+    assert.ok(okUpload.json.url.startsWith('/uploads/'));
+    const imgFetch = await request({ path: okUpload.json.url });
+    assert.equal(imgFetch.status, 200);
+    assert.equal(imgFetch.headers['x-content-type-options'], 'nosniff');
+
+    // 5. Agent posts listing in Hải Dương with uploaded photo -> Moderator receives notification
+    const created = await request({
+      method: 'POST',
+      path: '/api/agent/listings',
+      headers: { Cookie: cookieHeader(agJar), 'X-CSRF-Token': agCsrf },
+      body: {
+        title: 'Biệt thự sân vườn BìnhGold TP. Hải Dương chính chủ',
+        transaction_type: 'buy',
+        property_type: 'Biệt thự',
+        province: 'Hải Dương',
+        district: 'TP. Hải Dương',
+        ward: 'Trần Hưng Đạo',
+        address: '88 Trần Hưng Đạo, TP. Hải Dương',
+        price: 8500000000,
+        area: 180,
+        bedrooms: 4,
+        images: [okUpload.json.url],
+        description: 'Biệt thự trung tâm TP. Hải Dương sổ đỏ lâu dài.'
+      }
+    });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.moderation_status, 'pending');
+
+    // 6. Moderator logs in (2FA), sees live notification, and approves listing
+    const modJar = {};
+    const modInit = await request({ path: '/api/auth/me' });
+    mergeCookies(modJar, modInit.headers['set-cookie']);
+    const modCsrf = modInit.json.csrfToken;
+    const modStep1 = await request({
+      method: 'POST',
+      path: '/api/auth/login',
+      headers: { Cookie: cookieHeader(modJar), 'X-CSRF-Token': modCsrf },
+      body: { email: 'mod@safeland.vn', password: 'Mod@SafeLand2026!' }
+    });
+    assert.equal(modStep1.json.mfa_required, true);
+    const modStep2 = await request({
+      method: 'POST',
+      path: '/api/auth/verify-mfa',
+      headers: { Cookie: cookieHeader(modJar), 'X-CSRF-Token': modCsrf },
+      body: { challenge_token: modStep1.json.challenge_token, otp_code: generateTOTP('KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU') }
+    });
+    assert.equal(modStep2.status, 200);
+    mergeCookies(modJar, modStep2.headers['set-cookie']);
+
+    const modNotifs = await request({ path: '/api/notifications', headers: { Cookie: cookieHeader(modJar) } });
+    assert.equal(modNotifs.status, 200);
+    assert.ok(modNotifs.json.items.some((n) => n.category === 'moderation' && n.title.includes(created.json.code)));
+
+    const approve = await request({
+      method: 'POST',
+      path: `/api/admin/properties/${created.json.id}/moderate`,
+      headers: { Cookie: cookieHeader(modJar), 'X-CSRF-Token': modCsrf },
+      body: { decision: 'approved' }
+    });
+    assert.equal(approve.status, 200);
+
+    // 7. Verify listing is now public under Hải Dương filter with uploaded image
+    const pub = await request({ path: `/api/properties?province=${encodeURIComponent('Hải Dương')}` });
+    assert.equal(pub.status, 200);
+    assert.ok(pub.json.items.some((p) => p.code === created.json.code && p.images[0] === okUpload.json.url));
   });
 
   httpServer.close();

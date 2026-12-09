@@ -43,7 +43,7 @@ function toSafeNumber(val, fallback = 0, min = -Infinity, max = Infinity) {
 function isValidSafeUrl(url) {
   if (!url) return true;
   const s = String(url).trim();
-  if ((s.startsWith('/images/') || s.startsWith('/videos/')) && !s.includes('..')) {
+  if ((s.startsWith('/images/') || s.startsWith('/videos/') || s.startsWith('/uploads/')) && !s.includes('..')) {
     return true;
   }
   if (s.startsWith('data:image/svg+xml') || s.startsWith('data:image/png') || s.startsWith('data:image/jpeg') || s.startsWith('data:image/webp')) {

@@ -5,7 +5,7 @@ window.AdminModule = (function () {
   let activeTab = 'overview';
   let state = {};
 
-  async function render() {
+  async function render(initialTab = null) {
     const root = document.getElementById('adminDashboardRoot');
     if (!root) return;
     const user = window.SafeLandState.user;
@@ -27,6 +27,9 @@ window.AdminModule = (function () {
       document.getElementById('btnAccLoginPrompt').onclick = () => window.AppController.openAuthModal('ketoan@safeland.vn');
       return;
     }
+
+    if (initialTab) activeTab = initialTab;
+    else if (user.role === 'moderator' && activeTab === 'overview') activeTab = 'moderation';
 
     root.innerHTML = '<div class="muted">Đang tải dữ liệu Quản trị &amp; SIEM...</div>';
     try {
@@ -144,14 +147,20 @@ window.AdminModule = (function () {
             <tbody>
               ${state.moderation.map((p) => `
                 <tr>
-                  <td><strong>${esc(p.code)}</strong><br/>${esc(p.title)}</td>
+                  <td>
+                    <div style="display:flex;gap:10px;align-items:center">
+                      <img src="${esc((p.images && p.images[0]) || '')}" alt="" style="width:58px;height:44px;object-fit:cover;border-radius:8px;flex-shrink:0;border:1px solid var(--border);background:#eef2f1" />
+                      <div><strong>${esc(p.code)}</strong><br/>${esc(p.title)}</div>
+                    </div>
+                  </td>
                   <td>${esc(p.seller_name)} ${p.seller_ekyc === 'verified' ? '<span class="verified-tick">✓</span>' : ''}</td>
                   <td>${esc(fmtPrice(p.price, p.transaction_type))}<br/><span class="muted">${esc(p.district)}, ${esc(p.province)}</span></td>
                   <td><span class="tag ${p.moderation_status === 'approved' ? 'tag-success' : p.moderation_status === 'pending' ? 'tag-warn' : 'tag-danger'}">${esc(p.moderation_status.toUpperCase())}</span></td>
                   <td>${p.potential_duplicate_of ? `<span class="tag tag-danger">Trùng với ${esc(p.potential_duplicate_of)}</span>` : '<span class="muted">Hợp lệ</span>'}</td>
                   <td>
                     <div style="display:flex;gap:5px;flex-wrap:wrap">
-                      <button class="btn btn-success btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="approved">Duyệt</button>
+                      <button class="btn btn-outline btn-sm" data-action="open-detail" data-id="${p.id}">👁 Xem</button>
+                      <button class="btn btn-success btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="approved">✓ Duyệt</button>
                       <button class="btn btn-danger btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="rejected">Từ chối</button>
                     </div>
                   </td>

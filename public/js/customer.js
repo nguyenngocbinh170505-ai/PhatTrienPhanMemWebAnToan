@@ -7,8 +7,16 @@ window.CustomerModule = (function () {
     const locs = window.SafeLandState.meta.locations || [];
     const provSel = document.getElementById('filterProvince');
     if (!provSel) return;
-    const provinces = [...new Set(locs.map((l) => l.province))];
-    provSel.innerHTML = '<option value="">Tất cả Tỉnh/Thành</option>' +
+    const pinned = ['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Hải Phòng', 'Cần Thơ', 'TP. Huế'];
+    const provinces = [...new Set(locs.map((l) => l.province))].sort((a, b) => {
+      const ia = pinned.indexOf(a);
+      const ib = pinned.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b, 'vi');
+    });
+    provSel.innerHTML = '<option value="">Tất cả Tỉnh/Thành (63)</option>' +
       provinces.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
   }
 
