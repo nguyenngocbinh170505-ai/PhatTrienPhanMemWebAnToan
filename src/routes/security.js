@@ -32,8 +32,33 @@ function registerSecurityRoutes(app) {
         'Không bao giờ chia sẻ mật khẩu hoặc mã xác thực 2FA/OTP cho bất kỳ ai, kể cả nhân viên tự xưng quản trị.',
         'Luôn kiểm tra biểu tượng ổ khóa HTTPS và đúng tên miền trước khi đăng nhập hoặc chuyển khoản cọc.',
         'Chỉ giao dịch với môi giới đã có dấu Tích Xanh eKYC và kiểm tra sổ đỏ bản gốc khi đặt cọc.',
-        'Báo cáo ngay cho Đội An ninh SafeLand nếu phát hiện tin đăng giả mạo, liên kết lạ hoặc hành vi đáng ngờ.'
-      ]
+        'Báo cáo ngay cho Đội An ninh HTB Land nếu phát hiện tin đăng giả mạo, liên kết lạ hoặc hành vi đáng ngờ.'
+      ],
+      incident_sla: [
+        { severity: 'CRITICAL', acknowledge: '≤ 15 phút', contain: '≤ 1 giờ', resolve: '≤ 4 giờ', examples: 'Lộ tài khoản Admin, rò rỉ dữ liệu cá nhân, DDoS gián đoạn dịch vụ, ransomware' },
+        { severity: 'HIGH', acknowledge: '≤ 1 giờ', contain: '≤ 4 giờ', resolve: '≤ 24 giờ', examples: 'Đột biến tấn công WAF, Brute-force diện rộng, lỗ hổng SQLi/XSS/IDOR' },
+        { severity: 'MEDIUM', acknowledge: '≤ 4 giờ', contain: '≤ 24 giờ', resolve: '≤ 72 giờ', examples: 'Nghi ngờ lừa đảo / Phishing, quá hạn rà soát quyền / đổi mật khẩu 90 ngày' },
+        { severity: 'LOW', acknowledge: '≤ 24 giờ', contain: '≤ 72 giờ', resolve: '≤ 7 ngày', examples: 'Quét cổng / dò đường dẫn đơn lẻ đã bị WAF chặn' }
+      ],
+      audit_schedule: [
+        { activity: 'Kiểm thử bảo mật tự động (Regression)', cadence: 'Mỗi PR & Hàng tuần', scope: 'Bộ 24 kịch bản kiểm thử tự động OWASP, WAF, RBAC, MFA, HTTPS, Backup' },
+        { activity: 'Audit nội bộ & Rà soát quyền RBAC', cadence: 'Hàng quý (90 ngày/lần)', scope: 'Rà soát tài khoản nhân sự, tuổi mật khẩu 90 ngày, diễn tập phục hồi Backup SHA-256' },
+        { activity: 'Kiểm thử xâm nhập độc lập (Pentest)', cadence: '1–2 lần/năm', scope: 'Đánh giá Black-box/Grey-box bởi bên thứ ba theo OWASP Top 10 (2021) & OWASP ASVS' }
+      ],
+      training_program: [
+        { audience: 'Đội ngũ IT / Dev / SOC', cadence: 'Hàng quý', focus: 'Lập trình an toàn OWASP, phân tích log SIEM, diễn tập ứng cứu sự cố (Tabletop) & phục hồi Backup' },
+        { audience: 'Nhân sự vận hành (Admin, Kiểm duyệt, Kế toán)', cadence: '6 tháng/lần', focus: 'Mật khẩu mạnh + 2FA, chống Phishing/Social Engineering, duyệt eKYC, tuân thủ Nghị định 13/2023/NĐ-CP' },
+        { audience: 'Người dùng cuối (Môi giới & Khách hàng)', cadence: 'Liên tục', focus: 'Phòng tránh lừa đảo cọc BĐS, kiểm tra HTTPS & Tích Xanh eKYC, kênh báo cáo sự cố an ninh' }
+      ],
+      governance_docs: [
+        { file: 'docs/SECURITY_POLICY.md', title: 'Chính sách An toàn Thông tin & Bảo vệ Dữ liệu (NĐ 13/2023/NĐ-CP)' },
+        { file: 'docs/INCIDENT_RESPONSE_PLAN.md', title: 'Quy trình Ứng cứu & Xử lý Sự cố Bảo mật (IRP 6 bước & SLA)' },
+        { file: 'docs/CDN_WAF_DDOS_GUIDE.md', title: 'Hướng dẫn Triển khai Cloudflare CDN, WAF Cloud, Nginx & Anti-DDoS' },
+        { file: 'docs/AUDIT_PENTEST_TRAINING_PLAN.md', title: 'Kế hoạch Audit OWASP, Pentest Bên thứ 3 & Đào tạo Văn hóa Bảo mật' }
+      ].map((d) => ({
+        ...d,
+        available: fs.existsSync(path.join(__dirname, '..', '..', d.file))
+      }))
     });
   });
 

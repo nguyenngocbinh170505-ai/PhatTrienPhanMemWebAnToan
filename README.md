@@ -26,7 +26,7 @@ Copy `.env.example` thành `.env` (tệp `.env` nằm trong `.gitignore`, tuyệ
 | :--- | :--- |
 | `npm start` | Chạy máy chủ HTTP (3000) & HTTPS (3443) |
 | `npm run start:https` | Bật chuyển hướng tự động 301 HTTP → HTTPS |
-| `npm run test:security` | Chạy bộ **15 bài kiểm thử bảo mật & nghiệp vụ tự động** |
+| `npm run test:security` | Chạy bộ **24 bài kiểm thử bảo mật & nghiệp vụ tự động** |
 | `npm run cert:gen` | Sinh lại chứng chỉ SSL/TLS cục bộ |
 | `npm run backup` | Tạo bản sao lưu SQLite kèm kiểm tra toàn vẹn SHA-256 |
 | `node --no-warnings scripts/refresh-db.js` | Làm mới dữ liệu mẫu về trạng thái ban đầu |
@@ -42,8 +42,17 @@ Copy `.env.example` thành `.env` (tệp `.env` nằm trong `.gitignore`, tuyệ
 | Môi giới 2 (Chờ eKYC) | `moigioi2@safeland.vn` | `Agent2@SafeLand2026!` | Tùy chọn |
 | Khách hàng | `khachhang@safeland.vn` | `Khach@SafeLand2026!` | Tùy chọn |
 
+## Bộ Tài liệu Quản trị, Vận hành An ninh & Hạ tầng (`docs/`)
+
+| Tài liệu | Nội dung chính |
+| :--- | :--- |
+| `docs/SECURITY_POLICY.md` | Chính sách An toàn Thông tin, phân loại dữ liệu, RBAC, MFA & tuân thủ Nghị định 13/2023/NĐ-CP |
+| `docs/INCIDENT_RESPONSE_PLAN.md` | Quy trình Ứng cứu Sự cố 6 bước (NIST), cam kết SLA theo mức độ & kịch bản ứng cứu nhanh (Playbooks) |
+| `docs/CDN_WAF_DDOS_GUIDE.md` | Hướng dẫn triển khai phòng thủ 3 tầng: Cloudflare CDN/WAF/Anti-DDoS, Nginx `limit_req`/`limit_conn` & Vietnix |
+| `docs/AUDIT_PENTEST_TRAINING_PLAN.md` | Kế hoạch Audit OWASP Top 10/ASVS, Pentest bên thứ 3 (1–2 lần/năm) & Đào tạo văn hóa bảo mật 12 tháng |
+
 ## Quy ước làm việc nhóm trên Git
 
 * Không bao giờ commit thư mục `certs/`, `data/`, `backups/` hay tệp `.env` (đã chặn sẵn trong `.gitignore`).
-* Mỗi thành viên tạo nhánh riêng (`git checkout -b feat/ten-tinh-nang`), chạy `npm run test:security` đảm bảo **15/15 PASS** trước khi tạo Pull Request vào `main`.
+* Mỗi thành viên tạo nhánh riêng (`git checkout -b feat/ten-tinh-nang`), chạy `npm run test:security` đảm bảo **24/24 PASS** trước khi tạo Pull Request vào `main`.
 * Mọi bản merge vào `main` sẽ tự động deploy lên **https://nguyenngocbinh1705.id.vn** qua Render Blueprint (`render.yaml`).

@@ -329,6 +329,60 @@ window.AppController = (function () {
             <button type="submit" class="btn btn-danger">Gửi cảnh báo sự cố tới SOC</button>
           </form>
         </div>
+
+        <!-- Phase 4 Governance: SLA, Audit/Pentest, Security Culture & Docs -->
+        <div class="detail-grid" style="margin-top:20px">
+          <div class="card">
+            <h3 style="margin-top:0">⏱️ Cam kết Xử lý Sự cố (SLA — IRP 6 Bước)</h3>
+            <p class="muted" style="font-size:0.83rem;margin-top:0">Chu trình NIST: Chuẩn bị → Phát hiện → Cô lập → Khắc phục → Phục hồi → Rút kinh nghiệm.</p>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Mức độ</th><th>Tiếp nhận</th><th>Cô lập</th><th>Khắc phục</th></tr></thead>
+                <tbody>
+                  ${(data.incident_sla || []).map((s) => `
+                    <tr>
+                      <td><span class="tag ${s.severity === 'CRITICAL' || s.severity === 'HIGH' ? 'tag-danger' : s.severity === 'MEDIUM' ? 'tag-warn' : 'tag-buy'}">${esc(s.severity)}</span></td>
+                      <td class="mono">${esc(s.acknowledge)}</td>
+                      <td class="mono">${esc(s.contain)}</td>
+                      <td class="mono">${esc(s.resolve)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0">📋 Kế hoạch Audit, Pentest &amp; Đào tạo Định kỳ</h3>
+            ${(data.audit_schedule || []).map((a) => `
+              <div style="padding:7px 0;border-bottom:1px solid var(--surface-alt);font-size:0.83rem">
+                <strong>${esc(a.activity)}</strong> <span class="tag tag-vip">${esc(a.cadence)}</span>
+                <div class="muted" style="margin-top:2px">${esc(a.scope)}</div>
+              </div>
+            `).join('')}
+            <h4 style="margin:12px 0 6px">🎓 Văn hóa Bảo mật &amp; Đào tạo Nhân sự</h4>
+            ${(data.training_program || []).map((t) => `
+              <div style="padding:5px 0;font-size:0.82rem">
+                <strong>${esc(t.audience)}</strong> (<span class="mono">${esc(t.cadence)}</span>): <span class="muted">${esc(t.focus)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px">
+          <h3 style="margin-top:0">📚 Bộ Tài liệu Quản trị, Vận hành &amp; Hạ tầng Chống DDoS (docs/)</h3>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px">
+            ${(data.governance_docs || []).map((doc) => `
+              <div style="background:var(--surface-alt);padding:12px;border-radius:10px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                  <span class="mono" style="font-size:0.78rem;color:var(--primary);font-weight:700">${esc(doc.file)}</span>
+                  <span class="tag ${doc.available ? 'tag-success' : 'tag-warn'}">${doc.available ? '✓ Sẵn sàng' : 'Thiếu'}</span>
+                </div>
+                <div class="muted" style="font-size:0.82rem;margin-top:6px">${esc(doc.title)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
       `;
     } catch (e) {
       root.innerHTML = `<div class="card">Lỗi tải chính sách bảo mật: ${esc(e.message)}</div>`;

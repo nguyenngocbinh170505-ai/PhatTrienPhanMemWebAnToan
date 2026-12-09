@@ -662,6 +662,27 @@ async function runTests() {
     assert.ok(renderYaml.includes('NODE_ENV') && renderYaml.includes('production'));
   });
 
+  await check('24. Phase 4 Governance Docs, IRP SLA, Audit/Pentest & Training Program', async () => {
+    const pol = await request({ path: '/api/security/policy' });
+    assert.equal(pol.status, 200);
+    assert.equal(pol.json.incident_sla.length, 4);
+    assert.ok(pol.json.audit_schedule.length >= 3);
+    assert.ok(pol.json.training_program.length >= 3);
+    assert.equal(pol.json.governance_docs.length, 4);
+    assert.ok(pol.json.governance_docs.every((d) => d.available === true));
+
+    // Verify key required governance content exists in docs/
+    const rootDir = path.join(__dirname, '..');
+    const secPolicy = fs.readFileSync(path.join(rootDir, 'docs', 'SECURITY_POLICY.md'), 'utf8');
+    assert.ok(secPolicy.includes('13/2023/NĐ-CP') && secPolicy.includes('Least Privilege'));
+    const irp = fs.readFileSync(path.join(rootDir, 'docs', 'INCIDENT_RESPONSE_PLAN.md'), 'utf8');
+    assert.ok(irp.includes('SLA') && irp.includes('CRITICAL') && irp.includes('Playbooks'));
+    const ddos = fs.readFileSync(path.join(rootDir, 'docs', 'CDN_WAF_DDOS_GUIDE.md'), 'utf8');
+    assert.ok(ddos.includes('Cloudflare') && ddos.includes('limit_req_zone') && ddos.includes('Vietnix'));
+    const audit = fs.readFileSync(path.join(rootDir, 'docs', 'AUDIT_PENTEST_TRAINING_PLAN.md'), 'utf8');
+    assert.ok(audit.includes('OWASP Top 10') && audit.includes('Pentest') && audit.includes('Phishing'));
+  });
+
   httpServer.close();
   if (httpsServer) httpsServer.close();
 
