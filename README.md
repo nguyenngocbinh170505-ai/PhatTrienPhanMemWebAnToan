@@ -15,8 +15,10 @@ npm start
 > 1. Khởi tạo SQLite (`data/safeland.db`) với **24 bất động sản** (đầy đủ 14 ảnh thực tế, 9 ảnh VR 360° HD WebGL và 7 video thực tế MP4 streaming HTTP 206).
 > 2. Tự sinh chứng chỉ TLS cục bộ (`certs/server.key`, `certs/server.crt`) và mở đồng thời **HTTP (`3000`)** & **HTTPS TLSv1.2+ (`3443`)**.
 
-### Cấu hình gửi Email OTP đăng ký thật (tùy chọn)
-Copy `.env.example` thành `.env` (tệp `.env` nằm trong `.gitignore`, tuyệt đối không đẩy lên Git) và điền Gmail + Mật khẩu ứng dụng (App Password 16 ký tự).
+### Cấu hình gửi Email OTP & Trợ lý tư vấn AI (tùy chọn)
+Copy `.env.example` thành `.env` (tệp `.env` nằm trong `.gitignore`, tuyệt đối không đẩy lên Git):
+* `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`: Gmail + Mật khẩu ứng dụng (16 ký tự) để gửi Email OTP đăng ký thật.
+* `GEMINI_API_KEY` *(hoặc `GROQ_API_KEY` / `OPENAI_API_KEY`)*: kích hoạt Trợ lý tư vấn AI đa lĩnh vực tự động dò model mới nhất (nếu để trống vẫn chạy AI chuyên ngành BĐS nội bộ + kết nối trực tiếp Môi giới).
 
 ### Các lệnh hữu ích
 
