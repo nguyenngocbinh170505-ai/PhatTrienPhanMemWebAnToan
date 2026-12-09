@@ -97,7 +97,9 @@ window.CustomerModule = (function () {
   function renderBanners() {
     const strip = document.getElementById('bannerStrip');
     if (!strip) return;
-    const banners = window.SafeLandState.meta.banners || [];
+    const u = window.SafeLandState.user;
+    const isStaff = Boolean(u && ['admin', 'moderator', 'accountant'].includes(u.role));
+    const banners = (window.SafeLandState.meta.banners || []).filter((b) => isStaff || b.target_url !== '#security');
     strip.innerHTML = banners.map((b) => `
       <div class="banner-item">
         <div>

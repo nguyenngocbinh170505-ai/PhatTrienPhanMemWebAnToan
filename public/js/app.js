@@ -3,12 +3,16 @@
 window.AppController = (function () {
   const { esc, fmtDate, showToast, openModal, closeModal, apiFetch } = window.SafeLandAPI;
 
+  function isStaffRole(u) {
+    return Boolean(u && ['admin', 'moderator', 'accountant'].includes(u.role));
+  }
+
   async function bootstrap() {
     bindStaticControls();
     bindDelegatedEvents();
     await Promise.all([refreshSession(), loadMeta()]);
     await window.CustomerModule.loadProperties();
-    renderSecurityPolicyView();
+    if (isStaffRole(window.SafeLandState.user)) renderSecurityPolicyView();
     if (window.AssistantWidget) window.AssistantWidget.init();
     setInterval(async () => {
       if (!window.SafeLandState.user) return;
@@ -81,6 +85,16 @@ window.AppController = (function () {
       protoText.textContent = window.location.protocol === 'https:' ? 'HTTPS TLS • WAF' : 'WAF • TLS Ready';
     }
     const u = window.SafeLandState.user;
+    const staff = isStaffRole(u);
+
+    // Show "An toàn Web" page & links ONLY for Admin, Moderator, and Accountant roles
+    document.getElementById('navSecurityBtn')?.classList.toggle('hidden', !staff);
+    document.getElementById('footerSecurityBtn')?.classList.toggle('hidden', !staff);
+    if (window.CustomerModule?.renderBanners) window.CustomerModule.renderBanners();
+    if (!staff && window.SafeLandState.currentView === 'security') {
+      switchView('explore');
+    }
+
     if (!u) {
       authArea.innerHTML = `<button class="btn btn-primary btn-sm" id="btnOpenAuth">Đăng nhập / Đăng ký</button>`;
       document.getElementById('btnOpenAuth').onclick = () => openAuthModal();
@@ -101,6 +115,10 @@ window.AppController = (function () {
   }
 
   function switchView(viewName) {
+    if (viewName === 'security' && !isStaffRole(window.SafeLandState.user)) {
+      showToast('Trang An toàn Web chỉ dành cho tài khoản Admin, Kiểm duyệt viên và Kế toán.', 'error');
+      return;
+    }
     if (!document.getElementById(`view-${viewName}`)) return;
     window.SafeLandState.currentView = viewName;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${viewName}`));
@@ -285,6 +303,10 @@ window.AppController = (function () {
   async function renderSecurityPolicyView() {
     const root = document.getElementById('securityPolicyRoot');
     if (!root) return;
+    if (!isStaffRole(window.SafeLandState.user)) {
+      root.innerHTML = '';
+      return;
+    }
     try {
       const data = await apiFetch('/api/security/policy');
       root.innerHTML = `
