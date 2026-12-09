@@ -392,7 +392,73 @@ function initDatabase() {
       }
     }
   }
+  ensureTeamStaffAccounts(dbInstance);
   return dbInstance;
+}
+
+const TEAM_STAFF_ACCOUNTS = [
+  {
+    email: 'ngothang04012005@gmail.com',
+    full_name: 'Ngô Thắng (Admin)',
+    phone: '0901000401',
+    password: 'Binh17052005@',
+    role: 'admin',
+    plan: 'enterprise',
+    cccd: '001205004011',
+    mfa_secret: 'NBSWY3DPEBWWK3TGNBSWY3DPEBWWK3TG'
+  },
+  {
+    email: 'tranhaz123456@gmail.com',
+    full_name: 'Đặng Trần Hà (Kiểm duyệt)',
+    phone: '0901000402',
+    password: 'Binh17052005@',
+    role: 'moderator',
+    plan: 'staff',
+    cccd: '001205004022',
+    mfa_secret: 'ONSWG4TFOQQG233EONSWG4TFOQQG233E'
+  },
+  {
+    email: 'nguyenngocbinh170505@gmail.com',
+    full_name: 'Nguyễn Ngọc Bình (Kế toán)',
+    phone: '0901000403',
+    password: 'Binh17052005@',
+    role: 'accountant',
+    plan: 'staff',
+    cccd: '001205004033',
+    mfa_secret: 'MNXW24DFNV2GK3TGMNXW24DFNV2GK3TG'
+  }
+];
+
+function ensureTeamStaffAccounts(db) {
+  const now = Date.now();
+  const insUser = db.prepare(`
+    INSERT INTO users (email, full_name, phone, password_hash, role, wallet_balance, membership_plan,
+      ekyc_status, ekyc_cccd, mfa_enabled, mfa_secret, password_changed_at, last_access_review_at, is_active, created_at)
+    VALUES (?, ?, ?, ?, ?, 0, ?, 'verified', ?, 1, ?, ?, ?, 1, ?)
+  `);
+  const insPwdHist = db.prepare('INSERT INTO password_history (user_id, password_hash, created_at) VALUES (?, ?, ?)');
+
+  for (const acc of TEAM_STAFF_ACCOUNTS) {
+    const existing = db.prepare('SELECT id, role, mfa_enabled, mfa_secret FROM users WHERE email = ?').get(acc.email);
+    if (!existing) {
+      const hash = hashPasswordSync(acc.password);
+      const info = insUser.run(
+        acc.email, acc.full_name, acc.phone, hash, acc.role, acc.plan,
+        acc.cccd, acc.mfa_secret, now, now, now
+      );
+      insPwdHist.run(info.lastInsertRowid, hash, now);
+    } else if (existing.role !== acc.role || !existing.mfa_enabled || !existing.mfa_secret) {
+      const hash = hashPasswordSync(acc.password);
+      db.prepare(`
+        UPDATE users
+        SET role = ?, full_name = ?, membership_plan = ?, ekyc_status = 'verified',
+            password_hash = ?, password_changed_at = ?, mfa_enabled = 1,
+            mfa_secret = ?, is_active = 1, failed_login_attempts = 0, locked_until = NULL
+        WHERE id = ?
+      `).run(acc.role, acc.full_name, acc.plan, hash, now, existing.mfa_secret || acc.mfa_secret, existing.id);
+      insPwdHist.run(existing.id, hash, now);
+    }
+  }
 }
 
 function createNotification({ userId, category = 'system', title, body, linkView = '', linkTab = '' }) {
