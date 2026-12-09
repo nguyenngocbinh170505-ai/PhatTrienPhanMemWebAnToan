@@ -148,6 +148,44 @@ async function fetchLiveWeatherIfAsked(message) {
   }
 }
 
+let cachedGeminiModels = { list: null, expiresAt: 0 };
+
+async function discoverGeminiModels(geminiKey) {
+  if (cachedGeminiModels.list && cachedGeminiModels.expiresAt > Date.now()) {
+    return cachedGeminiModels.list;
+  }
+  const fallback = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-3-flash-preview', 'gemini-3.0-flash'];
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`;
+    const data = await getJsonHttps(url, 5000);
+    const models = (data?.models || [])
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => String(m.name || '').replace(/^models\//, ''))
+      .filter((name) => name && !name.includes('embedding') && !name.includes('vision-only') && !name.includes('tts') && !name.includes('image'));
+
+    if (models.length > 0) {
+      // Prioritize latest flash models first
+      const score = (n) => {
+        let s = 0;
+        if (n.includes('flash')) s += 50;
+        if (n.includes('latest')) s += 20;
+        if (n.includes('2.5')) s += 15;
+        if (n.includes('3')) s += 25;
+        if (n.includes('lite')) s += 5;
+        if (n.includes('exp') || n.includes('thinking')) s -= 10;
+        return s;
+      };
+      models.sort((a, b) => score(b) - score(a));
+      const picked = models.slice(0, 5);
+      cachedGeminiModels = { list: picked, expiresAt: Date.now() + 60 * 60 * 1000 };
+      return picked;
+    }
+  } catch (e) {
+    console.warn('[Assistant] Model discovery failed:', e.message);
+  }
+  return fallback;
+}
+
 async function tryCallCloudLLM({ message, history, catalogSummary, contextProp, liveWeather }) {
   const cleanKey = (v) => String(v || '').trim().replace(/^["']|["']$/g, '').trim();
   const geminiKey = cleanKey(process.env.GEMINI_API_KEY);
@@ -195,8 +233,8 @@ async function tryCallCloudLLM({ message, history, catalogSummary, contextProp, 
       contents.push({ role: 'user', parts: [{ text: message }] });
     }
 
-    const geminiModels = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
-    let lastErr = null;
+    const geminiModels = await discoverGeminiModels(geminiKey);
+    const errors = [];
     for (const modelName of geminiModels) {
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(geminiKey)}`;
@@ -204,16 +242,17 @@ async function tryCallCloudLLM({ message, history, catalogSummary, contextProp, 
           systemInstruction: { parts: [{ text: sysPrompt }] },
           contents,
           generationConfig: { temperature: 0.65, maxOutputTokens: 1024 }
-        }, 14000);
+        }, 12000);
         const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
         if (reply) return { reply, engine: modelName };
       } catch (e) {
-        lastErr = e;
+        errors.push(`${modelName}: ${e.message}`);
       }
     }
-    if (lastErr) {
-      console.warn('[Assistant] Gemini error:', lastErr.message);
-      return { llmError: lastErr.message };
+    if (errors.length) {
+      const msg = errors.join(' | ');
+      console.warn('[Assistant] Gemini error:', msg);
+      return { llmError: msg };
     }
   }
 
