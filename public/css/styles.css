@@ -126,8 +126,8 @@ h1, h2, h3, .serif {
 .nav-links {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 3px;
+  justify-content: safe center;
+  gap: 2px;
   padding: 2px;
   flex: 1 1 auto;
   min-width: 0;
@@ -1351,12 +1351,12 @@ tr:hover td { background: #fdfbf9; }
 .footer-links a:hover, .footer-links button:hover { text-decoration: underline; }
 
 /* Responsive & Zoom-Proof Breakpoints (50% - 200% browser zoom + Mobile/Tablet/Desktop) */
-@media (max-width: 1320px) {
+@media (max-width: 1420px) {
   .brand-sub { display: none; }
-  .sec-pill { padding: 5px 8px; font-size: 0.69rem; }
-  .nav-btn { padding: 6px 9px; font-size: 0.8rem; }
+  .sec-pill { display: none; }
+  .nav-btn { padding: 7px 10px; font-size: 0.8rem; }
 }
-@media (max-width: 1180px) {
+@media (max-width: 1260px) {
   .nav-inner {
     flex-wrap: wrap;
     row-gap: 8px;
@@ -1367,10 +1367,12 @@ tr:hover td { background: #fdfbf9; }
     order: 3;
     flex: 1 0 100%;
     justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 4px;
     border-top: 1px solid var(--border);
     padding: 8px 0 2px;
+    overflow-x: visible;
   }
-  .sec-pill { display: none; }
   .search-row-primary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
