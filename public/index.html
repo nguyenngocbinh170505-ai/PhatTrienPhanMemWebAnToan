@@ -12,8 +12,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=21" />
-  <link rel="stylesheet" href="/css/uiverse-elements.css?v=21" />
+  <link rel="stylesheet" href="/css/styles.css?v=22" />
+  <link rel="stylesheet" href="/css/uiverse-elements.css?v=22" />
 </head>
 <body>
   <a class="skip-link" href="#mainAppContainer">Chuyển tới nội dung chính</a>
@@ -109,44 +109,22 @@
   <main class="main-container" id="mainAppContainer">
     <!-- VIEW 1: ARCHITECTURAL EDITORIAL MARKETPLACE -->
     <section class="view active" id="view-explore">
-      <!-- First Screen: Editorial Split Hero + Real Architectural Photograph -->
-      <div class="hero-editorial" data-enter>
-        <div class="hero-copy">
-          <h1 class="hero-title" id="heroTitle">Nhà đất có sổ đỏ gốc, xem trực tiếp với chính chủ.</h1>
-          <p class="hero-subtitle">Mỗi bất động sản trên BĐS An Toàn đều đã qua đối chiếu giấy chứng nhận quyền sử dụng đất và định danh người bán trước khi mở lịch hẹn xem nhà.</p>
-          <div class="hero-actions-row">
-            <a href="#catalogAnchor" class="btn btn-accent btn-lg">
-              <span>Xem danh mục nhà đất</span>
-              <span class="btn-orb" aria-hidden="true">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9"></path><path d="M8.5 4l4 4-4 4"></path></svg>
-              </span>
-            </a>
-            <button type="button" class="btn btn-outline btn-lg" data-nav="agent">
-              <span>Gửi hồ sơ đăng tin</span>
-              <span class="btn-orb" aria-hidden="true">
-                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9"></path><path d="M8.5 4l4 4-4 4"></path></svg>
-              </span>
-            </button>
-          </div>
-          <dl class="hero-facts">
-            <div class="hero-fact">
-              <dt>Hồ sơ đang mở</dt>
-              <dd id="heroFactCount">15 bất động sản</dd>
-            </div>
-            <div class="hero-fact">
-              <dt>Phạm vi tra cứu</dt>
-              <dd>63 tỉnh thành</dd>
-            </div>
-            <div class="hero-fact">
-              <dt>Đặt lịch xem nhà</dt>
-              <dd>Miễn phí xem</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div class="hero-figure">
-          <img src="/images/properties/resort-phuquoc.jpg" alt="Biệt thự gỗ mái ngói nhìn ra hồ bơi và mặt biển lúc hoàng hôn" />
-        </div>
+      <!-- First Screen: ThreeUI <SylvaHero /> (Living Green — exact authored source) -->
+      <div
+        class="threeui-background landing-page-frame sylva-hero-frame"
+        id="sylvaHeroMount"
+        data-threeui-component="SylvaHero"
+        data-variant="living-green"
+        data-state="loading"
+      >
+        <iframe
+          id="sylvaHeroFrame"
+          class="landing-page-frame__iframe"
+          title="Sylva — Into the living world"
+          src="/landing-pages/inner-green-3d.html"
+          sandbox="allow-downloads allow-forms allow-modals allow-popups allow-same-origin allow-scripts"
+          loading="eager"
+        ></iframe>
       </div>
 
       <!-- Integrated Architectural Search & Filter Strip -->
@@ -315,10 +293,11 @@
     </div>
   </footer>
 
-  <script src="/js/api.js?v=21"></script>
-  <script src="/js/customer.js?v=21"></script>
-  <script src="/js/agent.js?v=21"></script>
-  <script src="/js/app.js?v=21"></script>
-  <script src="/js/threeui-topo-shader.js?v=21"></script>
+  <script src="/js/api.js?v=22"></script>
+  <script src="/js/customer.js?v=22"></script>
+  <script src="/js/agent.js?v=22"></script>
+  <script src="/js/app.js?v=22"></script>
+  <script src="/js/sylva-hero.js?v=22"></script>
+  <script src="/js/threeui-topo-shader.js?v=22"></script>
 </body>
 </html>

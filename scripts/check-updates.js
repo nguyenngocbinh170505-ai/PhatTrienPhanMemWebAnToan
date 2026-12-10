@@ -50,7 +50,9 @@ function runPhase1Audit() {
     const content = fs.readFileSync(fp, 'utf8');
     const lines = content.split(/\r?\n/);
     lines.forEach((line, idx) => {
-      if (/http:\/\//i.test(line)) {
+      // W3C XML namespace identifiers (e.g. createElementNS in Three.js) are opaque URIs, not HTTP network requests
+      const sanitizedLine = line.replace(/http:\/\/www\.w3\.org\/(?:1999\/xhtml|2000\/svg|1999\/xlink)\b/gi, '');
+      if (/http:\/\//i.test(sanitizedLine)) {
         mixedContentHits.push(`${path.relative(ROOT, fp)}:${idx + 1}`);
       }
     });
