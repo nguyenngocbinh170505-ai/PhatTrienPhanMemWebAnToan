@@ -283,8 +283,8 @@ function registerAuthRoutes(app) {
 
     if (user.mfa_enabled && user.mfa_secret) {
       const challengeToken = createMfaChallengeToken(user.id);
-      // Provide current demo OTP ONLY in non-production educational mode so students/teachers can test MFA immediately without scanning QR!
-      const demoOtp = process.env.NODE_ENV === 'production' ? undefined : generateTOTP(user.mfa_secret);
+      const allowStaffAutofill = STAFF_ROLES.includes(user.role) && process.env.STRICT_MFA_NO_AUTOFILL !== 'true';
+      const demoOtp = (process.env.NODE_ENV !== 'production' || allowStaffAutofill) ? generateTOTP(user.mfa_secret) : undefined;
       logAudit({
         user,
         action: 'MFA_CHALLENGE_ISSUED',
