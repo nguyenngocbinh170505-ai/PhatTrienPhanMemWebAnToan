@@ -20,14 +20,14 @@ window.AppController = (function () {
       const link = document.createElement('link');
       link.id = 'adminPageCss';
       link.rel = 'stylesheet';
-      link.href = '/css/pages/admin.css?v=35';
+      link.href = '/css/pages/admin.css?v=37';
       document.head.appendChild(link);
     }
     if (window.AdminModule) return Promise.resolve();
     if (adminScriptPromise) return adminScriptPromise;
     adminScriptPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/js/pages/admin.page.js?v=36';
+      script.src = '/js/pages/admin.page.js?v=37';
       script.onload = () => resolve();
       script.onerror = () => {
         adminScriptPromise = null;
@@ -52,7 +52,7 @@ window.AppController = (function () {
         btn.id = 'navAdminBtn';
         btn.dataset.route = '/admin';
         btn.dataset.navKey = 'admin';
-        btn.textContent = 'SOC Admin';
+        btn.textContent = 'Quản trị';
         mainNav.appendChild(btn);
       }
       if (mainContainer && !existingView) {
@@ -877,9 +877,11 @@ window.AppController = (function () {
       syncAdminPortalMount(true);
     }
 
+    const navbar = document.getElementById('navbar');
     const mainContainer = document.getElementById('mainAppContainer');
     const siteFooter = document.getElementById('siteFooter');
     const aiRoot = document.getElementById('htbAssistantRoot');
+    if (navbar) navbar.classList.toggle('hidden', route.page === 'admin');
     if (mainContainer) mainContainer.classList.toggle('soc-fullwidth', route.page === 'admin');
     if (siteFooter) siteFooter.classList.toggle('hidden', route.page === 'admin');
     if (aiRoot) aiRoot.classList.toggle('is-hidden-on-admin', route.page === 'admin');
@@ -908,7 +910,7 @@ window.AppController = (function () {
       window.AuthPage.mount(prefill, route.mode || 'login');
     } else if (route.page === 'admin') {
       const root = document.getElementById('adminPortalRoot');
-      if (root) root.innerHTML = '<div class="card" style="margin:24px"><div class="ui-loading-row"><span class="ui-loader" aria-hidden="true"></span><span>Đang nạp trung tâm SOC Admin...</span></div></div>';
+      if (root) root.innerHTML = '<div class="card" style="margin:24px"><div class="ui-loading-row"><span class="ui-loader" aria-hidden="true"></span><span>Đang nạp khu vực Quản trị HTB LAND...</span></div></div>';
       try {
         await ensureAdminAssetsLoaded();
         await window.AdminModule.render();
