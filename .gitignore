@@ -1,27 +1,41 @@
-# Bảo mật: tuyệt đối không đẩy private key TLS, biến môi trường, DB cục bộ & backup lên Git
-certs/
-*.key
-*.pem
-*.crt
+# Secrets, TLS private keys & environment variables (NEVER commit)
 .env
 .env.*
 !.env.example
+nginx/certs/*
+!nginx/certs/.gitkeep
+*.key
+*.pem
+*.crt
 
-# Dữ liệu runtime (mỗi máy đồng đội tự khởi tạo tự động khi chạy npm start)
-data/
-backups/
-
-# Dependencies & Logs
+# Runtime databases, logs, backups & private user uploads
 node_modules/
+logs/*
+!logs/.gitkeep
+backups/daily/*
+!backups/daily/.gitkeep
+backups/weekly/*
+!backups/weekly/.gitkeep
+backups/replica/
+backups/*.db
+backups/*.db-*
+backups/.drill-*
+backups/*.enc
+backups/manifest.json
+storage/quarantine/*
+!storage/quarantine/.gitkeep
+storage/verified/images/*
+!storage/verified/images/.gitkeep
+storage/verified/documents/*
+!storage/verified/documents/.gitkeep
+web-app/prisma/dev.db*
+data/
+
+# Editor, OS & local preview caches
 npm-debug.log*
-*.log
-
-# Ảnh chụp màn hình slide cá nhân ở thư mục gốc (tránh lộ thông báo cá nhân lên Git)
-179673022*.jpg
-
-# OS & Editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
 .taste-skill/
+.impeccable/

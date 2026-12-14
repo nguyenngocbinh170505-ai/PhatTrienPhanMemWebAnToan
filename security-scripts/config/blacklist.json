@@ -1,0 +1,16 @@
+{
+  "updatedAt": "2026-12-14T00:00:00Z",
+  "blockedIps": [
+    "198.51.100.23",
+    "203.0.113.77"
+  ],
+  "blockedPhones": [
+    "0900000999",
+    "0888999000"
+  ],
+  "blockedDomains": [
+    "phishing-bds.example",
+    "scam-deposit-now.example",
+    "malware-cdn.example"
+  ]
+}

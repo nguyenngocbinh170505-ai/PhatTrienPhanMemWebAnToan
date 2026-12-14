@@ -1,15 +1,24 @@
 {
-  "name": "safeland-pro-secure-real-estate",
-  "version": "1.0.0",
-  "description": "SafeLand Pro - Website Quản lý & Đăng tin Bất động sản An toàn (Node.js) đáp ứng đầy đủ 10 yêu cầu An toàn Web & 3 phân hệ Khách hàng / Môi giới / Quản trị",
-  "main": "server.js",
+  "name": "realestate-secure-platform",
+  "version": "2.0.0",
+  "description": "BĐS An Toàn — Nền tảng Quản lý & Giao dịch Bất động sản An toàn gồm 2 phân hệ: web-app (HTTPS, CSP, WAF, RBAC, MFA TOTP, Anti-IDOR, SIEM) & security-scripts (CLI, FIM SHA-256, Media Auditor, Log Monitor, AES-256 Backup)",
+  "main": "web-app/src/server.js",
   "scripts": {
-    "start": "node --no-warnings server.js",
-    "start:https": "FORCE_HTTPS=true node --no-warnings server.js",
-    "cert:gen": "node scripts/generate-cert.js",
-    "backup": "node --no-warnings -e \"require('./src/db/database').initDatabase(); const b = require('./src/security/backup'); console.log(b.createBackup('cli-manual'));\"",
-    "audit:deps": "node --no-warnings scripts/check-updates.js",
-    "test:security": "node --no-warnings scripts/security-test.js"
+    "start": "node --no-warnings web-app/src/server.js",
+    "start:https": "FORCE_HTTPS=true node --no-warnings web-app/src/server.js",
+    "db:seed": "node --no-warnings web-app/prisma/seed.js",
+    "test:security": "node --no-warnings web-app/tests/security.test.js",
+    "audit:deps": "node --no-warnings security-scripts/jobs/dep-scanner.js",
+    "sec:cli": "node --no-warnings security-scripts/bin/cli.js",
+    "sec:all": "node --no-warnings security-scripts/bin/cli.js all",
+    "sec:fim:init": "node --no-warnings security-scripts/jobs/fim-watcher.js --init",
+    "sec:fim:check": "node --no-warnings security-scripts/jobs/fim-watcher.js",
+    "sec:media": "node --no-warnings security-scripts/jobs/media-auditor.js",
+    "sec:listings": "node --no-warnings security-scripts/jobs/listing-scanner.js",
+    "sec:logs": "node --no-warnings security-scripts/jobs/log-monitor.js",
+    "sec:backup": "node --no-warnings security-scripts/jobs/auto-backup.js",
+    "sec:bruteforce": "node --no-warnings security-scripts/jobs/brute-force-test.js",
+    "sec:schedule": "node --no-warnings security-scripts/scheduler.js"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -19,9 +28,11 @@
     "web-security",
     "waf",
     "rbac",
+    "idor",
     "mfa",
     "totp",
     "siem",
+    "fim",
     "https",
     "nodejs"
   ],
