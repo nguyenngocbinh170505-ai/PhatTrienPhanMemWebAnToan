@@ -1,11 +1,16 @@
 'use strict';
 
 window.AgentModule = (function () {
-  const { esc, fmtPrice, fmtDate, showToast, apiFetch } = window.SafeLandAPI;
+  const { esc, fmtPrice, fmtVnd, fmtDate, showToast, openModal, apiFetch } = window.SafeLandAPI;
   let activeTab = 'upload';
   let cachedListings = [];
   let cachedLeads = [];
   let cachedDocs = [];
+  let cachedWallet = { balance: 0, membership_plan: 'free', transactions: [], plans: [] };
+  let cachedAnalytics = {
+    summary: { total_listings: 0, approved_listings: 0, total_views: 0, total_phone_clicks: 0, total_leads: 0, conversion_rate: 0 },
+    topListings: []
+  };
   let uploadedFiles = [];
 
   function getProvincesList() {
@@ -36,16 +41,20 @@ window.AgentModule = (function () {
       return;
     }
 
-    root.innerHTML = '<div class="card"><div class="ui-loading-row"><span class="ui-loader" aria-hidden="true"></span><span>Đang tải kênh đăng tin và hồ sơ sổ đỏ...</span></div></div>';
+    root.innerHTML = '<div class="card"><div class="ui-loading-row"><span class="ui-loader" aria-hidden="true"></span><span>Đang tải kênh đăng tin, ví điện tử và hồ sơ sổ đỏ...</span></div></div>';
     try {
-      const [lRes, ldRes, docRes] = await Promise.all([
+      const [lRes, ldRes, docRes, wRes, aRes] = await Promise.all([
         apiFetch('/api/agent/listings'),
         apiFetch('/api/agent/leads'),
-        apiFetch('/api/documents/my').catch(() => ({ items: [] }))
+        apiFetch('/api/documents/my').catch(() => ({ items: [] })),
+        apiFetch('/api/agent/wallet').catch(() => ({ balance: user.wallet_balance || 0, membership_plan: user.membership_plan || 'free', transactions: [], plans: [] })),
+        apiFetch('/api/agent/analytics').catch(() => ({ summary: { total_listings: 0, approved_listings: 0, total_views: 0, total_phone_clicks: 0, total_leads: 0, conversion_rate: 0 }, topListings: [] }))
       ]);
       cachedListings = lRes.items || [];
       cachedLeads = ldRes.items || [];
       cachedDocs = docRes.items || [];
+      cachedWallet = wRes;
+      cachedAnalytics = aRes;
       paintPortal(root, user);
     } catch (e) {
       root.innerHTML = `<div class="card">Lỗi tải dữ liệu môi giới: ${esc(e.message)}</div>`;
@@ -54,6 +63,10 @@ window.AgentModule = (function () {
 
   function paintPortal(root, user) {
     const brokerCode = `BRK-${88400 + Number(user.id || 1)}-VN`;
+    const s = cachedAnalytics.summary || {};
+    const newLeadsCount = cachedLeads.filter((x) => x.status === 'new').length;
+    const planLabel = String(user.membership_plan || 'free').toUpperCase();
+
     root.innerHTML = `
       <header class="agent-masthead" data-lux="rise">
         <div>
@@ -63,11 +76,41 @@ window.AgentModule = (function () {
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span class="tag tag-slate mono">Mã môi giới: ${esc(brokerCode)}</span>
-          <span class="tag ${user.ekyc_status === 'verified' ? 'tag-verified' : 'tag-warn'}">
-            ${user.ekyc_status === 'verified' ? 'eKYC đã xác thực' : 'eKYC: ' + esc(user.ekyc_status)}
+          <span class="tag tag-slate">Gói: ${esc(planLabel)}</span>
+          <span class="tag ${user.ekyc_status === 'verified' ? 'tag-verified' : user.ekyc_status === 'pending' ? 'tag-warn' : 'tag-danger'}">
+            ${user.ekyc_status === 'verified' ? '✓ eKYC đã xác thực' : 'eKYC: ' + esc(user.ekyc_status)}
           </span>
+          <button type="button" class="btn btn-outline btn-sm" data-action="agent-ekyc-modal">🪪 Xác thực eKYC</button>
         </div>
       </header>
+
+      <div class="agent-kpi-grid" data-lux="rise">
+        <div class="agent-kpi-card">
+          <div class="agent-kpi-label">Số dư Ví điện tử</div>
+          <div class="agent-kpi-val">${esc(fmtVnd(cachedWallet.balance))}</div>
+          <div class="muted" style="font-size:0.78rem">Gói: ${esc(planLabel)}</div>
+        </div>
+        <div class="agent-kpi-card">
+          <div class="agent-kpi-label">Tổng tin đăng</div>
+          <div class="agent-kpi-val">${s.total_listings ?? cachedListings.length}</div>
+          <div class="muted" style="font-size:0.78rem">${s.approved_listings || 0} tin đã duyệt</div>
+        </div>
+        <div class="agent-kpi-card">
+          <div class="agent-kpi-label">Tổng lượt xem tin</div>
+          <div class="agent-kpi-val">${s.total_views || 0}</div>
+          <div class="muted" style="font-size:0.78rem">Hiển thị thực tế</div>
+        </div>
+        <div class="agent-kpi-card">
+          <div class="agent-kpi-label">Lượt bấm xem SĐT</div>
+          <div class="agent-kpi-val">${s.total_phone_clicks || 0}</div>
+          <div class="muted" style="font-size:0.78rem">Chủ động liên hệ</div>
+        </div>
+        <div class="agent-kpi-card">
+          <div class="agent-kpi-label">Khách hàng tiềm năng</div>
+          <div class="agent-kpi-val">${s.total_leads ?? cachedLeads.length}</div>
+          <div class="muted" style="font-size:0.78rem">Tỷ lệ chuyển đổi: ${s.conversion_rate || 0}%</div>
+        </div>
+      </div>
 
       <div class="agent-steps-rail" data-lux="rise">
         <div class="agent-step-item"><span class="agent-step-num">01</span><div><strong>Thông tin nhà đất</strong><span>Loại hình, địa chỉ 63 tỉnh thành &amp; giá minh bạch</span></div></div>
@@ -78,8 +121,10 @@ window.AgentModule = (function () {
       <div class="agent-tabs-bar">
         <button type="button" class="btn ${activeTab === 'upload' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="upload">Đăng tin mới</button>
         <button type="button" class="btn ${activeTab === 'listings' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="listings">Tin đăng của tôi (${cachedListings.length})</button>
-        <button type="button" class="btn ${activeTab === 'leads' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="leads">Lịch hẹn xem nhà (${cachedLeads.length})</button>
+        <button type="button" class="btn ${activeTab === 'leads' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="leads">Lịch hẹn &amp; Tư vấn (${cachedLeads.length}${newLeadsCount ? ` · ${newLeadsCount} mới` : ''})</button>
         <button type="button" class="btn ${activeTab === 'documents' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="documents">Hồ sơ Sổ đỏ bảo mật (${cachedDocs.length})</button>
+        <button type="button" class="btn ${activeTab === 'wallet' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="wallet">Ví điện tử &amp; Hóa đơn</button>
+        <button type="button" class="btn ${activeTab === 'analytics' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="analytics">Thống kê hiệu quả</button>
       </div>
 
       <div id="agentTabContent">${renderTabBody()}</div>
@@ -242,16 +287,17 @@ window.AgentModule = (function () {
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Mã tin &amp; Tiêu đề</th><th>Giá / Diện tích</th><th>Trạng thái bán</th><th>Kiểm duyệt</th><th>Lượt xem</th><th>Thao tác</th></tr>
+              <tr><th>Mã tin &amp; Tiêu đề</th><th>Giá / Diện tích</th><th>Gói tin</th><th>Trạng thái bán</th><th>Kiểm duyệt</th><th>Hiệu quả</th><th>Thao tác</th></tr>
             </thead>
             <tbody>
               ${cachedListings.map((p) => `
                 <tr>
                   <td>
-                    <strong class="mono">${esc(p.code)}</strong><br/>
+                    <strong class="mono">${esc(p.code)}</strong> ${p.is_visible ? '' : '<span class="tag tag-warn">Đang ẩn</span>'}<br/>
                     <span>${esc(p.title)}</span>
                   </td>
                   <td><strong>${esc(fmtPrice(p.price, p.transaction_type))}</strong><br/><span class="muted">${p.area} m² • ${esc(p.province)}</span></td>
+                  <td><span class="tag tag-slate">${esc((p.tier || 'standard').toUpperCase())}</span></td>
                   <td>
                     <select data-action="agent-sale-status" data-id="${p.id}" style="width:auto;height:32px;font-size:0.78rem">
                       <option value="available" ${p.sale_status === 'available' ? 'selected' : ''}>Đang giao dịch</option>
@@ -260,12 +306,13 @@ window.AgentModule = (function () {
                     </select>
                   </td>
                   <td><span class="tag ${p.moderation_status === 'approved' ? 'tag-success' : p.moderation_status === 'pending' ? 'tag-warn' : 'tag-danger'}">${esc(p.moderation_status.toUpperCase())}</span></td>
-                  <td class="tabular">${p.views_count}</td>
+                  <td class="mono tabular" style="font-size:0.78rem">👁 ${p.views_count || 0} · 📞 ${p.phone_clicks || 0} · ♥ ${p.saves_count || 0}</td>
                   <td>
                     <div style="display:flex;gap:6px;flex-wrap:wrap">
-                      <button class="btn btn-outline btn-sm" data-action="open-detail" data-id="${p.id}">Xem</button>
-                      <button class="btn btn-outline btn-sm" data-action="agent-push-listing" data-id="${p.id}">Đẩy tin</button>
-                      <button class="btn btn-danger-soft btn-sm" data-action="agent-delete-listing" data-id="${p.id}">Xóa</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-action="open-detail" data-id="${p.id}">Xem</button>
+                      <button type="button" class="btn btn-accent btn-sm" data-action="agent-promote-modal" data-id="${p.id}">🚀 Đẩy / VIP</button>
+                      <button type="button" class="btn btn-outline btn-sm" data-action="agent-toggle-vis" data-id="${p.id}" data-vis="${p.is_visible ? '0' : '1'}">${p.is_visible ? 'Ẩn' : 'Hiện'}</button>
+                      <button type="button" class="btn btn-danger-soft btn-sm" data-action="agent-delete-listing" data-id="${p.id}">Xóa</button>
                     </div>
                   </td>
                 </tr>
@@ -328,10 +375,94 @@ window.AgentModule = (function () {
       `;
     }
 
+    if (activeTab === 'wallet') {
+      const user = window.SafeLandState.user || {};
+      return `
+        <div class="detail-layout" style="margin-top:0;margin-bottom:22px;align-items:start">
+          <div class="card">
+            <h3 style="margin-top:0">Nạp tiền vào Ví BĐS An Toàn (VietQR / MoMo / Thẻ)</h3>
+            <form id="walletDepositForm" style="display:flex;flex-direction:column;gap:12px">
+              <label>Số tiền nạp (VNĐ)
+                <input type="number" name="amount" value="2000000" min="50000" step="50000" required />
+              </label>
+              <label>Phương thức thanh toán
+                <select name="method">
+                  <option value="VietQR Ngân hàng">VietQR Chuyển khoản 24/7 (Tự động)</option>
+                  <option value="Ví MoMo">Ví điện tử MoMo</option>
+                  <option value="Thẻ Visa / Mastercard">Thẻ Quốc tế Visa / Mastercard</option>
+                </select>
+              </label>
+              <div style="display:flex;align-items:center;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:6px;border:1px solid var(--border)">
+                <div style="width:68px;height:68px;background:#fff;border:1px solid var(--accent);border-radius:4px;display:grid;place-items:center;font-weight:700;font-size:0.72rem;text-align:center;flex-shrink:0">VIETQR<br/>24/7</div>
+                <div class="muted" style="font-size:0.84rem">
+                  Ngân hàng: <strong>Vietcombank — BĐS An Toàn</strong><br/>
+                  STK: <span class="mono">00110088996688</span><br/>
+                  Nội dung: <span class="mono">NAPVI ${esc(user.email || '')}</span>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-accent">Xác nhận nạp tiền ngay</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0">Gói Hội Viên Môi Giới Pro</h3>
+            <p class="muted">Giảm ngay <strong>20%</strong> chi phí nâng cấp Tin VIP / Tin Nổi Bật, ưu tiên duyệt eKYC Tích Xanh và tăng thứ hạng hiển thị.</p>
+            <div style="font-family:var(--font-display);font-size:1.55rem;font-weight:500;color:var(--accent);margin:12px 0">1.500.000 VNĐ / 30 ngày</div>
+            <button type="button" class="btn btn-primary" data-action="agent-buy-pro">Nâng cấp Hội viên Pro ngay</button>
+            <div class="muted" style="margin-top:12px;font-size:0.82rem">Gợi ý mã khuyến mãi khi đẩy tin: <span class="mono">SAFELAND20</span> (-20%), <span class="mono">VIPNEW50</span> (-50%).</div>
+          </div>
+        </div>
+
+        <h3 style="margin:0 0 12px">Lịch sử giao dịch &amp; Xuất hóa đơn</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mã hóa đơn</th><th>Loại</th><th>Phương thức</th><th>Số tiền</th><th>Mô tả</th><th>Thời gian</th><th>Hóa đơn</th></tr></thead>
+            <tbody>
+              ${(cachedWallet.transactions || []).length ? (cachedWallet.transactions || []).map((t) => `
+                <tr>
+                  <td class="mono"><strong>${esc(t.invoice_code)}</strong></td>
+                  <td><span class="tag ${t.amount >= 0 ? 'tag-success' : 'tag-slate'}">${esc(String(t.type || '').toUpperCase())}</span></td>
+                  <td>${esc(t.method)}</td>
+                  <td style="font-weight:700;color:${t.amount >= 0 ? 'var(--emerald-text)' : 'var(--danger)'}">${t.amount >= 0 ? '+' : ''}${esc(fmtVnd(t.amount))}</td>
+                  <td>${esc(t.description)} ${t.promo_code ? `<span class="tag tag-verified">${esc(t.promo_code)}</span>` : ''}</td>
+                  <td class="muted">${fmtDate(t.created_at)}</td>
+                  <td><button type="button" class="btn btn-outline btn-sm" data-action="agent-print-invoice" data-inv="${esc(t.invoice_code)}">🧾 Xuất HĐ</button></td>
+                </tr>
+              `).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">Chưa có giao dịch ví nào.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    if (activeTab === 'analytics') {
+      const top = cachedAnalytics.topListings || [];
+      const maxViews = Math.max(...top.map((x) => x.views_count || 0), 1);
+      return `
+        <div class="card">
+          <h3 style="margin-top:0">Báo cáo hiệu quả từng tin đăng (Lượt xem · Bấm SĐT · Lưu tin)</h3>
+          ${top.length ? top.map((item) => {
+            const pct = Math.max(6, Math.round(((item.views_count || 0) / maxViews) * 100));
+            return `
+              <div style="margin-bottom:16px">
+                <div style="display:flex;justify-content:space-between;gap:10px;font-size:0.88rem;margin-bottom:6px;flex-wrap:wrap">
+                  <strong>#${esc(item.code)} — ${esc(item.title.slice(0, 66))}</strong>
+                  <span class="mono">👁 ${item.views_count || 0} | 📞 ${item.phone_clicks || 0} | ♥ ${item.saves_count || 0}</span>
+                </div>
+                <div class="agent-bar-track">
+                  <div class="agent-bar-fill" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('') : '<p class="muted">Chưa có dữ liệu hiệu quả tin đăng.</p>'}
+        </div>
+      `;
+    }
+
     return `
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Khách hàng</th><th>BĐS quan tâm</th><th>Lịch hẹn &amp; Ghi chú</th><th>Trạng thái</th><th>Hội thoại</th></tr></thead>
+          <thead><tr><th>Khách hàng</th><th>BĐS quan tâm</th><th>Lịch hẹn &amp; Ghi chú</th><th>Trạng thái</th><th>Hội thoại &amp; Gọi</th></tr></thead>
           <tbody>
             ${cachedLeads.length ? cachedLeads.map((l) => `
               <tr>
@@ -343,16 +474,89 @@ window.AgentModule = (function () {
                 </td>
                 <td>
                   <select data-action="agent-lead-status" data-id="${l.id}" style="width:auto;height:32px;font-size:0.78rem">
-                    ${['new', 'contacted', 'viewed', 'closed', 'cancelled'].map((s) => `<option value="${s}" ${l.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+                    ${['new', 'contacted', 'viewed', 'closed', 'cancelled'].map((st) => `<option value="${st}" ${l.status === st ? 'selected' : ''}>${st}</option>`).join('')}
                   </select>
                 </td>
-                <td><button class="btn btn-outline btn-sm" data-action="open-lead-chat" data-id="${l.id}">💬 Nhắn tin</button></td>
+                <td>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn btn-primary btn-sm" data-action="open-lead-chat" data-id="${l.id}">💬 Nhắn tin</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-action="call-phone" data-phone="${esc(l.customer_phone)}" data-name="${esc(l.customer_name)}">📞 Gọi khách</button>
+                  </div>
+                </td>
               </tr>
-            `).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Chưa có lịch hẹn xem nhà nào.</td></tr>'}
+            `).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Chưa có lịch hẹn xem nhà hay hội thoại nào.</td></tr>'}
           </tbody>
         </table>
       </div>
     `;
+  }
+
+  function openPromoteModal(id) {
+    openModal(`
+      <h3 style="margin-top:0">🚀 Đẩy tin &amp; Nâng cấp Gói hiển thị VIP</h3>
+      <form id="promoteListingForm" data-id="${id}" style="display:flex;flex-direction:column;gap:12px">
+        <label>Chọn hình thức nâng cấp
+          <select name="action">
+            <option value="push">Đẩy tin lên đầu ngay lập tức (50.000đ)</option>
+            <option value="schedule_push">Hẹn giờ đẩy tin tự động (50.000đ)</option>
+            <option value="upgrade_vip">Nâng cấp Tin VIP Vàng 15 ngày (450.000đ)</option>
+            <option value="upgrade_featured">Nâng cấp Tin Nổi Bật Kim Cương 15 ngày (950.000đ)</option>
+            <option value="renew">Gia hạn hiển thị thêm 30 ngày (100.000đ)</option>
+          </select>
+        </label>
+        <label>Thời điểm hẹn giờ (nếu chọn Hẹn giờ đẩy tin)
+          <input type="datetime-local" name="scheduled_at" />
+        </label>
+        <label>Mã giảm giá / Khuyến mãi (tùy chọn: SAFELAND20 hoặc VIPNEW50)
+          <input name="promo_code" placeholder="Nhập mã khuyến mãi..." />
+        </label>
+        <button type="submit" class="btn btn-accent">Thanh toán từ Ví &amp; Thực hiện</button>
+      </form>
+    `);
+  }
+
+  function openEkycModal() {
+    openModal(`
+      <h3 style="margin-top:0">🪪 Xác thực danh tính Môi giới (eKYC CCCD)</h3>
+      <p class="muted" style="font-size:0.88rem">Sau khi được Quản trị viên duyệt CCCD, các tin đăng của bạn sẽ hiển thị dấu xác thực uy tín eKYC.</p>
+      <form id="ekycSubmitForm" style="display:flex;flex-direction:column;gap:12px">
+        <label>Số CCCD gắn chip (12 chữ số) *
+          <input name="cccd" required pattern="[0-9]{12}" maxlength="12" placeholder="Ví dụ: 001095001234" />
+        </label>
+        <label>Ghi chú chứng chỉ hành nghề môi giới
+          <input name="note" placeholder="Mã chứng chỉ môi giới BĐS hoặc sàn giao dịch..." />
+        </label>
+        <button type="submit" class="btn btn-accent btn-sm" style="align-self:flex-start">Gửi hồ sơ duyệt eKYC</button>
+      </form>
+    `);
+  }
+
+  function openInvoiceModal(invoiceCode) {
+    const tx = (cachedWallet?.transactions || []).find((t) => t.invoice_code === invoiceCode);
+    if (!tx) return;
+    const user = window.SafeLandState.user || {};
+    openModal(`
+      <div style="border:1px solid var(--accent);border-radius:6px;padding:22px">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px">
+          <div>
+            <h3 style="margin:0;color:var(--primary)">HÓA ĐƠN ĐIỆN TỬ BĐS AN TOÀN</h3>
+            <div class="muted" style="font-size:0.84rem">Mã hóa đơn: <strong class="mono">${esc(tx.invoice_code)}</strong></div>
+          </div>
+          <span class="tag tag-success">ĐÃ THANH TOÁN</span>
+        </div>
+        <p><strong>Khách hàng:</strong> ${esc(user.full_name || '')} (${esc(user.email || '')})</p>
+        <p><strong>Nội dung:</strong> ${esc(tx.description)}</p>
+        <p><strong>Phương thức:</strong> ${esc(tx.method)}</p>
+        <p><strong>Thời gian:</strong> ${fmtDate(tx.created_at)}</p>
+        ${tx.discount > 0 ? `<p><strong>Khuyến mãi (${esc(tx.promo_code)}):</strong> -${esc(fmtVnd(tx.discount))}</p>` : ''}
+        <div style="font-family:var(--font-display);font-size:1.35rem;font-weight:500;color:var(--accent);margin-top:12px">Tổng tiền: ${esc(fmtVnd(Math.abs(tx.amount)))}</div>
+        <div style="margin-top:16px">
+          <button type="button" class="btn btn-primary btn-sm" id="btnPrintNow">🖨 In / Lưu PDF</button>
+        </div>
+      </div>
+    `);
+    const printBtn = document.getElementById('btnPrintNow');
+    if (printBtn) printBtn.onclick = () => window.print();
   }
 
   function bindUploadControl() {
@@ -437,7 +641,17 @@ window.AgentModule = (function () {
     if (user) paintPortal(document.getElementById('agentPortalRoot'), user);
   }
 
-  return { render, setTab, removeUploaded, removeUpload: removeUploaded, getUploadedUrls, clearUploads };
+  return {
+    render,
+    setTab,
+    removeUploaded,
+    removeUpload: removeUploaded,
+    getUploadedUrls,
+    clearUploads,
+    openPromoteModal,
+    openEkycModal,
+    openInvoiceModal
+  };
 })();
 
 window.AgentPage = window.AgentModule;

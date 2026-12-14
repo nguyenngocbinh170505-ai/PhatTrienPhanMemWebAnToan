@@ -22,12 +22,22 @@ window.HomePage = (function () {
     const bedText = p.bedrooms > 0 ? ` · ${p.bedrooms} PN` : '';
     const legalLabel = p.legal_status || 'Đã đối chiếu sổ đỏ';
     const delayMs = isLead ? 0 : (index % 2 === 1 ? 0 : 90);
+    const isSaved = Boolean(window.SafeLandState.wishlistIds && window.SafeLandState.wishlistIds.has(p.id));
+    const isCompared = Boolean(window.SafeLandState.compareIds && window.SafeLandState.compareIds.includes(p.id));
+    const cardActionsHtml = `
+      <div class="prop-card-actions">
+        <button type="button" class="prop-action-btn ${isSaved ? 'is-saved' : ''}" data-action="toggle-wishlist" data-id="${p.id}" title="Lưu tin yêu thích" aria-label="Lưu tin yêu thích" aria-pressed="${isSaved ? 'true' : 'false'}">${isSaved ? '♥' : '♡'}</button>
+        <button type="button" class="prop-action-btn ${isCompared ? 'is-compared' : ''}" data-action="toggle-compare" data-id="${p.id}" title="So sánh bất động sản" aria-label="So sánh bất động sản" aria-pressed="${isCompared ? 'true' : 'false'}">⇄</button>
+      </div>
+      <span class="prop-vr-pill">VR 360°</span>
+    `;
 
     if (isLead) {
       return `
         <article class="prop-card prop-card--lead" data-action="open-detail" data-id="${p.id}" data-lux="curtain" style="--lux-delay:0ms">
           <div class="prop-media">
             <img src="${esc(cover)}" alt="${esc(p.title)}" />
+            ${cardActionsHtml}
           </div>
           <div class="prop-body">
             <div>
@@ -58,6 +68,7 @@ window.HomePage = (function () {
       <article class="prop-card" data-action="open-detail" data-id="${p.id}" data-lux="curtain" style="--lux-delay:${delayMs}ms">
         <div class="prop-media">
           <img src="${esc(cover)}" alt="${esc(p.title)}" loading="lazy" />
+          ${cardActionsHtml}
         </div>
         <div class="prop-body">
           <div class="prop-meta-top">

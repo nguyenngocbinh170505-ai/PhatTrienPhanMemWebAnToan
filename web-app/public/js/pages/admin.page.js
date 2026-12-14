@@ -1,7 +1,7 @@
 'use strict';
 
 window.AdminModule = (function () {
-  const { esc, fmtPrice, fmtDate, showToast, apiFetch } = window.SafeLandAPI;
+  const { esc, fmtPrice, fmtVnd, fmtDate, showToast, apiFetch } = window.SafeLandAPI;
   let activeTab = 'overview';
   let eventFilter = 'all';
   let roleFilter = 'all';
@@ -81,6 +81,28 @@ window.AdminModule = (function () {
           });
           showToast(res.message || (isActive ? 'Đã mở khóa tài khoản.' : 'Đã khóa tài khoản.'), 'info');
           await render();
+        } else if (act === 'admin-ekyc') {
+          const st = btn.dataset.st === 'verified' ? 'verified' : 'rejected';
+          const res = await apiFetch(`/api/admin/users/${btn.dataset.id}/ekyc`, {
+            method: 'POST',
+            body: { status: st }
+          });
+          showToast(res.message || 'Đã cập nhật trạng thái eKYC.', 'success');
+          await render();
+        } else if (act === 'admin-save-plan') {
+          const pid = btn.dataset.id;
+          const price = Number(document.getElementById(`planPrice-${pid}`)?.value || 0);
+          const duration_days = Number(document.getElementById(`planDays-${pid}`)?.value || 15);
+          const res = await apiFetch(`/api/admin/pricing/${pid}`, {
+            method: 'PUT',
+            body: { price, duration_days }
+          });
+          showToast(res.message || 'Đã cập nhật bảng giá dịch vụ.', 'success');
+          await render();
+        } else if (act === 'admin-reconcile') {
+          const res = await apiFetch(`/api/admin/transactions/${btn.dataset.id}/reconcile`, { method: 'POST' });
+          showToast(res.message || 'Đã đối soát giao dịch.', 'success');
+          await render();
         } else if (act === 'soc-create-backup') {
           const res = await apiFetch('/api/admin/security/backups', { method: 'POST', body: { trigger: 'manual' } });
           showToast(res.message || 'Đã tạo bản sao lưu AES-256 mới.', 'success');
@@ -127,6 +149,39 @@ window.AdminModule = (function () {
         showToast(err.message || 'Thao tác SOC thất bại.', 'error');
       }
     });
+
+    root.addEventListener('submit', async (e) => {
+      const form = e.target;
+      if (!form || !['adminNewPromoForm', 'adminNewsForm', 'adminSeoForm', 'adminLocationForm'].includes(form.id)) return;
+      e.preventDefault();
+      const fd = Object.fromEntries(new FormData(form).entries());
+      try {
+        if (form.id === 'adminNewPromoForm') {
+          const res = await apiFetch('/api/admin/promos', { method: 'POST', body: fd });
+          showToast(res.message, 'success');
+          form.reset();
+          await render('revenue');
+        } else if (form.id === 'adminNewsForm') {
+          const res = await apiFetch('/api/admin/news', { method: 'POST', body: fd });
+          showToast(res.message, 'success');
+          form.reset();
+          try { window.SafeLandState.meta = await apiFetch('/api/meta'); } catch (_) {}
+          await render('cms');
+        } else if (form.id === 'adminSeoForm') {
+          const res = await apiFetch('/api/admin/seo', { method: 'PUT', body: fd });
+          showToast(res.message, 'success');
+          await render('cms');
+        } else if (form.id === 'adminLocationForm') {
+          const res = await apiFetch('/api/admin/locations', { method: 'POST', body: fd });
+          showToast(res.message, 'success');
+          form.reset();
+          try { window.SafeLandState.meta = await apiFetch('/api/meta'); } catch (_) {}
+          await render('cms');
+        }
+      } catch (err) {
+        showToast(err.message || 'Thao tác thất bại.', 'error');
+      }
+    });
   }
 
   async function render(initialTab = null) {
@@ -151,17 +206,24 @@ window.AdminModule = (function () {
         canViewUsers ? apiFetch('/api/admin/users') : Promise.resolve({ items: [], roleMatrix: {} }),
         apiFetch('/api/admin/security/overview'),
         perms.includes('admin:moderation') ? apiFetch('/api/admin/moderation') : Promise.resolve({ items: [] }),
-        perms.includes('admin:reports') ? apiFetch('/api/admin/reports') : Promise.resolve({ items: [] })
+        perms.includes('admin:reports') ? apiFetch('/api/admin/reports') : Promise.resolve({ items: [] }),
+        perms.includes('admin:revenue') ? apiFetch('/api/admin/revenue') : Promise.resolve({ transactions: [], plans: [], promos: [] }),
+        apiFetch('/api/admin/seo').catch(() => ({ seo: {} }))
       ];
-      const [overview, usersRes, secRes, modRes, repRes] = await Promise.all(calls);
+      const [overview, usersRes, secRes, modRes, repRes, revRes, seoRes] = await Promise.all(calls);
       state = {
         overview,
         users: usersRes.items || [],
         roleMatrix: usersRes.roleMatrix || {},
         sec: secRes,
         moderation: modRes.items || [],
-        reports: repRes.items || []
+        reports: repRes.items || [],
+        revenue: revRes,
+        seo: seoRes.seo || {}
       };
+      if (activeTab === 'overview' && !perms.includes('admin:security') && perms.includes('admin:revenue')) {
+        activeTab = 'revenue';
+      }
       paintSocShell(root, user);
     } catch (e) {
       root.innerHTML = `<div class="card" style="margin:24px">Lỗi tải dữ liệu SOC Admin: ${esc(e.message)}</div>`;
@@ -202,6 +264,14 @@ window.AdminModule = (function () {
               <button type="button" class="soc-nav-btn ${activeTab === 'flagged' ? 'active' : ''}" data-action="admin-tab" data-tab="flagged">
                 <span>🚩 Tin đăng gắn cờ</span>
                 ${flaggedCount ? `<span class="soc-badge-red">${flaggedCount}</span>` : ''}
+              </button>` : ''}
+            ${perms.includes('admin:revenue') ? `
+              <button type="button" class="soc-nav-btn ${activeTab === 'revenue' ? 'active' : ''}" data-action="admin-tab" data-tab="revenue">
+                <span>💰 Doanh thu &amp; Bảng giá</span>
+              </button>` : ''}
+            ${(perms.includes('admin:master_data') || perms.includes('admin:seo')) ? `
+              <button type="button" class="soc-nav-btn ${activeTab === 'cms' ? 'active' : ''}" data-action="admin-tab" data-tab="cms">
+                <span>🗂 Tin tức, Địa giới &amp; SEO</span>
               </button>` : ''}
           </nav>
 
@@ -399,6 +469,7 @@ window.AdminModule = (function () {
 
     if (activeTab === 'rbac') {
       const canRbac = user.permissions.includes('admin:rbac');
+      const canEkyc = user.permissions.includes('admin:ekyc_review');
       const users = (state.users || []).filter((u) => {
         if (roleFilter === 'customer' && u.role !== 'customer') return false;
         if (roleFilter === 'agent' && u.role !== 'agent') return false;
@@ -452,7 +523,7 @@ window.AdminModule = (function () {
 
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Người dùng</th><th>Vai trò</th><th>Trạng thái MFA</th><th>Thời hạn mật khẩu (90 ngày)</th><th>Hành động</th></tr></thead>
+              <thead><tr><th>Người dùng</th><th>Vai trò</th><th>MFA / Mật khẩu</th><th>eKYC Tích xanh</th><th>Hành động</th></tr></thead>
               <tbody>
                 ${users.map((u) => {
                   const daysLeft = Math.max(0, 90 - u.password_age_days);
@@ -468,18 +539,25 @@ window.AdminModule = (function () {
                           </select>` : `<span class="tag tag-dark">${esc(u.role)}</span>`}
                       </td>
                       <td>
-                        <span class="tag ${u.mfa_enabled ? 'tag-success' : 'tag-danger'}">${u.mfa_enabled ? '✓ Đã bật (TOTP)' : '✕ Chưa bật MFA'}</span>
-                      </td>
-                      <td>
-                        <div style="font-size:0.78rem;font-weight:600;color:${u.password_expired ? 'var(--danger)' : 'var(--text-body)'}">
+                        <span class="tag ${u.mfa_enabled ? 'tag-success' : 'tag-danger'}">${u.mfa_enabled ? '✓ TOTP' : '✕ Chưa MFA'}</span>
+                        <div style="font-size:0.76rem;font-weight:600;margin-top:4px;color:${u.password_expired ? 'var(--danger)' : 'var(--text-body)'}">
                           ${u.password_expired ? `Quá hạn ${u.password_age_days - 90} ngày` : `Còn ${daysLeft}/90 ngày`}
                         </div>
                         <div class="pwd-progress"><div class="pwd-progress-fill ${barCls}" style="width:${u.password_expired ? 100 : pct}%"></div></div>
                       </td>
                       <td>
+                        <span class="tag ${u.ekyc_status === 'verified' ? 'tag-verified' : u.ekyc_status === 'pending' ? 'tag-warn' : 'tag-slate'}">${esc(String(u.ekyc_status || 'unverified').toUpperCase())}</span>
+                        ${u.ekyc_cccd ? `<div class="mono muted" style="font-size:0.72rem;margin-top:3px">CCCD: ${esc(u.ekyc_cccd)}</div>` : ''}
+                        ${canEkyc && u.ekyc_status === 'pending' ? `
+                          <div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap">
+                            <button type="button" class="btn btn-emerald btn-sm" data-action="admin-ekyc" data-id="${u.id}" data-st="verified">Cấp tích xanh</button>
+                            <button type="button" class="btn btn-danger-soft btn-sm" data-action="admin-ekyc" data-id="${u.id}" data-st="rejected">Từ chối</button>
+                          </div>` : ''}
+                      </td>
+                      <td>
                         <div style="display:flex;gap:6px;flex-wrap:wrap">
-                          ${canRbac ? `<button class="btn btn-outline btn-sm" data-action="admin-review-access" data-id="${u.id}">✓ Rà soát quyền</button>` : ''}
-                          ${canRbac && u.id !== user.id ? `<button class="btn ${u.is_active ? 'btn-danger-soft' : 'btn-emerald'} btn-sm" data-action="admin-toggle-user" data-id="${u.id}" data-active="${u.is_active ? '0' : '1'}">${u.is_active ? 'Thu hồi / Khóa' : 'Mở khóa'}</button>` : ''}
+                          ${canRbac ? `<button type="button" class="btn btn-outline btn-sm" data-action="admin-review-access" data-id="${u.id}">✓ Rà soát quyền</button>` : ''}
+                          ${canRbac && u.id !== user.id ? `<button type="button" class="btn ${u.is_active ? 'btn-danger-soft' : 'btn-emerald'} btn-sm" data-action="admin-toggle-user" data-id="${u.id}" data-active="${u.is_active ? '0' : '1'}">${u.is_active ? 'Thu hồi / Khóa' : 'Mở khóa'}</button>` : ''}
                         </div>
                       </td>
                     </tr>
@@ -488,6 +566,19 @@ window.AdminModule = (function () {
               </tbody>
             </table>
           </div>
+
+          ${Object.keys(state.roleMatrix || {}).length ? `
+            <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
+              <h4 style="margin:0 0 6px">Ma trận Phân quyền Nguyên tắc Đặc quyền Tối thiểu (Least Privilege RBAC)</h4>
+              <div class="rbac-matrix-grid">
+                ${Object.entries(state.roleMatrix).map(([role, rolePerms]) => `
+                  <div class="rbac-matrix-card">
+                    <strong style="text-transform:uppercase;color:var(--accent)">${esc(role)} (${rolePerms.length} quyền)</strong>
+                    <div class="mono muted" style="font-size:0.74rem;margin-top:6px;line-height:1.65">${rolePerms.map(esc).join('<br/>')}</div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>` : ''}
         </div>
 
         <!-- JSON Audit Log Viewer (Stitch Spec) -->
@@ -634,25 +725,149 @@ window.AdminModule = (function () {
       `;
     }
 
+    if (activeTab === 'revenue') {
+      const rev = state.revenue || { transactions: [], plans: [], promos: [] };
+      const transactions = rev.transactions || [];
+      const plans = rev.plans || [];
+      const promos = rev.promos || [];
+      const canPricing = user.permissions.includes('admin:pricing');
+      const canReconcile = user.permissions.includes('admin:reconcile');
+      return `
+        <h1 style="margin:0 0 6px;font-size:1.65rem">Doanh thu, Bảng giá Gói tin &amp; Đối soát Giao dịch</h1>
+        <p class="muted" style="margin:0 0 18px">Quản lý bảng giá dịch vụ, mã khuyến mãi và đối soát hóa đơn nạp tiền / thanh toán (chỉ Kế toán &amp; Admin).</p>
+
+        <div class="soc-2col" style="margin-top:0;margin-bottom:20px">
+          <div class="card">
+            <h3 style="margin-top:0">Cấu hình Bảng giá gói tin &amp; Hội viên</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Gói dịch vụ</th><th>Giá (VNĐ)</th><th>Số ngày</th><th>Lưu</th></tr></thead>
+                <tbody>
+                  ${plans.map((pl) => `
+                    <tr>
+                      <td><strong>${esc(pl.name)}</strong></td>
+                      <td><input type="number" id="planPrice-${pl.id}" value="${pl.price}" style="width:125px" ${canPricing ? '' : 'disabled'} /></td>
+                      <td><input type="number" id="planDays-${pl.id}" value="${pl.duration_days}" style="width:72px" ${canPricing ? '' : 'disabled'} /></td>
+                      <td>${canPricing ? `<button type="button" class="btn btn-primary btn-sm" data-action="admin-save-plan" data-id="${pl.id}">Lưu</button>` : '—'}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0">Mã khuyến mãi &amp; Giảm giá</h3>
+            ${canPricing ? `
+              <form id="adminNewPromoForm" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+                <input name="code" placeholder="Mã (vd: TET2026)" required />
+                <input type="number" name="discount_percent" placeholder="% giảm" value="25" min="1" max="90" required />
+                <input type="number" name="max_discount" placeholder="Giảm tối đa (VNĐ)" value="500000" required />
+                <button type="submit" class="btn btn-accent btn-sm">+ Tạo mã KM</button>
+              </form>` : ''}
+            ${promos.map((pr) => `
+              <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.84rem">
+                <span><strong class="mono">${esc(pr.code)}</strong> (-${pr.discount_percent}%, tối đa ${esc(fmtVnd(pr.max_discount))})</span>
+                <span class="muted">Đã dùng ${pr.used_count}/${pr.usage_limit}</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 style="margin:0 0 12px">Đối soát giao dịch nạp tiền &amp; thanh toán</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Mã HĐ</th><th>Tài khoản</th><th>Phương thức</th><th>Số tiền</th><th>Trạng thái</th><th>Đối soát</th></tr></thead>
+              <tbody>
+                ${transactions.map((t) => `
+                  <tr>
+                    <td class="mono">${esc(t.invoice_code)}</td>
+                    <td>${esc(t.full_name)}<br/><span class="muted">${esc(t.email)}</span></td>
+                    <td>${esc(t.method)}</td>
+                    <td style="font-weight:700">${esc(fmtVnd(t.amount))}</td>
+                    <td><span class="tag ${t.status === 'completed' ? 'tag-success' : 'tag-warn'}">${esc(String(t.status || '').toUpperCase())}</span></td>
+                    <td>
+                      ${t.reconciled ? '<span class="tag tag-success">✓ Đã đối soát</span>' : (canReconcile ? `<button type="button" class="btn btn-primary btn-sm" data-action="admin-reconcile" data-id="${t.id}">Đối soát &amp; Duyệt</button>` : '<span class="tag tag-warn">Chờ kế toán</span>')}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    if (activeTab === 'cms') {
+      const seo = state.seo || {};
+      const canMaster = user.permissions.includes('admin:master_data');
+      const canSeo = user.permissions.includes('admin:seo');
+      return `
+        <h1 style="margin:0 0 6px;font-size:1.65rem">Quản trị Tin tức, Địa giới Hành chính &amp; SEO</h1>
+        <p class="muted" style="margin:0 0 18px">Xuất bản bài viết trang Cẩm nang, cập nhật danh mục 63 tỉnh thành và cấu hình thẻ SEO / Sitemap XML.</p>
+
+        <div class="soc-2col" style="margin-top:0">
+          ${canMaster ? `
+            <form class="card" id="adminNewsForm" style="display:flex;flex-direction:column;gap:12px">
+              <h3 style="margin:0">📰 Xuất bản bài viết Tin tức / Quy hoạch / Luật đất đai</h3>
+              <input name="title" required minlength="8" placeholder="Tiêu đề bài viết..." />
+              <select name="category"><option>Thị trường</option><option>Quy hoạch</option><option>Luật đất đai</option></select>
+              <input name="summary" placeholder="Tóm tắt ngắn..." />
+              <textarea name="content" rows="5" required minlength="20" placeholder="Nội dung chi tiết bài viết..."></textarea>
+              <button type="submit" class="btn btn-accent">Xuất bản bài viết</button>
+            </form>` : ''}
+
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <form class="card" id="adminSeoForm" style="display:flex;flex-direction:column;gap:12px">
+              <h3 style="margin:0">🔍 Cấu hình SEO &amp; Sitemap XML</h3>
+              <label>Site Title <input name="site_title" value="${esc(seo.site_title || '')}" ${canSeo ? '' : 'disabled'} /></label>
+              <label>Meta Description <textarea name="meta_description" rows="2" ${canSeo ? '' : 'disabled'}>${esc(seo.meta_description || '')}</textarea></label>
+              <label>Canonical URL <input name="canonical_url" value="${esc(seo.canonical_url || '')}" ${canSeo ? '' : 'disabled'} /></label>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                ${canSeo ? '<button type="submit" class="btn btn-primary btn-sm">Lưu cấu hình SEO</button>' : ''}
+                <a href="/sitemap.xml" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Mở sitemap.xml</a>
+                <a href="/robots.txt" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Mở robots.txt</a>
+              </div>
+            </form>
+
+            ${canMaster ? `
+              <form class="card" id="adminLocationForm" style="display:flex;flex-direction:column;gap:10px">
+                <h4 style="margin:0">📍 Thêm địa giới hành chính vào Dữ liệu gốc</h4>
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
+                  <input name="province" placeholder="Tỉnh/Thành" required />
+                  <input name="district" placeholder="Quận/Huyện" required />
+                  <input name="ward" placeholder="Phường/Xã" required />
+                </div>
+                <button type="submit" class="btn btn-outline btn-sm" style="align-self:flex-start">Thêm vào cây địa giới</button>
+              </form>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
     // Flagged & Moderation Queue
     return `
       <h1 style="margin:0 0 6px;font-size:1.65rem">Kiểm duyệt Tin đăng &amp; Báo cáo Vi phạm</h1>
-      <p class="muted" style="margin:0 0 18px">Phê duyệt hồ sơ Sổ đỏ hợp lệ hoặc khóa ngay các tin đăng bị gắn cờ lừa đảo.</p>
+      <p class="muted" style="margin:0 0 18px">Phê duyệt hồ sơ Sổ đỏ hợp lệ, kiểm tra cảnh báo trùng tin / giá bất thường hoặc khóa ngay các tin vi phạm.</p>
       <div class="table-wrap" style="margin-bottom:20px">
         <table>
-          <thead><tr><th>Mã tin &amp; Tiêu đề</th><th>Môi giới</th><th>Giá / Khu vực</th><th>Ghi chú rủi ro</th><th>Trạng thái</th><th>Hành động</th></tr></thead>
+          <thead><tr><th>Mã tin &amp; Tiêu đề</th><th>Môi giới</th><th>Giá / Khu vực</th><th>Ghi chú rủi ro &amp; Trùng tin</th><th>Trạng thái</th><th>Hành động</th></tr></thead>
           <tbody>
             ${(state.moderation || []).map((p) => `
               <tr>
                 <td><strong class="mono">${esc(p.code)}</strong><br/>${esc(p.title)}</td>
                 <td>${esc(p.seller_name)} ${p.seller_ekyc === 'verified' ? '<span style="color:var(--emerald)">✓</span>' : ''}</td>
                 <td><strong>${esc(fmtPrice(p.price, p.transaction_type))}</strong><br/><span class="muted">${esc(p.district)}, ${esc(p.province)}</span></td>
-                <td style="font-size:0.78rem;color:${p.moderation_note ? 'var(--danger)' : 'var(--text-muted)'}">${esc(p.moderation_note || 'Hợp lệ')}</td>
+                <td style="font-size:0.78rem;color:${p.moderation_note ? 'var(--danger)' : 'var(--text-muted)'}">
+                  ${esc(p.moderation_note || 'Hợp lệ')}
+                  ${p.potential_duplicate_of ? `<div style="margin-top:4px"><span class="tag tag-danger">Nghi trùng #${esc(p.potential_duplicate_of)}</span></div>` : ''}
+                </td>
                 <td><span class="tag ${p.moderation_status === 'approved' ? 'tag-success' : p.moderation_status === 'pending' ? 'tag-warn' : 'tag-danger'}">${esc(p.moderation_status.toUpperCase())}</span></td>
                 <td>
                   <div style="display:flex;gap:5px">
-                    <button class="btn btn-emerald btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="approved">Duyệt</button>
-                    <button class="btn btn-danger btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="rejected">Khóa tin</button>
+                    <button type="button" class="btn btn-emerald btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="approved">Duyệt</button>
+                    <button type="button" class="btn btn-danger btn-sm" data-action="admin-moderate" data-id="${p.id}" data-decision="rejected">Khóa tin</button>
                   </div>
                 </td>
               </tr>

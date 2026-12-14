@@ -54,7 +54,7 @@ window.AssistantWidget = (function () {
       </div>
 
       <!-- Expandable Chat Window -->
-      <section class="ai-panel hidden" id="aiChatPanel" aria-label="Trợ lý tư vấn HTB Land">
+      <section class="ai-panel hidden" id="aiChatPanel" aria-label="Trợ lý tư vấn BĐS An Toàn">
         <header class="ai-header">
           <div class="ai-header-brand">
             <div class="ai-avatar">
@@ -126,8 +126,8 @@ window.AssistantWidget = (function () {
     box.innerHTML = `
       <div class="ai-msg ai-msg-bot">
         <div class="ai-bubble">
-          Xin chào! Mình là <strong>Trợ lý tư vấn HTB Land</strong> ✨<br/>
-          Bạn có thể hỏi mình <strong>bất cứ điều gì</strong>: tìm nhà đất theo ngân sách, xem phong thủy tuổi, tính trả góp ngân hàng, thủ tục sổ đỏ — hoặc bấm <strong>🤝 Kết nối Môi giới</strong> để gặp trực tiếp người rao bán nhé!
+          Xin chào! Mình là <strong>Trợ lý tư vấn BĐS An Toàn</strong> ✨<br/>
+          Bạn có thể hỏi mình <strong>bất cứ điều gì</strong>: tìm nhà đất theo ngân sách, xem phong thủy tuổi, tính trả góp ngân hàng, thủ tục sổ đỏ — hoặc bấm <strong>🤝 Gặp Môi giới</strong> để gặp trực tiếp người rao bán nhé!
         </div>
       </div>
     `;
@@ -183,7 +183,7 @@ window.AssistantWidget = (function () {
               </div>
               <div class="ai-prop-btns">
                 <button type="button" class="btn btn-outline btn-sm" data-ai-action="view-prop" data-id="${p.id}">👁 Xem chi tiết</button>
-                <button type="button" class="btn btn-gold btn-sm" data-ai-action="connect-prop"
+                <button type="button" class="btn btn-accent btn-sm" data-ai-action="connect-prop"
                   data-id="${p.id}"
                   data-code="${esc(p.code)}"
                   data-title="${esc(p.title)}"
@@ -204,7 +204,7 @@ window.AssistantWidget = (function () {
     const targetPropId = target?.id || (props[0]?.id || '');
     const sellerLabel = target
       ? `${target.seller_name} (${target.code} — ${target.title.slice(0, 38)}...)`
-      : (agentsList[0] ? `${agentsList[0].full_name} — Chuyên viên tư vấn` : 'Chuyên viên Môi giới HTB Land');
+      : (agentsList[0] ? `${agentsList[0].full_name} — Chuyên viên tư vấn` : 'Chuyên viên Môi giới BĐS An Toàn');
 
     return `
       <div class="ai-handover-card">
@@ -268,6 +268,17 @@ window.AssistantWidget = (function () {
   }
 
   function getActiveContextTarget() {
+    const activeProp = window.SafeLandState.currentDetailProperty;
+    if (activeProp) {
+      return {
+        id: activeProp.id,
+        code: activeProp.code,
+        title: activeProp.title,
+        seller_id: activeProp.seller_id,
+        seller_name: activeProp.seller_name,
+        seller_phone: ''
+      };
+    }
     const activeId = window.SafeLandState.currentDetailPropertyId;
     if (!activeId) return null;
     const p = (window.SafeLandState.properties || []).find((x) => x.id === activeId);
@@ -370,7 +381,7 @@ window.AssistantWidget = (function () {
         appendStandaloneHandover();
       } else if (act === 'view-prop') {
         const propId = Number(actBtn.dataset.id);
-        window.CustomerModule.openDetail(propId);
+        window.AppRouter.navigate(`/bat-dong-san/${propId}`);
       } else if (act === 'connect-prop') {
         appendStandaloneHandover({
           id: Number(actBtn.dataset.id),
@@ -382,7 +393,7 @@ window.AssistantWidget = (function () {
         });
       } else if (act === 'open-live-lead-chat') {
         const leadId = Number(actBtn.dataset.leadId);
-        window.CustomerModule.openLeadChat(leadId);
+        window.AppController.openLeadChat(leadId);
       }
     });
 
@@ -408,26 +419,28 @@ window.AssistantWidget = (function () {
         });
 
         showToast(res.message, 'success');
-        window.CustomerModule.syncSavedSearches();
+        if (window.AppController && typeof window.AppController.syncNotifications === 'function') {
+          window.AppController.syncNotifications();
+        }
 
         const box = document.getElementById('aiMessagesBox');
         const confirmDiv = document.createElement('div');
         confirmDiv.className = 'ai-msg ai-msg-bot';
         confirmDiv.innerHTML = `
-          <div class="ai-bubble" style="border-left:3px solid var(--success)">
+          <div class="ai-bubble" style="border-left:3px solid var(--accent)">
             <strong>✅ Đã kết nối tới ${esc(res.seller_name)}!</strong><br/>
             <span style="font-size:0.82rem">Mã BĐS: <strong>${esc(res.property_code)}</strong> — Người bán đã nhận thông báo chuông 🔔.</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
               ${res.can_open_live_chat
                 ? `<button type="button" class="btn btn-primary btn-sm" data-ai-action="open-live-lead-chat" data-lead-id="${res.lead_id}">💬 Mở phòng chat 2 chiều ngay</button>`
                 : `<button type="button" class="btn btn-primary btn-sm" id="aiLoginForChatBtn">🔐 Đăng nhập để chat 2 chiều</button>`}
-              <button type="button" class="btn btn-gold btn-sm" data-action="call-phone" data-phone="${esc(res.seller_phone)}" data-name="${esc(res.seller_name)}">📞 Gọi ${esc(res.seller_phone)}</button>
+              <button type="button" class="btn btn-outline btn-sm" data-action="call-phone" data-phone="${esc(res.seller_phone)}" data-name="${esc(res.seller_name)}">📞 Gọi ${esc(res.seller_phone)}</button>
             </div>
           </div>
         `;
         box.appendChild(confirmDiv);
         const loginBtn = confirmDiv.querySelector('#aiLoginForChatBtn');
-        if (loginBtn) loginBtn.onclick = () => window.AppController.openAuthModal();
+        if (loginBtn) loginBtn.onclick = () => window.AppController.openAuthView('', 'login');
         scrollBottom();
         form.closest('.ai-handover-card')?.remove();
       } catch (err) {

@@ -22,6 +22,8 @@ window.AppRouter = (function () {
     catalog: 'Danh mục bất động sản đã xác thực · BĐS An Toàn',
     detail: 'Hồ sơ chi tiết bất động sản · BĐS An Toàn',
     agent: 'Kênh đăng tin & hồ sơ sổ đỏ · BĐS An Toàn',
+    map: 'Bản đồ tìm theo bán kính · BĐS An Toàn',
+    insights: 'Cẩm nang thị trường, Dự án & Phong thủy · BĐS An Toàn',
     security: 'Pháp lý & Bảo vệ dữ liệu cá nhân · BĐS An Toàn',
     auth: 'Đăng nhập & Xác thực tài khoản · BĐS An Toàn',
     admin: 'Trung tâm Quản trị & Giám sát SOC · BĐS An Toàn'
@@ -43,6 +45,8 @@ window.AppRouter = (function () {
       if (hash === '#buy') return { page: 'catalog', tx: 'buy', path: '/mua-ban', query: {}, replace: true };
       if (hash === '#rent') return { page: 'catalog', tx: 'rent', path: '/cho-thue', query: {}, replace: true };
       if (hash === '#agent') return { page: 'agent', path: '/dang-tin', query: {}, replace: true };
+      if (hash === '#map') return { page: 'map', path: '/ban-do', query: {}, replace: true };
+      if (hash === '#insights') return { page: 'insights', path: '/cam-nang', query: {}, replace: true };
       if (hash === '#security') return { page: 'security', path: '/phap-ly', query: {}, replace: true };
       if (hash === '#admin') return { page: 'admin', path: '/admin', query: {}, replace: true };
     }
@@ -68,6 +72,12 @@ window.AppRouter = (function () {
     }
     if (pathname === '/dang-tin') {
       return { page: 'agent', path: '/dang-tin', query };
+    }
+    if (pathname === '/ban-do') {
+      return { page: 'map', path: '/ban-do', query };
+    }
+    if (pathname === '/cam-nang') {
+      return { page: 'insights', path: '/cam-nang', query };
     }
     if (pathname === '/phap-ly') {
       return { page: 'security', path: '/phap-ly', query };

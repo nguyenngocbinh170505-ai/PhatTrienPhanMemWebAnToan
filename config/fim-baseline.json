@@ -1,7 +1,7 @@
 {
   "version": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-12-14T19:53:40.968Z",
+  "generatedAt": "2026-12-14T20:59:53.225Z",
   "watchDirs": [
     "web-app/src",
     "middlewares",
@@ -115,9 +115,9 @@
       "mtimeMs": 1797257557747
     },
     "web-app/src/config/db.js": {
-      "sha256": "6ef45d221876cefed7a341764cada2ddfda2fceca9ff9a4aacb203ac39f6f9c4",
-      "size": 57052,
-      "mtimeMs": 1797257585489
+      "sha256": "3e28f5f04498078d197fa82d9ec3e2d5e781ef2ff764319b8efae726ffb26e07",
+      "size": 64378,
+      "mtimeMs": 1797281986078
     },
     "web-app/src/config/env.js": {
       "sha256": "c475135bdbf849a04da2af02bf134ca1dc549da9f2e9b650df6a187829eb095a",

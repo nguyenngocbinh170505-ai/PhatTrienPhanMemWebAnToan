@@ -371,6 +371,7 @@ function initDatabase() {
     );
   `);
 
+  seedProjectsAndNewsIfEmpty(dbInstance);
   const userCount = dbInstance.prepare('SELECT COUNT(*) AS c FROM users').get().c;
   if (userCount === 0) {
     seedInitialData(dbInstance);
@@ -1083,6 +1084,143 @@ function seedInitialData(db) {
     INSERT INTO saved_searches (user_id, name, filters_json, notify_email, notify_web, last_matched_count, created_at)
     VALUES (?, ?, ?, 1, 1, 2, ?)
   `).run(6, 'Căn hộ Hà Nội dưới 15 tỷ (Sổ đỏ)', JSON.stringify({ transaction_type: 'buy', property_type: 'Căn hộ', province: 'Hà Nội', max_price: 15000000000, legal_status: 'Sổ đỏ / Sổ hồng' }), now - 2 * day);
+}
+
+function seedProjectsAndNewsIfEmpty(db) {
+  const now = Date.now();
+  const day = 86400000;
+
+  const projCount = db.prepare('SELECT COUNT(*) AS c FROM projects').get().c;
+  if (projCount === 0) {
+    const projects = [
+      [
+        'Vinhomes Smart Sanctuary Tây Hồ',
+        'Vingroup',
+        'Hà Nội',
+        'Tây Hồ',
+        '85 - 135 triệu/m²',
+        '18.5 ha • 6 tòa tháp căn hộ & 80 biệt thự ven hồ',
+        'Đang bàn giao',
+        4.9,
+        'Vị trí kim cương view trực diện Hồ Tây, hạ tầng đồng bộ, hệ thống an ninh đa lớp chuẩn quốc tế, tiềm năng tăng giá bền vững.',
+        IMG.duplexHotay,
+        21.0652, 105.8235
+      ],
+      [
+        'The Global Riverside Thảo Điền',
+        'Masterise Homes',
+        'TP. Hồ Chí Minh',
+        'TP. Thủ Đức',
+        '105 - 155 triệu/m²',
+        '12.2 ha • 4 tháp hạng sang ven sông Sài Gòn',
+        'Mở bán giai đoạn 2',
+        4.9,
+        'Không gian sống chuẩn resort ngay trung tâm Thảo Điền, kết nối tuyến Metro số 1 chỉ 5 phút đi bộ, pháp lý minh bạch.',
+        IMG.penthouseRiver,
+        10.8045, 106.7340
+      ],
+      [
+        'Sun Marina Peninsula Đà Nẵng',
+        'Sun Group',
+        'Đà Nẵng',
+        'Sơn Trà',
+        '65 - 95 triệu/m²',
+        '9.8 ha • Tổ hợp căn hộ biển & Shophouse',
+        'Đang thi công',
+        4.7,
+        'Tầm nhìn kép hướng sông Hàn và biển Mỹ Khê, thiết kế hiện đại, tỷ suất khai thác cho thuê du lịch đạt 8-10%/năm.',
+        IMG.coastalDanang,
+        16.0720, 108.2360
+      ],
+      [
+        'Pine Crest Sanctuary Đà Lạt',
+        'Ecopark Highland',
+        'Lâm Đồng',
+        'TP. Đà Lạt',
+        '48 - 72 triệu/m²',
+        '15.4 ha • 65 biệt thự đồi thông phong cách Đông Dương',
+        'Sẵn sàng bàn giao',
+        4.8,
+        'Bao bọc bởi rừng thông nguyên sinh, thiết kế Indochine tinh tế, sổ đỏ sở hữu lâu dài, lý tưởng nghỉ dưỡng và đầu tư dòng tiền.',
+        IMG.villaDalat,
+        11.9365, 108.4590
+      ],
+      [
+        'Sun Grand City Marina Hạ Long',
+        'Sun Group',
+        'Quảng Ninh',
+        'TP. Hạ Long',
+        '72 - 118 triệu/m²',
+        '14.6 ha • Tổ hợp tháp Condotel di sản & Bến du thuyền quốc tế',
+        'Đang bàn giao',
+        4.9,
+        'Tầm nhìn độc bản hướng thẳng kỳ quan Vịnh Hạ Long, tích hợp cảng tàu khách quốc tế và công viên Sun World kề bên.',
+        IMG.condotelHaLong,
+        20.9598, 107.0432
+      ],
+      [
+        'Meyhomes Capital Phú Quốc',
+        'Tân Á Đại Thành',
+        'Kiên Giang',
+        'TP. Phú Quốc',
+        '60 - 98 triệu/m²',
+        '266 ha • Đại đô thị biển sở hữu lâu dài tại Bãi Trường',
+        'Mở bán phân khu mới',
+        4.8,
+        'Quỹ đất ở đô thị sổ đỏ lâu dài hiếm hoi tại đảo Ngọc Phú Quốc, quy hoạch thông minh cùng chuỗi resort ven biển.',
+        IMG.resortPhuQuoc,
+        10.0252, 104.0125
+      ]
+    ];
+    const insProj = db.prepare(`
+      INSERT INTO projects (name, developer, province, district, price_range, scale, status, rating, review_summary, cover_image, lat, lng, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    for (const p of projects) insProj.run(...p, now - 20 * day);
+  }
+
+  const newsCount = db.prepare('SELECT COUNT(*) AS c FROM news_articles').get().c;
+  if (newsCount === 0) {
+    const news = [
+      [
+        'Luật Đất đai sửa đổi 2024–2026: 5 điểm mới người mua nhà bắt buộc phải biết',
+        'Luật đất đai',
+        'Phân tích chi tiết quy định bỏ khung giá đất, bảng giá đất tiệm cận thị trường và minh bạch hóa giao dịch công chứng.',
+        'Luật Đất đai mới đánh dấu bước chuyển lớn về tính minh bạch của thị trường bất động sản Việt Nam. Người mua nhà cần đặc biệt lưu ý: (1) Bảng giá đất cập nhật hàng năm theo giá thị trường; (2) Quy định chặt chẽ hơn về điều kiện mở bán dự án hình thành trong tương lai; (3) Mở rộng quyền tiếp cận thông tin quy hoạch trực tuyến; (4) Bảo vệ quyền lợi người mua khi chủ đầu tư chậm bàn giao sổ hồng; (5) Bắt buộc thanh toán qua ngân hàng với giao dịch của tổ chức kinh doanh BĐS.',
+        IMG.townhouseVinhomes,
+        'Ban Biên Tập Pháp Lý', 1840
+      ],
+      [
+        'Quy hoạch tuyến Vành đai 4 Hà Nội & Metro số 1 TP.HCM tác động mạnh đến giá căn hộ',
+        'Quy hoạch',
+        'Hạ tầng giao thông trọng điểm hoàn thiện tạo cú hích tăng giá 15-22% tại các khu đô thị vệ tinh dọc tuyến.',
+        'Theo báo cáo thị trường quý IV, các khu vực hưởng lợi trực tiếp từ tuyến Metro số 1 (Thảo Điền, An Phú, Thủ Đức) và trục Vành đai 4 Hà Nội ghi nhận lượng tìm kiếm tăng 42% so với cùng kỳ. Nhà đầu tư nên kiểm tra kỹ bản đồ quy hoạch phân khu 1/2000 và pháp lý từng dự án trước khi xuống tiền.',
+        IMG.landGreen,
+        'Chuyên Gia Quy Hoạch', 1420
+      ],
+      [
+        'Báo cáo thị trường BĐS Quý IV: Phân khúc ở thực và nhà phố dòng tiền dẫn dắt thanh khoản',
+        'Thị trường',
+        'Lãi suất vay mua nhà duy trì mức hấp dẫn 6.2%–7.5%/năm giúp người mua ở thực quay trở lại mạnh mẽ.',
+        'Nguồn cung căn hộ trung – cao cấp có pháp lý hoàn chỉnh và sản phẩm nhà phố cho thuê tạo dòng tiền đều đặn đang chiếm hơn 68% tổng giao dịch. Các chuyên gia khuyến nghị người mua nên giữ tỷ lệ vay dưới 50% giá trị tài sản và sử dụng công cụ tính toán khoản vay để dự phòng biến động lãi suất thả nổi.',
+        IMG.shophouseQ1,
+        'Phòng Nghiên Cứu BĐS An Toàn', 1190
+      ],
+      [
+        'Xu hướng sống xanh & Bất động sản nghỉ dưỡng cao nguyên lên ngôi năm 2026',
+        'Thị trường',
+        'Các dòng biệt thự ven biển Nha Trang, Đà Nẵng và biệt thự đồi thông Đà Lạt ghi nhận sức cầu vượt trội từ nhóm khách hàng cao cấp.',
+        'Sau giai đoạn thanh lọc mạnh, dòng tiền thông minh ưu tiên các bất động sản nghỉ dưỡng đã có sổ đỏ sở hữu lâu dài, hạ tầng kết nối sân bay thuận tiện và có khả năng khai thác dòng tiền thực tế ổn định quanh năm.',
+        IMG.villaNhaTrang,
+        'Chuyên Gia BĐS Nghỉ Dưỡng', 960
+      ]
+    ];
+    const insNews = db.prepare(`
+      INSERT INTO news_articles (title, category, summary, content, cover_image, author, views, published_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    news.forEach((n, i) => insNews.run(...n, now - (i + 2) * day));
+  }
 }
 
 module.exports = { getDb, initDatabase, closeDatabase, reopenDatabase, createNotification, DB_PATH, DATA_DIR, hashPasswordSync, IMG };

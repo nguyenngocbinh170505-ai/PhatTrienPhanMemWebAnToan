@@ -662,7 +662,8 @@ async function runTests() {
 
     const html = fs.readFileSync(path.join(__dirname, '..', 'views', 'layouts', 'main.html'), 'utf8');
     assert.ok(html.includes('BĐS An Toàn'));
-    assert.ok(!html.includes('unpkg.com')); // Zero third-party JS dependencies in streamlined Stitch UI
+    assert.ok(html.includes('integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="'), 'Leaflet CSS must enforce SHA-256 SRI');
+    assert.ok(html.includes('integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="'), 'Leaflet JS must enforce SHA-256 SRI');
     const renderYaml = fs.readFileSync(path.join(__dirname, '..', '..', 'render.yaml'), 'utf8');
     assert.ok(renderYaml.includes('NODE_ENV') && renderYaml.includes('production'));
   });
