@@ -15,7 +15,6 @@ window.AuthPage = (function () {
   let carouselInterval = null;
   let switchAnimTimer = null;
   let authMode = 'login';
-  let activeResetToken = '';
   let activeSlide = 0;
   let regCountdownTimer = null;
   let bound = false;
@@ -93,15 +92,8 @@ window.AuthPage = (function () {
 
   function defaultSlideForMode(mode) {
     if (mode === 'register') return 1;
-    if (mode === 'forgot' || mode === 'reset' || mode === 'recovery') return 2;
+    if (mode === 'recovery') return 2;
     return 0;
-  }
-
-  function normalizeAuthMode(mode) {
-    if (mode === 'register') return 'register';
-    if (mode === 'forgot' || mode === 'recovery') return 'forgot';
-    if (mode === 'reset') return 'reset';
-    return 'login';
   }
 
   function renderAuthAlert(notice) {
@@ -256,27 +248,20 @@ window.AuthPage = (function () {
 
     const slide = SHOWCASE_SLIDES[activeSlide] || SHOWCASE_SLIDES[0];
 
-    const ttlMins = Number(window.SafeLandState.resetTokenTtlMinutes || 15);
-    const recaptchaKey = String(window.SafeLandState.recaptchaSiteKey || '').trim();
     const headHtml = authMode === 'register'
       ? `
         <h1>Khởi tạo hồ sơ<span class="auth-head-accent">Xác thực định danh số</span></h1>
         <p class="auth-switch-top">Đã có tài khoản? <button type="button" class="auth-inline-link" data-action="auth-tab" data-mode="login">Đăng nhập</button></p>
       `
-      : authMode === 'forgot'
+      : authMode === 'recovery'
         ? `
-          <h1>Quên mật khẩu<span class="auth-head-accent">Khôi phục qua Email an toàn</span></h1>
+          <h1>Khôi phục quyền<span class="auth-head-accent">Truy cập an toàn</span></h1>
           <p class="auth-switch-top"><button type="button" class="auth-inline-link" data-action="auth-tab" data-mode="login">← Quay lại đăng nhập</button></p>
         `
-        : authMode === 'reset'
-          ? `
-            <h1>Đặt lại mật khẩu<span class="auth-head-accent">Chuẩn mạnh &gt; 12 ký tự</span></h1>
-            <p class="auth-switch-top"><button type="button" class="auth-inline-link" data-action="auth-tab" data-mode="login">← Quay lại đăng nhập</button></p>
-          `
-          : `
-            <h1>An tâm giao dịch<span class="auth-head-accent">Bất động sản minh bạch</span></h1>
-            <p class="auth-switch-top">Chưa có tài khoản? <button type="button" class="auth-inline-link" data-action="auth-tab" data-mode="register">Đăng ký ngay</button></p>
-          `;
+        : `
+          <h1>An tâm giao dịch<span class="auth-head-accent">Bất động sản minh bạch</span></h1>
+          <p class="auth-switch-top">Chưa có tài khoản? <button type="button" class="auth-inline-link" data-action="auth-tab" data-mode="register">Đăng ký ngay</button></p>
+        `;
 
     root.innerHTML = `
       <div class="auth-page-wrap">
@@ -319,7 +304,7 @@ window.AuthPage = (function () {
                   </label>
 
                   <div class="auth-forgot-center">
-                    <button type="button" class="auth-link-muted" data-action="auth-tab" data-mode="forgot">Quên mật khẩu?</button>
+                    <button type="button" class="auth-link-muted" data-action="auth-tab" data-mode="recovery">Quên mật khẩu?</button>
                   </div>
 
                   <label class="auth-check-row auth-check-row--center">
@@ -367,9 +352,9 @@ window.AuthPage = (function () {
                 </form>
 
                 <div class="auth-sso-row">
-                  <button type="button" class="auth-sso-link" data-action="auth-tab" data-mode="forgot">
+                  <button type="button" class="auth-sso-link" data-action="auth-tab" data-mode="recovery">
                     ${KEY_ICON_SVG}
-                    <span>Khôi phục mật khẩu qua Email</span>
+                    <span>Khôi phục 2FA / Mật khẩu</span>
                   </button>
                 </div>
 
@@ -488,118 +473,42 @@ window.AuthPage = (function () {
                     <button type="button" class="btn-ghost-sm" id="btnResendRegOtp" data-action="reg-resend-otp" disabled>Gửi lại mã (60s)</button>
                   </div>
                 </form>
-              ` : authMode === 'forgot' ? `
-                <form id="forgotPasswordForm" class="auth-field-stack">
-                  <label class="auth-field-wrap" for="forgotEmail">
-                    <span class="auth-field-label-row">
-                      <span>Email tài khoản đã đăng ký *</span>
-                      <span class="auth-field-hint">Hiệu lực ${ttlMins} phút</span>
-                    </span>
-                    <div class="auth-pill-field auth-pill-field--no-right">
-                      <span class="auth-field-icon">${MAIL_ICON_SVG}</span>
-                      <input type="email" name="email" id="forgotEmail" required autocomplete="email" placeholder="ten@domain.vn" />
+              ` : `
+                <form id="recoveryForm" class="auth-field-stack">
+                  <label class="auth-field-wrap">
+                    <span class="auth-field-label-row"><span>Loại yêu cầu khôi phục</span></span>
+                    <div class="auth-pill-field auth-pill-select">
+                      <span class="auth-field-icon">${KEY_ICON_SVG}</span>
+                      <select name="recovery_type">
+                        <option value="password_reset">Đặt lại mật khẩu đăng nhập</option>
+                        <option value="mfa_reset">Khôi phục thiết bị xác thực 2 lớp (2FA)</option>
+                      </select>
                     </div>
                   </label>
 
-                  <div class="auth-recaptcha-box" id="forgotRecaptchaBox">
-                    ${recaptchaKey
-                      ? `<div class="g-recaptcha" data-sitekey="${esc(recaptchaKey)}"></div>`
-                      : `
-                        <label class="auth-recaptcha-row" for="localRecaptchaCheck">
-                          <input type="checkbox" id="localRecaptchaCheck" />
-                          <span>Tôi không phải người máy <strong>(Google reCAPTCHA v2)</strong></span>
-                        </label>
-                        <input type="hidden" name="recaptcha_token" id="forgotRecaptchaToken" value="" />
-                        <div class="auth-recaptcha-meta">Bảo vệ chống spam · Giới hạn 3 yêu cầu / 15 phút theo IP &amp; Email</div>
-                      `}
-                  </div>
+                  <label class="auth-field-wrap">
+                    <span class="auth-field-label-row"><span>Email tài khoản *</span></span>
+                    <div class="auth-pill-field auth-pill-field--no-right">
+                      <span class="auth-field-icon">${MAIL_ICON_SVG}</span>
+                      <input type="email" name="email" required autocomplete="email" placeholder="ten@domain.vn" />
+                    </div>
+                  </label>
+
+                  <label class="auth-field-wrap">
+                    <span class="auth-field-label-row"><span>Mã khôi phục dự phòng (nếu có)</span></span>
+                    <div class="auth-pill-field auth-pill-field--no-right">
+                      <span class="auth-field-icon">${LOCK_ICON_SVG}</span>
+                      <input name="backup_code" placeholder="XXXX-XXXX-XXXX" class="mono" />
+                    </div>
+                  </label>
 
                   <p class="auth-recovery-hint">
-                    Hệ thống luôn phản hồi trung tính để chống dò tìm tài khoản (OWASP). Liên kết đặt lại chỉ dùng 1 lần.
+                    Liên kết đặt lại có hiệu lực trong 10 phút và chỉ sử dụng một lần.
                   </p>
 
                   <div class="auth-cta-stack">
-                    <button type="submit" class="auth-btn-pill-dark" id="btnForgotSubmit">
-                      <span>Gửi liên kết đặt lại mật khẩu</span>
-                      ${ARROW_SVG}
-                    </button>
-                    <button type="button" class="auth-btn-pill-soft" data-action="auth-tab" data-mode="login">
-                      ${HOME_BACK_ICON_SVG}
-                      <span>Quay lại đăng nhập</span>
-                    </button>
-                  </div>
-                </form>
-              ` : `
-                <form id="resetPasswordForm" class="auth-field-stack">
-                  ${activeResetToken
-                    ? `
-                      <div class="auth-token-pill" id="resetTokenVerifiedBadge">
-                        <span>✓ Đã tiếp nhận mã khôi phục hợp lệ (Referrer-Policy: no-referrer)</span>
-                      </div>
-                      <input type="hidden" name="token" id="resetTokenInput" value="${esc(activeResetToken)}" />
-                    `
-                    : `
-                      <label class="auth-field-wrap" for="resetManualToken">
-                        <span class="auth-field-label-row">
-                          <span>Mã khôi phục (64 ký tự hex) *</span>
-                          <span class="auth-field-hint">Từ email</span>
-                        </span>
-                        <div class="auth-pill-field auth-pill-field--no-right">
-                          <span class="auth-field-icon">${KEY_ICON_SVG}</span>
-                          <input name="token" id="resetManualToken" required pattern="[a-fA-F0-9]{64}" maxlength="64" placeholder="Dán token 64 ký tự hex từ liên kết email" class="mono" />
-                        </div>
-                      </label>
-                    `}
-
-                  <label class="auth-field-wrap" for="resetNewPwd">
-                    <span class="auth-field-label-row">
-                      <span>Mật khẩu mới *</span>
-                      <span class="auth-field-hint">Trên 12 ký tự</span>
-                    </span>
-                    <div class="auth-pill-field">
-                      <span class="auth-field-icon">${LOCK_ICON_SVG}</span>
-                      <input type="password" name="newPassword" id="resetNewPwd" required minlength="13" autocomplete="new-password" placeholder="Tạo mật khẩu mới trên 12 ký tự" />
-                      <button type="button" class="pwd-eye-btn" data-action="toggle-pwd" data-target="resetNewPwd" aria-label="Hiện mật khẩu" aria-pressed="false">${EYE_ICON_SVG}</button>
-                    </div>
-                  </label>
-
-                  <div>
-                    <div class="pwd-strength-bar" id="resetPwdBars">
-                      <div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div><div class="pwd-bar-seg"></div>
-                    </div>
-                    <div class="pwd-rules" id="resetPwdRules">
-                      <span data-r="len">○ Trên 12 ký tự</span>
-                      <span data-r="alpha">○ Chữ hoa &amp; thường</span>
-                      <span data-r="num">○ Chữ số</span>
-                      <span data-r="sym">○ Ký tự đặc biệt</span>
-                    </div>
-                  </div>
-
-                  <label class="auth-field-wrap" for="resetConfirmPwd">
-                    <span class="auth-field-label-row"><span>Xác nhận mật khẩu mới *</span></span>
-                    <div class="auth-pill-field">
-                      <span class="auth-field-icon">${LOCK_ICON_SVG}</span>
-                      <input type="password" name="confirmPassword" id="resetConfirmPwd" required minlength="13" autocomplete="new-password" placeholder="Nhập lại mật khẩu mới" />
-                      <button type="button" class="pwd-eye-btn" data-action="toggle-pwd" data-target="resetConfirmPwd" aria-label="Hiện mật khẩu" aria-pressed="false">${EYE_ICON_SVG}</button>
-                    </div>
-                  </label>
-
-                  <div class="auth-totp-panel">
-                    <label class="auth-field-wrap" for="resetTotpInput">
-                      <span class="auth-field-label-row">
-                        <span>Mã xác thực 2FA (TOTP)</span>
-                        <span class="auth-field-hint">Bắt buộc với Admin</span>
-                      </span>
-                      <div class="auth-pill-field auth-pill-field--no-right">
-                        <span class="auth-field-icon">${LOCK_ICON_SVG}</span>
-                        <input name="totpCode" id="resetTotpInput" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Nhập 6 số Authenticator (nếu là Admin bật 2FA)" class="mono" />
-                      </div>
-                    </label>
-                  </div>
-
-                  <div class="auth-cta-stack">
-                    <button type="submit" class="auth-btn-pill-dark" id="btnResetSubmit">
-                      <span>Cập nhật mật khẩu mới</span>
+                    <button type="submit" class="auth-btn-pill-dark">
+                      <span>Gửi yêu cầu khôi phục</span>
                       ${ARROW_SVG}
                     </button>
                     <button type="button" class="auth-btn-pill-soft" data-action="auth-tab" data-mode="login">
@@ -706,36 +615,13 @@ window.AuthPage = (function () {
       </div>
     `;
 
-    bindPasswordStrengthMeter('regPwd', '#regPwdBars .pwd-bar-seg', '#regPwdRules span');
-    bindPasswordStrengthMeter('resetNewPwd', '#resetPwdBars .pwd-bar-seg', '#resetPwdRules span');
-    bindForgotRecaptcha(recaptchaKey);
+    bindPasswordStrengthMeter();
     bindShowcaseHoverPause();
     startCarouselTimer();
   }
 
-  function bindForgotRecaptcha(recaptchaKey) {
-    if (recaptchaKey) {
-      if (!document.getElementById('googleRecaptchaScript')) {
-        const s = document.createElement('script');
-        s.id = 'googleRecaptchaScript';
-        s.src = 'https://www.google.com/recaptcha/api.js';
-        s.async = true;
-        s.defer = true;
-        document.head.appendChild(s);
-      }
-      return;
-    }
-    const chk = document.getElementById('localRecaptchaCheck');
-    const hidden = document.getElementById('forgotRecaptchaToken');
-    if (chk && hidden) {
-      chk.onchange = () => {
-        hidden.value = chk.checked ? 'dev-recaptcha-verified' : '';
-      };
-    }
-  }
-
-  function bindPasswordStrengthMeter(inputId = 'regPwd', barsSel = '#regPwdBars .pwd-bar-seg', rulesSel = '#regPwdRules span') {
-    const pwdInput = document.getElementById(inputId);
+  function bindPasswordStrengthMeter() {
+    const pwdInput = document.getElementById('regPwd');
     if (!pwdInput) return;
     const evaluate = () => {
       const val = pwdInput.value || '';
@@ -746,10 +632,10 @@ window.AuthPage = (function () {
         sym: /[^A-Za-z0-9]/.test(val)
       };
       const score = Object.values(checks).filter(Boolean).length;
-      document.querySelectorAll(barsSel).forEach((seg, i) => {
+      document.querySelectorAll('#regPwdBars .pwd-bar-seg').forEach((seg, i) => {
         seg.classList.toggle('on', i < score);
       });
-      document.querySelectorAll(rulesSel).forEach((sp) => {
+      document.querySelectorAll('#regPwdRules span').forEach((sp) => {
         const k = sp.dataset.r;
         const ok = Boolean(checks[k]);
         sp.classList.toggle('ok', ok);
@@ -793,29 +679,18 @@ window.AuthPage = (function () {
       const act = actEl.dataset.action;
 
       if (act === 'auth-tab') {
-        const nextMode = normalizeAuthMode(actEl.dataset.mode || 'login');
+        const nextMode = actEl.dataset.mode || 'login';
         authMode = nextMode;
-        if (nextMode !== 'reset') activeResetToken = '';
         activeSlide = defaultSlideForMode(nextMode);
         clearLockoutTimer();
         if (window.AppRouter) {
-          const nextPath = nextMode === 'register'
-            ? '/dang-ky'
-            : nextMode === 'forgot'
-              ? '/quen-mat-khau'
-              : nextMode === 'reset'
-                ? '/reset-password'
-                : '/dang-nhap';
+          const nextPath = nextMode === 'register' ? '/dang-ky' : '/dang-nhap';
           if (window.location.pathname !== nextPath) {
             window.history.replaceState({ page: 'auth' }, '', nextPath);
           }
           document.title = nextMode === 'register'
             ? 'Đăng ký tài khoản xác thực · HTB LAND'
-            : nextMode === 'forgot'
-              ? 'Quên mật khẩu · HTB LAND'
-              : nextMode === 'reset'
-                ? 'Đặt lại mật khẩu · HTB LAND'
-                : 'Đăng nhập & Xác thực tài khoản · HTB LAND';
+            : 'Đăng nhập & Xác thực tài khoản · HTB LAND';
         }
         renderAuthPortal();
         return;
@@ -887,24 +762,16 @@ window.AuthPage = (function () {
     });
   }
 
-  function mount(prefillEmail = '', mode = 'login', query = {}) {
+  function mount(prefillEmail = '', mode = 'login') {
     bindOnce();
-    authMode = normalizeAuthMode(mode);
-    if (authMode === 'reset') {
-      activeResetToken = String(query?.token || activeResetToken || '').trim();
-      if (window.location.search && window.location.pathname.includes('reset-password')) {
-        window.history.replaceState({ page: 'auth' }, '', '/reset-password');
-      }
-    } else {
-      activeResetToken = '';
-    }
+    authMode = mode === 'register' ? 'register' : mode === 'recovery' ? 'recovery' : 'login';
     activeSlide = defaultSlideForMode(authMode);
     renderAuthPortal(prefillEmail);
   }
 
   function setMode(mode) {
     bindOnce();
-    authMode = normalizeAuthMode(mode);
+    authMode = mode === 'register' ? 'register' : mode === 'recovery' ? 'recovery' : 'login';
     activeSlide = defaultSlideForMode(authMode);
     renderAuthPortal();
   }

@@ -3,7 +3,6 @@
 const crypto = require('node:crypto');
 const { getDb } = require('../config/db');
 const { logAudit } = require('../utils/logger');
-const { hashPassword, verifyPassword } = require('../utils/hash');
 
 // Session signing secret (persisted in env or generated per boot with stable fallback key for dev)
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update('SafeLandPro-2026-Secure-Key-' + __dirname).digest('hex');
@@ -87,8 +86,22 @@ const ROLE_PERMISSIONS = {
 
 const STAFF_ROLES = ['admin', 'moderator', 'accountant'];
 
-function isPasswordReused(userId, newPassword, currentHash = null) {
-  if (currentHash && verifyPassword(newPassword, currentHash)) return true;
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash || !storedHash.includes(':')) return false;
+  const [salt, keyHex] = storedHash.split(':');
+  const derived = crypto.scryptSync(password, salt, 64);
+  const keyBuf = Buffer.from(keyHex, 'hex');
+  if (derived.length !== keyBuf.length) return false;
+  return crypto.timingSafeEqual(derived, keyBuf);
+}
+
+function isPasswordReused(userId, newPassword) {
   const db = getDb();
   const rows = db.prepare('SELECT password_hash FROM password_history WHERE user_id = ? ORDER BY created_at DESC LIMIT 5').all(userId);
   for (const r of rows) {
@@ -123,7 +136,6 @@ function createSessionCookie(res, user) {
     uid: user.id,
     role: user.role,
     email: user.email,
-    tv: Number(user.token_version || 0),
     typ: 'session',
     exp: Date.now() + SESSION_TTL_MS
   });
@@ -225,11 +237,6 @@ function loadUserMiddleware(req, res, next) {
       const db = getDb();
       const user = db.prepare('SELECT * FROM users WHERE id = ? AND is_active = 1').get(decoded.uid);
       if (user) {
-        const currentTv = Number(user.token_version || 0);
-        const tokenTv = decoded.tv === undefined ? null : Number(decoded.tv);
-        if ((currentTv > 0 && tokenTv !== currentTv) || (tokenTv !== null && tokenTv !== currentTv)) {
-          return next();
-        }
         req.user = user;
         req.userPermissions = ROLE_PERMISSIONS[user.role] || [];
       }

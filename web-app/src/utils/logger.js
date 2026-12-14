@@ -112,11 +112,9 @@ async function dispatchSecurityAlert({ severity = 'HIGH', type = 'SECURITY_ALERT
   return { dispatched: true, ...dispatchRecord };
 }
 
-function logAudit({ user = null, action, resource, severity = 'INFO', ip = '127.0.0.1', userAgent = '', details = '', status = null }) {
+function logAudit({ user = null, action, resource, severity = 'INFO', ip = '127.0.0.1', userAgent = '', details = '' }) {
   try {
     const db = getDb();
-    const safeDetails = typeof details === 'string' ? details.slice(0, 1000) : JSON.stringify(details).slice(0, 1000);
-    const derivedStatus = status || (details && typeof details === 'object' && details.status) || (severity === 'WARN' || severity === 'HIGH' || severity === 'CRITICAL' ? 'FAILED' : 'SUCCESS');
     db.prepare(`
       INSERT INTO audit_logs (user_id, user_email, user_role, action, resource, severity, ip_address, user_agent, details, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -129,40 +127,13 @@ function logAudit({ user = null, action, resource, severity = 'INFO', ip = '127.
       severity,
       String(ip).slice(0, 64),
       String(userAgent || '').slice(0, 200),
-      safeDetails,
+      typeof details === 'string' ? details.slice(0, 1000) : JSON.stringify(details).slice(0, 1000),
       Date.now()
     );
-    appendJsonLine(AUDIT_LOG_PATH, {
-      type: 'AUDIT',
-      event: String(action).slice(0, 80),
-      action: String(action).slice(0, 80),
-      userId: user?.id ?? null,
-      actor: user?.email || 'anonymous',
-      role: user?.role || 'guest',
-      ip: String(ip || '127.0.0.1').slice(0, 64),
-      userAgent: String(userAgent || '').slice(0, 200),
-      status: String(derivedStatus),
-      resource: String(resource || '/').slice(0, 200),
-      severity,
-      details
-    });
+    appendJsonLine(AUDIT_LOG_PATH, { type: 'AUDIT', actor: user?.email || 'anonymous', role: user?.role || 'guest', action, resource, severity, ip, details });
   } catch (err) {
     console.error('[SIEM] Audit log error:', err.message);
   }
-}
-
-function writeAuditEvent({ event, user = null, userId = null, actor = 'anonymous', role = 'guest', ip = '127.0.0.1', userAgent = '', status = 'SUCCESS', resource = '/api/auth', severity = 'INFO', details = '' }) {
-  const effectiveUser = user || (userId || actor !== 'anonymous' ? { id: userId, email: actor, role } : null);
-  return logAudit({
-    user: effectiveUser,
-    action: event,
-    resource,
-    severity,
-    ip,
-    userAgent,
-    details,
-    status
-  });
 }
 
 function logSecurityEvent({ eventType, severity = 'HIGH', ip = '127.0.0.1', method = 'GET', path = '/', ruleMatched = '', payloadSample = '', actionTaken = 'BLOCKED' }) {
@@ -403,7 +374,6 @@ module.exports = {
   appendJsonLine,
   logAccess,
   logAudit,
-  writeAuditEvent,
   logSecurityEvent,
   detectAnomalies,
   dispatchSecurityAlert,

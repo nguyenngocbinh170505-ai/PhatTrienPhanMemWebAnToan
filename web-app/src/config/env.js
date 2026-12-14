@@ -42,12 +42,6 @@ function getConfig() {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`[Env] PORT không hợp lệ: ${process.env.PORT}`);
   }
-  const rawTtl = Number(process.env.RESET_TOKEN_TTL_MINUTES || 15);
-  const resetTokenTtlMinutes = Number.isFinite(rawTtl)
-    ? Math.min(15, Math.max(5, Math.round(rawTtl)))
-    : 15;
-  const rawAppUrl = String(process.env.APP_URL || `http://localhost:${port}`).trim().replace(/\/+$/, '');
-
   return {
     nodeEnv: process.env.NODE_ENV || 'development',
     port,
@@ -58,11 +52,6 @@ function getConfig() {
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean),
-    appUrl: rawAppUrl || `http://localhost:${port}`,
-    resetTokenTtlMinutes,
-    mailFrom: String(process.env.MAIL_FROM || process.env.SMTP_FROM || 'HTB LAND Security <no-reply@htbland.vn>').trim(),
-    recaptchaSiteKey: String(process.env.RECAPTCHA_SITE_KEY || '').trim(),
-    recaptchaSecretKey: String(process.env.RECAPTCHA_SECRET_KEY || '').trim(),
     repoRoot: REPO_ROOT,
     webappRoot: WEBAPP_ROOT
   };

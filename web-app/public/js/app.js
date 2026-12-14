@@ -123,9 +123,7 @@ window.AppController = (function () {
       const me = await apiFetch('/api/auth/me');
       window.SafeLandState.user = me.user || null;
       window.SafeLandState.csrfToken = me.csrfToken || '';
-      window.SafeLandState.demoMode = Boolean(me.demoMode || me.demo_mode);
-      window.SafeLandState.recaptchaSiteKey = me.recaptcha_site_key || '';
-      window.SafeLandState.resetTokenTtlMinutes = Number(me.reset_token_ttl_minutes || 15);
+      window.SafeLandState.demoMode = Boolean(me.demoMode);
       updateAuthUI();
       await Promise.all([syncNotifications(), syncWishlist()]);
     } catch (e) {
@@ -909,7 +907,7 @@ window.AppController = (function () {
     } else if (route.page === 'auth') {
       const prefill = pendingAuthPrefill;
       pendingAuthPrefill = '';
-      window.AuthPage.mount(prefill, route.mode || 'login', route.query || {});
+      window.AuthPage.mount(prefill, route.mode || 'login');
     } else if (route.page === 'admin') {
       const root = document.getElementById('adminPortalRoot');
       if (root) root.innerHTML = '<div class="card" style="margin:24px"><div class="ui-loading-row"><span class="ui-loader" aria-hidden="true"></span><span>Đang nạp khu vực Quản trị HTB LAND...</span></div></div>';
@@ -931,14 +929,7 @@ window.AppController = (function () {
 
   function openAuthView(prefillEmail = '', mode = 'login') {
     pendingAuthPrefill = prefillEmail || '';
-    const target = mode === 'register'
-      ? '/dang-ky'
-      : mode === 'forgot'
-        ? '/quen-mat-khau'
-        : mode === 'reset'
-          ? '/reset-password'
-          : '/dang-nhap';
-    window.AppRouter.navigate(target);
+    window.AppRouter.navigate(mode === 'register' ? '/dang-ky' : '/dang-nhap');
   }
 
   // Backward-compatible shim for any internal callers using switchView()
@@ -1226,77 +1217,6 @@ window.AppController = (function () {
           await Promise.all([syncNotifications(), syncWishlist()]);
           showToast(res.message, 'success');
           window.AppRouter.navigate('/');
-        } else if (form.id === 'forgotPasswordForm') {
-          const recaptchaKey = String(window.SafeLandState.recaptchaSiteKey || '').trim();
-          const recaptchaToken = recaptchaKey && window.grecaptcha && typeof window.grecaptcha.getResponse === 'function'
-            ? window.grecaptcha.getResponse()
-            : (document.getElementById('localRecaptchaCheck')?.checked ? (fd.recaptcha_token || 'dev-recaptcha-verified') : '');
-          if (!recaptchaToken) {
-            window.AuthPage.renderAuthAlert({
-              type: 'error',
-              title: 'Chưa hoàn thành xác minh bảo mật',
-              message: 'Vui lòng đánh dấu xác minh "Tôi không phải người máy" (reCAPTCHA) trước khi gửi yêu cầu.'
-            });
-            showToast('Vui lòng xác minh reCAPTCHA trước khi gửi.', 'error');
-            return;
-          }
-          const btn = document.getElementById('btnForgotSubmit');
-          if (btn) btn.disabled = true;
-          try {
-            const res = await apiFetch('/api/auth/forgot-password', {
-              method: 'POST',
-              body: { email: fd.email, recaptcha_token: recaptchaToken }
-            });
-            window.AuthPage.renderAuthAlert({
-              type: 'success',
-              title: 'Đã tiếp nhận yêu cầu khôi phục mật khẩu',
-              message: res.message,
-              timestamp: Date.now()
-            });
-            showToast(res.message, 'success');
-            form.reset();
-            const hiddenTok = document.getElementById('forgotRecaptchaToken');
-            if (hiddenTok) hiddenTok.value = '';
-            if (recaptchaKey && window.grecaptcha && typeof window.grecaptcha.reset === 'function') {
-              window.grecaptcha.reset();
-            }
-          } finally {
-            if (btn) btn.disabled = false;
-          }
-        } else if (form.id === 'resetPasswordForm') {
-          if (fd.newPassword !== fd.confirmPassword) {
-            window.AuthPage.renderAuthAlert({
-              type: 'error',
-              title: 'Mật khẩu xác nhận không khớp',
-              message: 'Mật khẩu mới và phần xác nhận mật khẩu phải giống nhau hoàn toàn.'
-            });
-            showToast('Mật khẩu xác nhận không khớp!', 'error');
-            return;
-          }
-          const btn = document.getElementById('btnResetSubmit');
-          if (btn) btn.disabled = true;
-          try {
-            const res = await apiFetch('/api/auth/reset-password', {
-              method: 'POST',
-              body: {
-                token: String(fd.token || '').trim(),
-                newPassword: fd.newPassword,
-                totpCode: String(fd.totpCode || '').trim()
-              }
-            });
-            window.SafeLandState.user = null;
-            updateAuthUI();
-            window.AuthPage.renderAuthAlert({
-              type: 'success',
-              title: 'Đặt lại mật khẩu thành công',
-              message: res.message,
-              timestamp: Date.now()
-            });
-            showToast(`✅ ${res.message}`, 'success');
-            form.reset();
-          } finally {
-            if (btn) btn.disabled = false;
-          }
         } else if (form.id === 'recoveryForm') {
           const res = await apiFetch('/api/auth/recovery-request', { method: 'POST', body: fd });
           window.AuthPage.renderAuthAlert({ type: 'success', title: 'Đã tiếp nhận yêu cầu khôi phục', message: res.message, timestamp: Date.now() });
@@ -1373,28 +1293,19 @@ window.AppController = (function () {
           closeModal();
         }
       } catch (err) {
-        if (form.id === 'loginForm' || form.id === 'mfaVerifyForm' || form.id === 'forgotPasswordForm' || form.id === 'resetPasswordForm') {
+        if (form.id === 'loginForm' || form.id === 'mfaVerifyForm') {
           const notice = err.data?.login_notice || {
             type: err.status === 429 || err.status === 423 ? 'locked' : 'error',
             title: err.status === 429
-              ? 'Quá nhiều yêu cầu (HTTP 429)'
+              ? 'Quá nhiều yêu cầu đăng nhập (HTTP 429)'
               : err.status === 423
                 ? 'Tài khoản tạm thời bị khóa — Quá nhiều lần thử (HTTP 423)'
-                : err.status === 403
-                  ? 'Yêu cầu xác thực 2FA Quản trị (HTTP 403)'
-                  : form.id === 'resetPasswordForm'
-                    ? 'Không thể đặt lại mật khẩu'
-                    : form.id === 'forgotPasswordForm'
-                      ? 'Không thể gửi yêu cầu khôi phục'
-                      : 'Đăng nhập thất bại',
+                : 'Đăng nhập thất bại',
             message: err.message,
             retry_after_seconds: err.data?.retry_after_seconds,
             timestamp: Date.now()
           };
           window.AuthPage.renderAuthAlert(notice);
-          if (err.data?.mfa_required) {
-            document.getElementById('resetTotpInput')?.focus();
-          }
         }
         const extra = err.data?.details ? ' — ' + err.data.details.join('; ') : '';
         showToast(`✕ ${err.message}${extra}`, 'error');

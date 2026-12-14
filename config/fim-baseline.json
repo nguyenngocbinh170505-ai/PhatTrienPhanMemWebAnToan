@@ -1,13 +1,13 @@
 {
   "version": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-12-14T22:47:40.610Z",
+  "generatedAt": "2026-12-14T22:56:21.593Z",
   "watchDirs": [
     "web-app/src",
     "middlewares",
     "scripts/security"
   ],
-  "fileCount": 58,
+  "fileCount": 56,
   "files": {
     "middlewares/ipBlocker.js": {
       "sha256": "d197913b2802b6226e180d9b55b7aa123cae467412472d16320fcde0c1a80b2c",
@@ -45,9 +45,9 @@
       "mtimeMs": 1797273712082
     },
     "scripts/security/log-monitor.js": {
-      "sha256": "d8a00ffe5971fb0bb879d4ede9492824b32d5769784713097370a71c721e78fb",
-      "size": 21611,
-      "mtimeMs": 1797288370427
+      "sha256": "460e821c9a4a9e3fa350131ccbf0ecc0be60867b34c6ebbb6f64448e81aa6c09",
+      "size": 17661,
+      "mtimeMs": 1797288923557
     },
     "scripts/security/media-auditor.js": {
       "sha256": "1fda02da1a9be812695692085b9f6b2d4262bd790a287788da1687b6102b33a3",
@@ -89,11 +89,6 @@
       "size": 9798,
       "mtimeMs": 1797272368931
     },
-    "scripts/security/test-password-reset.js": {
-      "sha256": "56a276a0c24c54f8f45b7ff03197337cb1cfafd5af806ed3b49571dc639364a2",
-      "size": 20118,
-      "mtimeMs": 1797288406615
-    },
     "scripts/security/test-price-anomaly.js": {
       "sha256": "2f55e8bcccedf762dfc5da530adb89ae7de3e7b617851a10ecaec38a9c79451a",
       "size": 13685,
@@ -120,24 +115,24 @@
       "mtimeMs": 1797257557747
     },
     "web-app/src/config/db.js": {
-      "sha256": "8b9f8fc4c2bd0719ded455df6dcb2b0eafd61c30119eedb98ed2c2e9eb0150b1",
-      "size": 64657,
-      "mtimeMs": 1797288161870
+      "sha256": "7e0b7ba925b76dccc5f72348b9da52fa4551f646845eeb03870ce887cac0a82d",
+      "size": 64983,
+      "mtimeMs": 1797288923568
     },
     "web-app/src/config/env.js": {
-      "sha256": "d9d51b5ae589944c5ce4dc4ff8682b40f5f9a4869e087a5292d4596caedb0c90",
-      "size": 2619,
-      "mtimeMs": 1797288130978
+      "sha256": "3ae52064cf77eda12cda38ab7564e6e36cdc5c0bd192392b48dc1ca487635117",
+      "size": 2032,
+      "mtimeMs": 1797288923568
     },
     "web-app/src/config/security.js": {
-      "sha256": "cc45e336debdd2081b6afc04b57379f5fb08b1259d6d5d9e0f5d955484f205eb",
-      "size": 8052,
-      "mtimeMs": 1797288201547
+      "sha256": "051e82c5be9c12699b1af473e4026c6be9db20e9a82fc2d5cb62fb11cce9bc42",
+      "size": 7497,
+      "mtimeMs": 1797288923569
     },
     "web-app/src/middlewares/auth.middleware.js": {
-      "sha256": "9506f7ed7ae62900c928bc5e0dfcb389901b91a64d635713f29f32a2247370cc",
-      "size": 9519,
-      "mtimeMs": 1797288176658
+      "sha256": "2c4c7a34a1dd909f5b8ec1e8cb5d2b86341974b6ac64697d80ec6db8526c5ef1",
+      "size": 9931,
+      "mtimeMs": 1797288923570
     },
     "web-app/src/middlewares/csrf.middleware.js": {
       "sha256": "6af17a21956fe1fdcd2061fc1df94471d9fd455634c8e397c5f14bd441513271",
@@ -155,19 +150,14 @@
       "mtimeMs": 1797257627280
     },
     "web-app/src/middlewares/rateLimit.middleware.js": {
-      "sha256": "b2a1a72c83bc285897f8b5522507088f2337028f64c219ad48766749ed9951a1",
-      "size": 5934,
-      "mtimeMs": 1797288201414
+      "sha256": "2e7a58090298155c0ad21a37a94323c60b6c6c3021605cdc770eff56759d463c",
+      "size": 2958,
+      "mtimeMs": 1797288923572
     },
     "web-app/src/middlewares/rbac.middleware.js": {
       "sha256": "e44e813d64abbe8609e8a8d742c7d0151a743f1950c678f7540f40066806c20f",
       "size": 411,
       "mtimeMs": 1797257626955
-    },
-    "web-app/src/middlewares/recaptcha.middleware.js": {
-      "sha256": "40b8b1119dd8c6e03c8a8fce4f2f12344890e3f68497020557fa6ea4bb04753b",
-      "size": 2333,
-      "mtimeMs": 1797288200465
     },
     "web-app/src/middlewares/upload.middleware.js": {
       "sha256": "05478bf10d4d722a10fbcd6123d8ed881da887c6d117a3f13890610f8d3ef1c1",
@@ -210,9 +200,9 @@
       "mtimeMs": 1797258059874
     },
     "web-app/src/modules/auth/auth.controller.js": {
-      "sha256": "47b6fab7b3e070066a9a12989e4eb04f6aa4924c3a894a52b806535d6709b463",
-      "size": 32707,
-      "mtimeMs": 1797288276583
+      "sha256": "cdd0acbef7cd81ba412b4d3531249ef72b57cbad77c797fab489b7637fb40067",
+      "size": 31012,
+      "mtimeMs": 1797288923573
     },
     "web-app/src/modules/auth/auth.routes.js": {
       "sha256": "9b2f31c70757b1248b2a366aa797512292f216ece77e05c1f5ba73d4727e52bf",
@@ -220,14 +210,14 @@
       "mtimeMs": 1797257663708
     },
     "web-app/src/modules/auth/auth.schema.js": {
-      "sha256": "db47e3983c46f67ddeb2d6f78b04dca10b4987f7aaf83cae0bb648d1317f2de7",
-      "size": 2654,
-      "mtimeMs": 1797288276305
+      "sha256": "bce589ab6fbbfa05d9f1f6f457dd6966a238f2aaca16f2182dddc6091ab536d9",
+      "size": 658,
+      "mtimeMs": 1797288923574
     },
     "web-app/src/modules/auth/auth.service.js": {
-      "sha256": "7224f84b828e6456042e09f4ca435d3fb1dd1706d10b934f727bf68aa72fd5b4",
-      "size": 10420,
-      "mtimeMs": 1797288276444
+      "sha256": "9050e31c112259bace410fe20c3a52832cb4d391e354adc36bbf683f781b9238",
+      "size": 244,
+      "mtimeMs": 1797288923575
     },
     "web-app/src/modules/documents/documents.routes.js": {
       "sha256": "4891234054be4c59530e6404b54e07ab7a40e9aaf62d8c3f1b8c389a110fa810",
@@ -265,9 +255,9 @@
       "mtimeMs": 1797257585508
     },
     "web-app/src/utils/hash.js": {
-      "sha256": "3b49e6c45cec29211a2240db43a7facf1c4376625ee65da52315b62d04e582cc",
-      "size": 2904,
-      "mtimeMs": 1797288176529
+      "sha256": "bbe72de2c4a76ce876f0b3aebd63890a0be5a7d8b30e468853806b71aa5f6129",
+      "size": 1041,
+      "mtimeMs": 1797288923576
     },
     "web-app/src/utils/listing-fraud-detector.js": {
       "sha256": "666d0497b2d6956e90555575bc811c2a5b1f0b65659c74778562796fbdec1287",
@@ -275,14 +265,14 @@
       "mtimeMs": 1797273674587
     },
     "web-app/src/utils/logger.js": {
-      "sha256": "8661f9c00c330f735c2c51d27e5ee8ab612c812e026c3ed80163fb5e6b5da2cb",
-      "size": 14122,
-      "mtimeMs": 1797288224712
+      "sha256": "64873593a34644219c65f810599c876ea0a2eb1a51920a7f2638fa133c943d35",
+      "size": 13442,
+      "mtimeMs": 1797288923578
     },
     "web-app/src/utils/mailer.js": {
-      "sha256": "1c692bb63ff4eb0445a762a1b837331df8f7a62d3917febf436ef41940e07627",
-      "size": 20220,
-      "mtimeMs": 1797288224576
+      "sha256": "4e1aab4f8717e92d955b912c28f1cac213502902dae3c6909003992440797d1e",
+      "size": 14198,
+      "mtimeMs": 1797288923578
     },
     "web-app/src/utils/price-anomaly.js": {
       "sha256": "f3c3fa7059cab1cdfd7eb5378e19053bbebe00034a13025ffbc2fdd4420921d7",

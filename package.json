@@ -42,8 +42,7 @@
     "test:price-anomaly": "node --no-warnings scripts/security/test-price-anomaly.js",
     "cleanup:retention": "node --no-warnings scripts/security/data-retention-cleaner.js",
     "cleanup:dry-run": "node --no-warnings scripts/security/data-retention-cleaner.js --once --dry-run",
-    "test:retention": "node --no-warnings scripts/security/test-data-retention.js",
-    "test:password-reset": "node --no-warnings scripts/security/test-password-reset.js"
+    "test:retention": "node --no-warnings scripts/security/test-data-retention.js"
   },
   "engines": {
     "node": ">=22.0.0"

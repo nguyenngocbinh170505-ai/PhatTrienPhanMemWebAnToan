@@ -31,12 +31,10 @@ model User {
   lockedUntil          BigInt?           @map("locked_until")
   passwordChangedAt    BigInt            @map("password_changed_at")
   lastAccessReviewAt   BigInt?           @map("last_access_review_at")
-  tokenVersion         Int               @default(0) @map("token_version")
   isActive             Boolean           @default(true) @map("is_active")
   createdAt            BigInt            @map("created_at")
 
   passwordHistory      PasswordHistory[]
-  passwordResetTokens  PasswordResetToken[]
   properties           Property[]
   documents            Document[]
   appointments         Appointment[]
@@ -44,20 +42,6 @@ model User {
   auditLogs            AuditLog[]
 
   @@map("users")
-}
-
-model PasswordResetToken {
-  id        Int       @id @default(autoincrement())
-  userId    Int       @map("user_id")
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String    @unique @map("token_hash")
-  expiresAt DateTime  @map("expires_at")
-  usedAt    DateTime? @map("used_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-
-  @@index([userId])
-  @@index([expiresAt])
-  @@map("password_reset_tokens")
 }
 
 model PasswordHistory {

@@ -25,7 +25,6 @@ Tài liệu này tổng hợp kiến trúc, cấu hình `.env`, danh sách `npm 
 | **5/5** | Quét lỗ hổng npm & Brute-force test | `scripts/security/dep-scanner.js`<br>`scripts/security/brute-force-test.js`<br>`logs/audit-reports/`<br>`scripts/security/test-stage5.js` | `npm run security:deps`<br>`npm run test:bruteforce`<br>`npm run test:stage5` | Chạy `npm audit --json` qua `execFile` (`shell: false`), xuất báo cáo JSON/Markdown vào `logs/audit-reports/`, báo `CRITICAL` nếu có `high`/`critical`; kiểm thử Rate Limit (`429`/`423`) ép ràng buộc chỉ chạy trên `localhost`/`127.0.0.1`/`::1`. |
 | **6/7** | Phát hiện bất thường giá BĐS | `scripts/security/price-anomaly-detector.js`<br>`web-app/src/utils/price-anomaly.js`<br>`scripts/utils/prisma-bridge.js`<br>`web-app/prisma/schema.prisma`<br>`scripts/security/test-price-anomaly.js` | `npm run scan:price-anomaly`<br>`npm run scan:price-anomaly:once`<br>`npm run test:price-anomaly` | Tính đơn giá/m² theo `(district, propertyType, transactionType)` kèm chuẩn hóa tên quận/huyện; tính $\mu$ và $\sigma$; gắn cờ `PRICE_ALERT` cả realtime (`/dang-tin`) lẫn batch cron khi giảm $\ge 45\%$ hoặc lệch dưới $2\sigma$. |
 | **7/7** | Dọn dẹp rác, hết hạn & ẩn danh | `scripts/security/data-retention-cleaner.js`<br>`scripts/utils/prisma-bridge.js`<br>`scripts/security/test-data-retention.js` | `npm run cleanup:dry-run`<br>`npm run cleanup:retention`<br>`npm run test:retention` | Chạy `0 3 * * *` (`--once`, `--dry-run`): (A) xóa tệp mồ côi vượt grace period 24h; (B) hết hạn tin `> 45` ngày sang `EXPIRED` & nhắc gia hạn; (C) ẩn danh SĐT (`091****678`) giao dịch `> 90` ngày và xóa vĩnh viễn sổ đỏ cũ. |
-| **9** | Quên mật khẩu chuẩn OWASP + Audit SIEM | `web-app/src/modules/auth/auth.service.js`<br>`web-app/src/middlewares/recaptcha.middleware.js`<br>`scripts/security/log-monitor.js`<br>`scripts/security/test-password-reset.js` | `npm run test:password-reset`<br>`npm run monitor:logs` | Token CSPRNG băm SHA-256 dùng 1 lần, Argon2id, chống User Enumeration & Host Header Injection (`APP_URL`), bắt buộc 2FA TOTP cho Admin, thu hồi mọi session cũ (`token_version`), giám sát `logs/audit.log`. |
 
 ---
 
@@ -152,19 +151,6 @@ npm run cleanup:retention -- --once
 npm run test:retention
 ```
 
-### Demo Giai đoạn 9 — Quên mật khẩu chuẩn OWASP & Giám sát `audit.log`
-```powershell
-# Kiểm thử tự động đầy đủ 6 kịch bản OWASP + Referrer-Policy: no-referrer + log-monitor:
-npm run test:password-reset
-```
-- **Kết quả kỳ vọng (6 kịch bản nghiệm thu):**
-  1. Chống User Enumeration: Email tồn tại và không tồn tại đều trả `HTTP 200` với thông điệp trung tính giống hệt nhau.
-  2. Chống Host Header Injection: Kèm `Host: evil-attacker.com` → liên kết reset gửi đi vẫn dùng `APP_URL`.
-  3. Bảo mật Token: DB chỉ lưu bản băm SHA-256 (`password_reset_tokens.token_hash`), token cũ vô hiệu hóa khi xin mới, chỉ dùng được đúng 1 lần.
-  4. Chính sách mật khẩu & 2FA Admin: Từ chối mật khẩu `<= 12` ký tự hoặc trùng mật khẩu cũ (`400`), băm `argon2id`; Admin bật 2FA bị chặn `403` nếu thiếu/sai TOTP và giữ nguyên cấu hình 2FA sau khi đổi mật khẩu.
-  5. Hủy toàn bộ phiên cũ: Cookie session trước khi reset bị trả `401 Unauthorized` ngay sau khi đặt lại mật khẩu.
-  6. Audit Log & Alerting: `logs/audit.log` ghi đủ JSONL và `log-monitor.js` chặn IP spam vào `config/blocked-ips.json` kèm cảnh báo `CRITICAL`.
-
 ---
 
 ## 4. Rà soát toàn bộ `npm scripts` trong `package.json`
@@ -180,5 +166,4 @@ npm run test:password-reset
 | **Giai đoạn 5 (Audit & Brute-force)** | `npm run security:deps`, `npm run test:bruteforce`, `npm run test:stage5` | Quét lỗ hổng `npm audit`, kiểm thử chống dò mật khẩu loopback & test tổng hợp |
 | **Giai đoạn 6 (Bất thường giá BĐS)** | `npm run scan:price-anomaly`, `npm run scan:price-anomaly:once`, `npm run test:price-anomaly` | Giám sát đơn giá/m² theo khu vực ($\mu$, $\sigma$), gắn cờ `PRICE_ALERT` & cảnh báo người đăng |
 | **Giai đoạn 7 (Dọn dẹp & Ẩn danh)** | `npm run cleanup:dry-run`, `npm run cleanup:retention`, `npm run test:retention` | Xóa tệp mồ côi (`>24h`), hết hạn tin quá ngày (`EXPIRED`) & mask SĐT / xóa sổ đỏ giao dịch cũ (`>90d`) |
-| **Giai đoạn 9 (Quên mật khẩu OWASP)** | `npm run test:password-reset`, `npm run monitor:logs` | Kiểm thử 6 kịch bản Quên mật khẩu OWASP, 2FA Admin, thu hồi session & giám sát `logs/audit.log` |
 | **CLI hợp nhất cũ (`security-scripts/`)** | `npm run sec:cli`, `npm run sec:all`, `npm run sec:fim:init`, `npm run sec:fim:check`, `npm run sec:schedule` | Bộ lệnh điều phối tổng trong `security-scripts/` |

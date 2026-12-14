@@ -61,22 +61,9 @@ function initDatabase() {
       locked_until INTEGER DEFAULT NULL,
       password_changed_at INTEGER NOT NULL,
       last_access_review_at INTEGER DEFAULT NULL,
-      token_version INTEGER NOT NULL DEFAULT 0,
       is_active INTEGER NOT NULL DEFAULT 1,
       created_at INTEGER NOT NULL
     );
-
-    CREATE TABLE IF NOT EXISTS password_reset_tokens (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL,
-      token_hash TEXT UNIQUE NOT NULL,
-      expires_at INTEGER NOT NULL,
-      used_at INTEGER DEFAULT NULL,
-      created_at INTEGER NOT NULL,
-      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-    );
-    CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user_id ON password_reset_tokens(user_id);
-    CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_expires_at ON password_reset_tokens(expires_at);
 
     CREATE TABLE IF NOT EXISTS password_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -383,12 +370,6 @@ function initDatabase() {
       updated_at INTEGER NOT NULL
     );
   `);
-
-  // Idempotent column migration for existing SQLite databases
-  const userCols = dbInstance.prepare('PRAGMA table_info(users)').all();
-  if (!userCols.some((c) => c.name === 'token_version')) {
-    dbInstance.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0;');
-  }
 
   seedProjectsAndNewsIfEmpty(dbInstance);
   const userCount = dbInstance.prepare('SELECT COUNT(*) AS c FROM users').get().c;
