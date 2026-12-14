@@ -5,6 +5,7 @@ const { AppRouter } = require('./router');
 const { initDatabase } = require('./config/db');
 const { corsMiddleware } = require('./config/cors');
 const { securityHeadersMiddleware } = require('./config/security');
+const { ipBlocker } = require('../../middlewares/ipBlocker');
 const { rateLimitMiddleware } = require('./middlewares/rateLimit.middleware');
 const { wafMiddleware } = require('./middlewares/waf.middleware');
 const { loadUserMiddleware } = require('./middlewares/auth.middleware');
@@ -40,6 +41,8 @@ function buildApp() {
   app.use(securityHeadersMiddleware);
   // 2. Strict CORS Allowlist
   app.use(corsMiddleware);
+  // 2b. Real-Time Access Log Monitor File Blocklist (config/blocked-ips.json)
+  app.use(ipBlocker);
   // 3. Anti-DDoS & Brute-force Sliding-Window Rate Limiter
   app.use(rateLimitMiddleware);
   // 4. Web Application Firewall (WAF: SQLi, XSS, Path Traversal, Cmd Injection, IP Blocklist)

@@ -3,7 +3,53 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { getDb } = require('../../config/db');
+const { REPO_ROOT } = require('../../config/env');
 const { requirePermission } = require('../../middlewares/auth.middleware');
+
+function resolveFileBlocklistPath() {
+  const raw = String(process.env.LOG_MONITOR_BLOCKED_IPS_FILE || '').trim();
+  if (!raw) return path.join(REPO_ROOT, 'config', 'blocked-ips.json');
+  return path.isAbsolute(raw) ? raw : path.resolve(REPO_ROOT, raw);
+}
+
+function readFileBlockedIps() {
+  try {
+    const fp = resolveFileBlocklistPath();
+    if (!fs.existsSync(fp)) return [];
+    const parsed = JSON.parse(fs.readFileSync(fp, 'utf8').trim() || '[]');
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    return parsed
+      .filter((item) => item && item.ip && (!item.expiresAt || Date.parse(item.expiresAt) > now))
+      .map((item) => ({
+        id: `json:${item.ip}`,
+        ip_address: item.ip,
+        reason: `[log-monitor] ${item.reason || 'Chặn tự động từ access.log'}`,
+        expires_at: item.expiresAt ? Date.parse(item.expiresAt) : null,
+        created_by: 'log-monitor',
+        created_at: item.blockedAt ? Date.parse(item.blockedAt) : now
+      }));
+  } catch (_) {
+    return [];
+  }
+}
+
+function removeFileBlockedIp(targetIp) {
+  try {
+    const fp = resolveFileBlocklistPath();
+    if (!fs.existsSync(fp)) return false;
+    const parsed = JSON.parse(fs.readFileSync(fp, 'utf8').trim() || '[]');
+    if (!Array.isArray(parsed)) return false;
+    const next = parsed.filter((item) => String(item?.ip || '') !== targetIp);
+    if (next.length === parsed.length) return false;
+    const tmp = `${fp}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+    fs.renameSync(tmp, fp);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 const { WAF_CONFIG, RULES, loadWafConfigFromDb, saveWafConfigToDb } = require('../../middlewares/waf.middleware');
 const { getRateLimitStats } = require('../../middlewares/rateLimit.middleware');
 const { detectAnomalies, logAudit, dispatchSecurityAlert, getSiemAlertingStatus, exportLogs, pruneOldLogs } = require('../../utils/logger');
@@ -108,7 +154,10 @@ function registerSecurityRoutes(app) {
     const pkg = JSON.parse(fs.readFileSync(path.join(require('../../config/env').WEBAPP_ROOT, 'package.json'), 'utf8'));
     const securityEvents = db.prepare('SELECT * FROM security_events ORDER BY created_at DESC LIMIT 60').all();
     const auditLogs = db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 80').all();
-    const blockedIps = db.prepare('SELECT * FROM blocked_ips ORDER BY created_at DESC').all();
+    const dbBlockedIps = db.prepare('SELECT * FROM blocked_ips ORDER BY created_at DESC').all();
+    const seenBlocked = new Set(dbBlockedIps.map((b) => b.ip_address));
+    const fileBlockedIps = readFileBlockedIps().filter((b) => !seenBlocked.has(b.ip_address));
+    const blockedIps = [...fileBlockedIps, ...dbBlockedIps];
     const incidents = db.prepare('SELECT * FROM security_incidents ORDER BY created_at DESC LIMIT 30').all();
     const anomalies = detectAnomalies();
     const backups = listBackups();
@@ -203,7 +252,17 @@ function registerSecurityRoutes(app) {
 
   app.delete('/api/admin/security/blocklist/:id', requirePermission('admin:security'), (req, res) => {
     const db = getDb();
-    const id = toSafeNumber(req.params.id, 0, 1);
+    let decodedId = String(req.params.id || '');
+    try { decodedId = decodeURIComponent(decodedId); } catch (_) {}
+
+    if (decodedId.startsWith('json:')) {
+      const targetIp = decodedId.slice(5);
+      removeFileBlockedIp(targetIp);
+      logAudit({ user: req.user, action: 'IP_UNBLOCKED', resource: `/api/admin/security/blocklist/${decodedId}`, severity: 'INFO', ip: req.clientIp, details: `Gỡ IP ${targetIp} khỏi config/blocked-ips.json` });
+      return res.json(200, { message: `Đã gỡ IP ${targetIp} khỏi danh sách chặn thời gian thực.` });
+    }
+
+    const id = toSafeNumber(decodedId, 0, 1);
     db.prepare('DELETE FROM blocked_ips WHERE id = ?').run(id);
     logAudit({ user: req.user, action: 'IP_UNBLOCKED', resource: `/api/admin/security/blocklist/${id}`, severity: 'INFO', ip: req.clientIp });
     res.json(200, { message: 'Đã gỡ IP khỏi danh sách chặn.' });

@@ -126,8 +126,8 @@ function createIpBlocker(options = {}) {
     reload(false);
 
     const rawIp = trustProxy
-      ? (req.headers?.['x-forwarded-for'] || req.ip || req.socket?.remoteAddress || req.connection?.remoteAddress)
-      : (req.ip || req.socket?.remoteAddress || req.connection?.remoteAddress || req.clientIp);
+      ? (req.headers?.['x-forwarded-for'] || req.clientIp || req.ip || req.socket?.remoteAddress || req.connection?.remoteAddress)
+      : (req.clientIp || req.ip || req.socket?.remoteAddress || req.connection?.remoteAddress);
     const clientIp = normalizeIp(rawIp);
 
     const entry = clientIp ? blockedMap.get(clientIp) : null;

@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-14T18:45:13.795Z",
+  "generatedAt": "2026-12-14T19:02:37.234Z",
   "algorithm": "SHA-256",
   "monitoredRoot": "web-app/src",
   "files": {
-    "web-app/src/app.js": "12cedcc5d767f3bc5f55d763cf25f473bbd78d46ff8e862d989d1d1f4e1d50c3",
+    "web-app/src/app.js": "c607e54a6b31158c6ba71009b9374476f4cfea820feef3048e1ede0fc56583f5",
     "web-app/src/config/cors.js": "22504326090749962fe4c5f97db85023c60dc21c13c90652c689d3534ac690d9",
     "web-app/src/config/db.js": "6ef45d221876cefed7a341764cada2ddfda2fceca9ff9a4aacb203ac39f6f9c4",
     "web-app/src/config/env.js": "c475135bdbf849a04da2af02bf134ca1dc549da9f2e9b650df6a187829eb095a",
@@ -20,7 +20,7 @@
     "web-app/src/modules/admin/admin.controller.js": "df12c8c94cfc83e96bd3176a075c05fa440469b53503817e2aa7b32fa132f78a",
     "web-app/src/modules/admin/admin.routes.js": "09190475e5efaecadf81377809ef11b3815f4e8664e272bd2ac296048477e968",
     "web-app/src/modules/admin/assistant.routes.js": "5b422842201962db998f0863c913947b936566351dc34c8855c69ea82956c3cc",
-    "web-app/src/modules/admin/security.routes.js": "12a855d8615a93c86c0c0e43d1ce5cade0f3018d355f284f3140f917f8d66b8f",
+    "web-app/src/modules/admin/security.routes.js": "9dc544559263f7b29e31f6dcaffc88ae14361c6327a4a9c3faaced9602471b03",
     "web-app/src/modules/appointments/appointments.routes.js": "b3ec283cad4641b289adb8b937c9c7f52d93812a0f4e9d88a9919a0a518b4036",
     "web-app/src/modules/auth/auth.controller.js": "cdd0acbef7cd81ba412b4d3531249ef72b57cbad77c797fab489b7637fb40067",
     "web-app/src/modules/auth/auth.routes.js": "9b2f31c70757b1248b2a366aa797512292f216ece77e05c1f5ba73d4727e52bf",
