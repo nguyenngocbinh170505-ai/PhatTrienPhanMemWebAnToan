@@ -15,9 +15,9 @@
 
 #page-auth .auth-split-shell {
   width: 100%;
-  min-height: 676px;
+  min-height: 730px;
   display: grid;
-  grid-template-columns: minmax(0, 11fr) minmax(0, 12fr);
+  grid-template-columns: minmax(390px, 40%) minmax(0, 60%);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 20px;
@@ -28,7 +28,7 @@
 /* ---------------- Left Column: Centered Form + Subtle Matrix Canvas ---------------- */
 #page-auth .auth-form-col {
   position: relative;
-  padding: 28px 42px 30px;
+  padding: 26px 32px 26px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -90,7 +90,7 @@
 }
 
 #page-auth .auth-form-inner.auth-form-inner--wide {
-  max-width: 424px;
+  max-width: 400px;
 }
 
 #page-auth .auth-monogram {
@@ -559,7 +559,7 @@
 
 /* ---------------- Right Column: Luxury Architectural Showcase Carousel ---------------- */
 #page-auth .auth-showcase-col {
-  padding: 16px;
+  padding: 12px;
   display: flex;
   background: var(--surface);
 }
@@ -568,10 +568,11 @@
   position: relative;
   flex: 1;
   border-radius: 18px;
-  padding: 22px 28px 24px;
+  padding: 18px 22px 20px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  gap: 10px;
   overflow: hidden;
   color: #FFFFFF;
   background:
@@ -614,7 +615,7 @@
 
 #page-auth .auth-showcase-hero {
   text-align: center;
-  margin-top: 8px;
+  margin-top: 2px;
 }
 
 #page-auth .auth-showcase-title-row {
@@ -669,7 +670,7 @@
 
 #page-auth .auth-showcase-sub {
   margin: 0 auto;
-  max-width: 430px;
+  max-width: 540px;
   font-size: 0.89rem;
   line-height: 1.55;
   color: rgba(244, 241, 235, 0.88);
@@ -678,8 +679,11 @@
 /* ---------------- Mini Browser Frame Preview ---------------- */
 #page-auth .auth-browser-frame {
   width: 100%;
-  max-width: 486px;
-  margin: 16px auto;
+  max-width: 100%;
+  margin: 6px 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   border-radius: 14px;
   overflow: hidden;
   background: #FFFFFF;
@@ -741,7 +745,11 @@
 
 #page-auth .auth-browser-viewport {
   position: relative;
-  aspect-ratio: 16 / 10;
+  flex: 1;
+  min-height: 410px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   background: #141715;
   overflow: hidden;
 }
@@ -758,7 +766,7 @@
 #page-auth .auth-browser-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(244, 244, 240, 0.92) 0%, rgba(244, 244, 240, 0.78) 46%, rgba(17, 17, 16, 0.36) 100%);
+  background: linear-gradient(180deg, rgba(244, 244, 240, 0.78) 0%, rgba(244, 244, 240, 0.24) 38%, rgba(17, 17, 16, 0.16) 72%, rgba(17, 17, 16, 0.42) 100%);
 }
 
 #page-auth .auth-mini-nav {
@@ -795,7 +803,8 @@
 #page-auth .auth-mini-stage {
   position: relative;
   z-index: 2;
-  padding: 24px 20px 16px;
+  margin: auto 0;
+  padding: 18px 24px 28px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -804,10 +813,10 @@
 
 #page-auth .auth-mini-callout {
   position: relative;
-  max-width: 315px;
-  padding: 10px 14px;
+  max-width: 390px;
+  padding: 14px 20px;
   border: 1px solid rgba(143, 29, 34, 0.42);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.84);
   backdrop-filter: blur(4px);
   text-align: center;
 }
@@ -828,7 +837,7 @@
 #page-auth .auth-mini-callout h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 0.94rem;
+  font-size: 1.06rem;
   font-weight: 500;
   line-height: 1.28;
   color: var(--primary);
@@ -847,14 +856,14 @@
 }
 
 #page-auth .auth-float-tag--right {
-  top: 52px;
-  right: 14px;
+  top: 50px;
+  right: 18px;
   background: #1A5343;
 }
 
 #page-auth .auth-float-tag--left {
-  bottom: 30px;
-  left: 14px;
+  bottom: 28px;
+  left: 18px;
   background: #B47832;
 }
 
