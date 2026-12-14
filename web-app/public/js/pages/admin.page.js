@@ -619,3 +619,5 @@ window.AdminModule = (function () {
 
   return { render, setTab, setFilter, runAttackSimulation };
 })();
+
+window.AdminPage = window.AdminModule;

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T14:22:00.012Z",
+  "generatedAt": "2026-12-14T15:27:40.364Z",
   "algorithm": "SHA-256",
   "monitoredRoot": "web-app/src",
   "files": {
@@ -30,7 +30,7 @@
     "web-app/src/modules/properties/agent.controller.js": "1ec613ebab265b2e28967610325628f3a727e13c4aeb5c57eff33fc54e4c2661",
     "web-app/src/modules/properties/properties.controller.js": "d4b731efd4daf0a2394b40522991ef09e4b5edb4793d6a5412c06350b1f48c62",
     "web-app/src/modules/properties/properties.routes.js": "e246a5720cf0be0b1d4beb155fb7f1b4be8d304bf2b5256361a1a24654eafbe5",
-    "web-app/src/router.js": "d7ebdab59b85a6dd0d5bb40c020f68f27ce9300dc60633ee9965aca64cb06334",
+    "web-app/src/router.js": "90f4c062a34ddefbf0c40fc116f6a0dc72f306e469fdf4cf697c634e035c5d49",
     "web-app/src/server.js": "63eba29f8ce2d1c476b2a9c791fa9b3097446f047f98e9c4d5456b7e05b5b86c",
     "web-app/src/utils/backup.js": "8c2c530f2aa82ab956bbe1c2f62a935df3a784516dcbb9460a7055f25a2d5928",
     "web-app/src/utils/hash.js": "a562f6e2ad28aeb8e2df0b58dad92365d356d75642c4f0a1366ce17e11fe8cb7",

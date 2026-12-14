@@ -1086,6 +1086,18 @@ async function runTests() {
     assert.equal(media.watermarkReady, true);
   });
 
+  await check('34. Clean URL Multi-Page SPA Fallback & Per-Page Assets Isolation', async () => {
+    const cleanRoutes = ['/', '/mua-ban', '/cho-thue', '/danh-muc', '/bat-dong-san/1', '/dang-tin', '/phap-ly', '/dang-nhap', '/dang-ky', '/admin'];
+    for (const p of cleanRoutes) {
+      const r = await request({ path: p });
+      assert.equal(r.status, 200, `Expected 200 for clean URL ${p}`);
+      assert.ok(r.text.includes('id="page-home"') && r.text.includes('id="page-catalog"'), `Expected App Shell HTML on ${p}`);
+      assert.ok(!r.text.includes('id="page-admin"'), `Admin DOM must NOT be statically mounted in customer HTML on ${p}`);
+    }
+    const missingJs = await request({ path: '/js/does-not-exist.js' });
+    assert.equal(missingJs.status, 404, 'Missing static asset extension must return 404, not SPA HTML');
+  });
+
   httpServer.close();
   if (httpsServer) httpsServer.close();
 

@@ -179,7 +179,7 @@ class AppRouter {
 
   tryServeStatic(req, res, pathname) {
     if (!this.staticDir || (req.method !== 'GET' && req.method !== 'HEAD')) return false;
-    if (pathname === '/' && this.indexFile && fs.existsSync(this.indexFile)) {
+    if ((pathname === '/' || pathname === '/index.html') && this.indexFile && fs.existsSync(this.indexFile)) {
       const data = fs.readFileSync(this.indexFile);
       res.statusCode = 200;
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -336,8 +336,8 @@ class AppRouter {
       // Serve static files
       if (this.tryServeStatic(req, res, parsedUrl.pathname)) return;
 
-      // SPA fallback for non-API routes
-      if (!req.pathname.startsWith('/api/') && method === 'GET') {
+      // SPA fallback for Clean URLs (exclude /api/* and missing static asset extensions)
+      if (!req.pathname.startsWith('/api/') && method === 'GET' && !path.extname(req.pathname)) {
         if (this.tryServeStatic(req, res, '/index.html')) return;
       }
 

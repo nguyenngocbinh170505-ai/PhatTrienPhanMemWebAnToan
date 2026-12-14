@@ -1,0 +1,33 @@
+/* ============================================================================
+   Page 5: Architectural Split Auth Portal (/dang-nhap, /dang-ky)
+   Owner: web-app/public/css/pages/auth.css
+   ============================================================================ */
+
+#page-auth {
+  padding-top: 34px;
+}
+
+#page-auth .auth-split-shell {
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 54px -32px rgba(17, 17, 16, 0.24);
+}
+
+#page-auth .auth-visual-seal {
+  background: rgba(26, 60, 46, 0.88);
+  border-color: rgba(179, 201, 191, 0.42);
+}
+
+#page-auth .auth-inline-link {
+  transition: color 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #page-auth .auth-inline-link:hover {
+    color: var(--accent-hover);
+  }
+  #page-auth .pwd-eye-btn:hover {
+    color: var(--primary);
+    background: var(--bg-canvas);
+  }
+}

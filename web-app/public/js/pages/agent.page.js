@@ -20,7 +20,7 @@ window.AgentModule = (function () {
 
     if (!user || !user.permissions.includes('agent:listings')) {
       root.innerHTML = `
-        <div class="card" style="max-width:600px;margin:28px auto;padding:36px">
+        <div class="agent-gate-card" data-lux="rise">
           <span class="chip-emerald">Kênh đăng tin xác thực eKYC</span>
           <h1 style="margin:14px 0 8px;font-size:1.85rem;font-weight:400">Đăng tin nhà đất và hồ sơ sổ đỏ</h1>
           <p class="muted" style="margin:0 0 22px">Dành cho môi giới và chủ nhà đã xác thực danh tính. Tệp ảnh tải lên được kiểm tra định dạng nhị phân thực tế và chuyển qua bộ phận đối chiếu pháp lý trước khi hiển thị.</p>
@@ -30,7 +30,7 @@ window.AgentModule = (function () {
           </button>
         </div>
       `;
-      document.getElementById('btnAgentLoginPrompt').onclick = () => window.AppController.openAuthView('moigioi@safeland.vn');
+      document.getElementById('btnAgentLoginPrompt').onclick = () => window.AppController.openAuthView('moigioi@safeland.vn', 'login');
       return;
     }
 
@@ -51,10 +51,11 @@ window.AgentModule = (function () {
   function paintPortal(root, user) {
     const brokerCode = `BRK-${88400 + Number(user.id || 1)}-VN`;
     root.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;margin-bottom:22px">
+      <header class="agent-masthead" data-lux="rise">
         <div>
-          <h1 style="margin:0 0 6px;font-size:1.85rem;font-weight:400">Kênh đăng tin và hồ sơ sổ đỏ</h1>
-          <p class="muted" style="margin:0">Mọi tệp ảnh tải lên đều được kiểm tra định dạng nhị phân thực tế và gắn quyền sở hữu theo tài khoản của bạn.</p>
+          <div class="catalog-kicker">Kênh đối tác xác thực eKYC</div>
+          <h1>Kênh đăng tin và hồ sơ sổ đỏ</h1>
+          <p class="muted" style="margin:0">Mọi tệp ảnh tải lên đều được kiểm tra Magic Bytes, xóa EXIF GPS và gắn quyền sở hữu chống IDOR.</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span class="tag tag-slate mono">Mã môi giới: ${esc(brokerCode)}</span>
@@ -62,9 +63,15 @@ window.AgentModule = (function () {
             ${user.ekyc_status === 'verified' ? 'eKYC đã xác thực' : 'eKYC: ' + esc(user.ekyc_status)}
           </span>
         </div>
+      </header>
+
+      <div class="agent-steps-rail" data-lux="rise">
+        <div class="agent-step-item"><span class="agent-step-num">01</span><div><strong>Thông tin nhà đất</strong><span>Loại hình, địa chỉ 63 tỉnh thành &amp; giá minh bạch</span></div></div>
+        <div class="agent-step-item"><span class="agent-step-num">02</span><div><strong>Ảnh thực tế &amp; Sổ đỏ</strong><span>Quét Magic Bytes, xóa EXIF &amp; đổi tên UUID</span></div></div>
+        <div class="agent-step-item"><span class="agent-step-num">03</span><div><strong>Kiểm duyệt &amp; Mở lịch hẹn</strong><span>Chuyển kiểm duyệt viên đối chiếu trước khi đăng</span></div></div>
       </div>
 
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px">
+      <div class="agent-tabs-bar">
         <button type="button" class="btn ${activeTab === 'upload' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="upload">Đăng tin mới</button>
         <button type="button" class="btn ${activeTab === 'listings' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="listings">Tin đăng của tôi (${cachedListings.length})</button>
         <button type="button" class="btn ${activeTab === 'leads' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="leads">Lịch hẹn xem nhà (${cachedLeads.length})</button>
@@ -340,3 +347,5 @@ window.AgentModule = (function () {
 
   return { render, setTab, removeUploaded, getUploadedUrls, clearUploads };
 })();
+
+window.AgentPage = window.AgentModule;

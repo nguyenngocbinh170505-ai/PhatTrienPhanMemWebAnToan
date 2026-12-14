@@ -1,0 +1,156 @@
+/* ============================================================================
+   Page 2: Dedicated Catalog & Search Workspace (/mua-ban, /cho-thue, /danh-muc)
+   Owner: web-app/public/css/pages/catalog.css
+   ============================================================================ */
+
+#page-catalog {
+  padding-top: 42px;
+}
+
+.catalog-masthead {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding-bottom: 26px;
+  margin-bottom: 8px;
+}
+
+.catalog-masthead::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--border);
+  transform-origin: left center;
+}
+
+.catalog-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+
+.catalog-masthead h1 {
+  margin: 0 0 8px;
+  font-size: clamp(2rem, 3vw, 2.85rem);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.catalog-masthead p {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--text-muted);
+  max-width: 60ch;
+}
+
+.catalog-tx-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+}
+
+.catalog-tx-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-body);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-out), color 160ms ease;
+}
+
+.catalog-tx-pill.active {
+  background: var(--surface);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 #CFCFC8;
+}
+
+/* Active Filter Chips */
+.catalog-active-chips {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: -34px 0 36px;
+}
+
+.catalog-active-chips:empty {
+  display: none;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.filter-chip button {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .filter-chip button:hover {
+    color: var(--accent);
+  }
+}
+
+.catalog-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+
+.catalog-count-label {
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  #page-catalog {
+    padding-top: 24px;
+  }
+  .catalog-tx-switch {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .catalog-tx-pill {
+    padding: 9px 8px;
+    text-align: center;
+  }
+}

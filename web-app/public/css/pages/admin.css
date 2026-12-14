@@ -1,0 +1,23 @@
+/* ============================================================================
+   Page 7: SOC Admin Control Center (/admin — lazy-loaded for admin:panel only)
+   Owner: web-app/public/css/pages/admin.css
+   ============================================================================ */
+
+#page-admin .soc-shell {
+  min-height: calc(100svh - 70px);
+}
+
+#page-admin .soc-sidebar {
+  background: var(--ink-band);
+  border-right: 1px solid var(--ink-band-border);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #page-admin .soc-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+  }
+  #page-admin .soc-scan-btn:hover {
+    background: var(--accent-hover);
+  }
+}

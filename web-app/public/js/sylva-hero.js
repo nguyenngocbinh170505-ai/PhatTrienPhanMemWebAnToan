@@ -459,16 +459,17 @@ html, body {
     }
   }
 
-  function scrollToCatalog() {
-    const catalog = document.getElementById('catalogAnchor');
-    if (catalog) {
-      catalog.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  function scrollToCurated() {
+    const anchor = document.getElementById('homeCuratedAnchor') || document.getElementById('catalogAnchor');
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
 
-  function triggerParentNav(navKey) {
-    const btn = document.querySelector(`#mainNav [data-nav="${navKey}"]`) || document.querySelector(`[data-nav="${navKey}"]`);
-    if (btn) btn.click();
+  function navigateHost(path) {
+    if (window.AppRouter && typeof window.AppRouter.navigate === 'function') {
+      window.AppRouter.navigate(path);
+    }
   }
 
   function openFeaturedPropertyTour() {
@@ -476,16 +477,11 @@ html, body {
       ? window.SafeLandState.properties
       : [];
     const withVideo = props.find(function (p) { return p && p.video_url; }) || props[0];
-    if (withVideo && window.CustomerPortal && typeof window.CustomerPortal.openPropertyDetail === 'function') {
-      window.CustomerPortal.openPropertyDetail(withVideo.id);
+    if (withVideo && withVideo.id) {
+      navigateHost(`/bat-dong-san/${withVideo.id}`);
       return;
     }
-    const firstCard = document.querySelector('#propertyGrid [data-open-property], #propertyGrid .prop-card');
-    if (firstCard) {
-      firstCard.click();
-      return;
-    }
-    scrollToCatalog();
+    scrollToCurated();
   }
 
   function bindHostActions(frame) {
@@ -498,11 +494,11 @@ html, body {
       const target = event.target && event.target.closest ? event.target : null;
       if (!target) return;
 
-      // Primary liquid-metal CTA or Discover scroll cue
+      // Primary liquid-metal CTA or Discover scroll cue -> smooth scroll to Curated Showcase
       const exploreHit = target.closest('.liquid-button--explore, .scroll');
       if (exploreHit) {
         if (exploreHit.classList.contains('scroll')) event.preventDefault();
-        window.setTimeout(scrollToCatalog, 240);
+        window.setTimeout(scrollToCurated, 240);
         return;
       }
 
@@ -512,43 +508,29 @@ html, body {
         return;
       }
 
-      // Card 1 knob ("Pháp lý gốc") -> open Legal & Security view
+      // Card 1 ("Pháp lý gốc") -> Clean URL /phap-ly
       if (target.closest('.knob--about, .card--about')) {
-        window.setTimeout(function () { triggerParentNav('security'); }, 180);
+        window.setTimeout(function () { navigateHost('/phap-ly'); }, 180);
         return;
       }
 
-      // Card 2 ("Biệt thự sân vườn") -> filter Biệt thự & scroll to catalog
+      // Card 2 ("Biệt thự sân vườn") -> Dedicated Catalog filtered by Biệt thự
       if (target.closest('.card--stove')) {
         window.setTimeout(function () {
-          const propSelect = document.getElementById('filterPropType');
-          if (propSelect) {
-            propSelect.value = 'Biệt thự';
-            document.getElementById('btnRunSearch')?.click();
-          }
-          scrollToCatalog();
+          navigateHost('/danh-muc?type=' + encodeURIComponent('Biệt thự'));
         }, 180);
         return;
       }
 
-      // Floating Specular Dock quick actions (preserving Sylva's native pollen burst!)
+      // Floating Specular Dock quick actions -> Clean URLs (preserving Sylva's pollen burst)
       const dockHit = target.closest('[data-bds-action]');
       if (dockHit) {
         const action = dockHit.dataset.bdsAction;
         window.setTimeout(function () {
-          if (action === 'agent') {
-            triggerParentNav('agent');
-          } else if (action === 'buy') {
-            triggerParentNav('buy');
-            scrollToCatalog();
-          } else if (action === 'rent') {
-            triggerParentNav('rent');
-            scrollToCatalog();
-          } else if (action === 'all') {
-            triggerParentNav('explore');
-            document.getElementById('btnResetFilters')?.click();
-            scrollToCatalog();
-          }
+          if (action === 'agent') navigateHost('/dang-tin');
+          else if (action === 'buy') navigateHost('/mua-ban');
+          else if (action === 'rent') navigateHost('/cho-thue');
+          else if (action === 'all') navigateHost('/danh-muc');
         }, 220);
       }
     });
