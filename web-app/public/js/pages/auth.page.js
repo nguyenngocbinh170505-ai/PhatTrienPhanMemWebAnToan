@@ -13,7 +13,8 @@ window.AuthPage = (function () {
 
   let lockoutInterval = null;
   let authMode = 'login';
-  let regOtpTimer = null;
+  let regCountdownTimer = null;
+  let bound = false;
 
   function clearLockoutTimer() {
     if (lockoutInterval) { clearInterval(lockoutInterval); lockoutInterval = null; }
@@ -403,13 +404,91 @@ window.AuthPage = (function () {
     }, 1000);
   }
 
+  function bindOnce() {
+    if (bound) return;
+    bound = true;
+    const root = document.getElementById('authPortalRoot');
+    if (!root) return;
+
+    root.addEventListener('click', async (e) => {
+      const actEl = e.target.closest('[data-action]');
+      if (!actEl) return;
+      const act = actEl.dataset.action;
+
+      if (act === 'auth-tab') {
+        const nextMode = actEl.dataset.mode || 'login';
+        authMode = nextMode;
+        clearLockoutTimer();
+        if (window.AppRouter) {
+          const nextPath = nextMode === 'register' ? '/dang-ky' : '/dang-nhap';
+          if (window.location.pathname !== nextPath) {
+            window.history.replaceState({ page: 'auth' }, '', nextPath);
+          }
+          document.title = nextMode === 'register'
+            ? 'Đăng ký tài khoản xác thực · BĐS An Toàn'
+            : 'Đăng nhập & Xác thực tài khoản · BĐS An Toàn';
+        }
+        renderAuthPortal();
+        return;
+      }
+
+      if (act === 'toggle-pwd') {
+        const input = document.getElementById(actEl.dataset.target);
+        if (!input) return;
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        actEl.setAttribute('aria-pressed', showing ? 'false' : 'true');
+        actEl.setAttribute('aria-label', showing ? 'Hiện mật khẩu' : 'Ẩn mật khẩu');
+        actEl.innerHTML = showing ? EYE_ICON_SVG : EYE_OFF_SVG;
+        return;
+      }
+
+      if (act === 'fill-demo') {
+        const emailInput = document.getElementById('loginEmailInput');
+        const pwdInput = document.getElementById('loginPwdInput');
+        if (emailInput) emailInput.value = actEl.dataset.email || '';
+        if (pwdInput) pwdInput.value = actEl.dataset.pwd || '';
+        showToast(`Đã điền nhanh tài khoản thử nghiệm ${actEl.dataset.email || ''}.`, 'info');
+        return;
+      }
+
+      if (act === 'reg-back-step1') {
+        const s1 = document.getElementById('registerStep1Form');
+        const s2 = document.getElementById('registerStep2Form');
+        if (s2) s2.classList.add('hidden');
+        if (s1) s1.classList.remove('hidden');
+        return;
+      }
+
+      if (act === 'reg-resend-otp') {
+        const draft = window.SafeLandState.pendingRegister;
+        if (!draft) return;
+        try {
+          const res = await apiFetch('/api/auth/register/send-otp', { method: 'POST', body: draft });
+          const hint = document.getElementById('regOtpDemoHint');
+          if (hint && res.demo_email_otp) {
+            hint.textContent = `Mã OTP xác thực (local): ${res.demo_email_otp}`;
+            const otpInp = document.getElementById('regOtpInput');
+            if (otpInp) otpInp.value = res.demo_email_otp;
+          }
+          startRegOtpCountdown(res.cooldown_seconds || 60);
+          showToast(res.message || 'Đã gửi lại mã OTP mới.', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      }
+    });
+  }
+
   function mount(prefillEmail = '', mode = 'login') {
-    authMode = mode === 'register' ? 'register' : 'login';
+    bindOnce();
+    authMode = mode === 'register' ? 'register' : mode === 'recovery' ? 'recovery' : 'login';
     renderAuthPortal(prefillEmail);
   }
 
   function setMode(mode) {
-    authMode = mode === 'register' ? 'register' : 'login';
+    bindOnce();
+    authMode = mode === 'register' ? 'register' : mode === 'recovery' ? 'recovery' : 'login';
     renderAuthPortal();
   }
 

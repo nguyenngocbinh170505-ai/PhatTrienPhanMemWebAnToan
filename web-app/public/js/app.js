@@ -148,7 +148,9 @@ window.AppController = (function () {
 
     if (!authArea) return;
     if (!user) {
-      authArea.innerHTML = '<button type="button" class="btn-text-nav" id="btnOpenAuth" data-route="/dang-nhap">Đăng nhập</button>';
+      authArea.innerHTML =
+        '<button type="button" class="btn-text-nav" id="btnOpenAuth" data-route="/dang-nhap">Đăng nhập</button>' +
+        '<button type="button" class="btn btn-outline btn-sm nav-register-btn" id="btnOpenRegister" data-route="/dang-ky">Đăng ký</button>';
       return;
     }
 

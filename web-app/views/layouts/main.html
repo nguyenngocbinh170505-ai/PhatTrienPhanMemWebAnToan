@@ -13,15 +13,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <!-- Shared Shell & Design System -->
-  <link rel="stylesheet" href="/css/styles.css?v=28" />
-  <link rel="stylesheet" href="/css/uiverse-elements.css?v=28" />
+  <link rel="stylesheet" href="/css/styles.css?v=30" />
+  <link rel="stylesheet" href="/css/uiverse-elements.css?v=29" />
   <!-- Independent Per-Page Stylesheets (Admin CSS is lazy-loaded strictly for admin:panel accounts) -->
-  <link rel="stylesheet" href="/css/pages/home.css?v=28" />
-  <link rel="stylesheet" href="/css/pages/catalog.css?v=28" />
-  <link rel="stylesheet" href="/css/pages/detail.css?v=28" />
-  <link rel="stylesheet" href="/css/pages/agent.css?v=28" />
-  <link rel="stylesheet" href="/css/pages/auth.css?v=28" />
-  <link rel="stylesheet" href="/css/pages/security.css?v=28" />
+  <link rel="stylesheet" href="/css/pages/home.css?v=29" />
+  <link rel="stylesheet" href="/css/pages/catalog.css?v=29" />
+  <link rel="stylesheet" href="/css/pages/detail.css?v=29" />
+  <link rel="stylesheet" href="/css/pages/agent.css?v=29" />
+  <link rel="stylesheet" href="/css/pages/auth.css?v=29" />
+  <link rel="stylesheet" href="/css/pages/security.css?v=29" />
 </head>
 <body>
   <a class="skip-link" href="#mainAppContainer">Chuyển tới nội dung chính</a>
@@ -83,6 +83,7 @@
         </button>
         <div id="authArea" class="auth-area">
           <button type="button" class="btn-text-nav" id="btnOpenAuth" data-route="/dang-nhap">Đăng nhập</button>
+          <button type="button" class="btn btn-outline btn-sm nav-register-btn" id="btnOpenRegister" data-route="/dang-ky">Đăng ký</button>
         </div>
         <button type="button" class="btn btn-primary nav-post-cta" data-route="/dang-tin" id="navAgentBtn">
           <span>Đăng tin nhà đất</span>
@@ -104,6 +105,8 @@
             <button type="button" class="menu-item" role="menuitem" data-route="/cho-thue">Cho thuê</button>
             <button type="button" class="menu-item" role="menuitem" data-route="/dang-tin">Đăng tin nhà đất</button>
             <button type="button" class="menu-item" role="menuitem" data-route="/phap-ly">Pháp lý &amp; Bảo mật</button>
+            <button type="button" class="menu-item" role="menuitem" data-route="/dang-nhap">Đăng nhập</button>
+            <button type="button" class="menu-item" role="menuitem" data-route="/dang-ky">Đăng ký tài khoản</button>
             <button type="button" class="menu-item" role="menuitem" data-action="open-notifications">Thông báo tài khoản</button>
             <button type="button" class="menu-item" role="menuitem" data-action="open-incident-modal">Báo tin bất thường</button>
           </div>
@@ -365,19 +368,19 @@
   </footer>
 
   <!-- Core Shared Runtime -->
-  <script src="/js/api.js?v=28"></script>
-  <script src="/js/router.js?v=28"></script>
-  <script src="/js/luxury-motion.js?v=28"></script>
-  <script src="/js/sylva-hero.js?v=28"></script>
-  <script src="/js/threeui-topo-shader.js?v=28"></script>
+  <script src="/js/api.js?v=29"></script>
+  <script src="/js/router.js?v=29"></script>
+  <script src="/js/luxury-motion.js?v=29"></script>
+  <script src="/js/sylva-hero.js?v=29"></script>
+  <script src="/js/threeui-topo-shader.js?v=29"></script>
   <!-- Independent Page Controllers (admin.page.js lazy-loads strictly for admin:panel accounts) -->
-  <script src="/js/pages/home.page.js?v=28"></script>
-  <script src="/js/pages/catalog.page.js?v=28"></script>
-  <script src="/js/pages/detail.page.js?v=28"></script>
-  <script src="/js/pages/agent.page.js?v=28"></script>
-  <script src="/js/pages/auth.page.js?v=28"></script>
-  <script src="/js/pages/security.page.js?v=28"></script>
+  <script src="/js/pages/home.page.js?v=29"></script>
+  <script src="/js/pages/catalog.page.js?v=29"></script>
+  <script src="/js/pages/detail.page.js?v=29"></script>
+  <script src="/js/pages/agent.page.js?v=29"></script>
+  <script src="/js/pages/auth.page.js?v=29"></script>
+  <script src="/js/pages/security.page.js?v=29"></script>
   <!-- App Shell Orchestrator -->
-  <script src="/js/app.js?v=28"></script>
+  <script src="/js/app.js?v=29"></script>
 </body>
 </html>
