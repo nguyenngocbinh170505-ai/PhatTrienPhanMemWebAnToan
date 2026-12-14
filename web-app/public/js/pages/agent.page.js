@@ -5,6 +5,7 @@ window.AgentModule = (function () {
   let activeTab = 'upload';
   let cachedListings = [];
   let cachedLeads = [];
+  let cachedDocs = [];
   let uploadedFiles = [];
 
   function getProvincesList() {
@@ -37,12 +38,14 @@ window.AgentModule = (function () {
 
     root.innerHTML = '<div class="card"><div class="ui-loading-row"><span class="ui-loader" aria-hidden="true"></span><span>Đang tải kênh đăng tin và hồ sơ sổ đỏ...</span></div></div>';
     try {
-      const [lRes, ldRes] = await Promise.all([
+      const [lRes, ldRes, docRes] = await Promise.all([
         apiFetch('/api/agent/listings'),
-        apiFetch('/api/agent/leads')
+        apiFetch('/api/agent/leads'),
+        apiFetch('/api/documents/my').catch(() => ({ items: [] }))
       ]);
       cachedListings = lRes.items || [];
       cachedLeads = ldRes.items || [];
+      cachedDocs = docRes.items || [];
       paintPortal(root, user);
     } catch (e) {
       root.innerHTML = `<div class="card">Lỗi tải dữ liệu môi giới: ${esc(e.message)}</div>`;
@@ -76,6 +79,7 @@ window.AgentModule = (function () {
         <button type="button" class="btn ${activeTab === 'upload' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="upload">Đăng tin mới</button>
         <button type="button" class="btn ${activeTab === 'listings' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="listings">Tin đăng của tôi (${cachedListings.length})</button>
         <button type="button" class="btn ${activeTab === 'leads' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="leads">Lịch hẹn xem nhà (${cachedLeads.length})</button>
+        <button type="button" class="btn ${activeTab === 'documents' ? 'btn-primary' : 'btn-outline'} btn-sm" data-action="agent-tab" data-tab="documents">Hồ sơ Sổ đỏ bảo mật (${cachedDocs.length})</button>
       </div>
 
       <div id="agentTabContent">${renderTabBody()}</div>
@@ -258,13 +262,66 @@ window.AgentModule = (function () {
                   <td><span class="tag ${p.moderation_status === 'approved' ? 'tag-success' : p.moderation_status === 'pending' ? 'tag-warn' : 'tag-danger'}">${esc(p.moderation_status.toUpperCase())}</span></td>
                   <td class="tabular">${p.views_count}</td>
                   <td>
-                    <div style="display:flex;gap:6px">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap">
                       <button class="btn btn-outline btn-sm" data-action="open-detail" data-id="${p.id}">Xem</button>
+                      <button class="btn btn-outline btn-sm" data-action="agent-push-listing" data-id="${p.id}">Đẩy tin</button>
                       <button class="btn btn-danger-soft btn-sm" data-action="agent-delete-listing" data-id="${p.id}">Xóa</button>
                     </div>
                   </td>
                 </tr>
               `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    if (activeTab === 'documents') {
+      const catLabels = { so_do: 'Sổ đỏ / Sổ hồng', hop_dong: 'Hợp đồng mua bán', ekyc: 'Hồ sơ eKYC' };
+      return `
+        <div class="card" style="margin-bottom:20px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+            <div>
+              <h3 style="margin:0">Kho hồ sơ Sổ đỏ &amp; Pháp lý bảo mật (Chống IDOR)</h3>
+              <p class="muted" style="margin:4px 0 0;font-size:0.875rem">Tệp được lưu ngoài thư mục public (<code>storage/verified/documents/</code>), kiểm tra Magic Bytes, băm SHA-256 và chỉ chủ sở hữu hoặc Admin được phép tải.</p>
+            </div>
+            <span class="chip-emerald">🛡 Lưu ngoài public/ · Anti-IDOR</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end">
+            <label>Loại hồ sơ
+              <select id="legalDocCategory">
+                <option value="so_do">Sổ đỏ / Sổ hồng</option>
+                <option value="hop_dong">Hợp đồng mua bán</option>
+                <option value="ekyc">Hồ sơ eKYC</option>
+              </select>
+            </label>
+            <label>Gắn với tin đăng (tùy chọn)
+              <select id="legalDocPropertyId">
+                <option value="">-- Không gắn tin cụ thể --</option>
+                ${cachedListings.map((p) => `<option value="${p.id}">#${esc(p.code)} — ${esc(p.title.slice(0, 42))}</option>`).join('')}
+              </select>
+            </label>
+            <label class="btn btn-accent btn-sm" style="cursor:pointer;margin-bottom:2px">
+              <span>+ Tải lên PDF / Ảnh sổ đỏ</span>
+              <input type="file" id="legalDocFileInput" accept="application/pdf,image/jpeg,image/png,image/webp" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tên tệp &amp; Mã UUID</th><th>Loại hồ sơ</th><th>Dung lượng</th><th>SHA-256 toàn vẹn</th><th>Kiểm duyệt</th><th>Tải xuống an toàn</th></tr></thead>
+            <tbody>
+              ${cachedDocs.length ? cachedDocs.map((d) => `
+                <tr>
+                  <td><strong>${esc(d.original_name)}</strong><br/><span class="mono muted" style="font-size:0.75rem">${esc(d.uuid_name)}</span></td>
+                  <td><span class="tag tag-slate">${esc(catLabels[d.doc_category] || d.doc_category)}</span></td>
+                  <td class="tabular">${(Number(d.size_bytes || 0) / 1024).toFixed(1)} KB</td>
+                  <td class="mono muted" style="font-size:0.75rem">${esc((d.sha256_hash || '').slice(0, 20))}…</td>
+                  <td><span class="tag tag-success">${esc((d.scan_status || 'verified').toUpperCase())}</span></td>
+                  <td><a class="btn btn-outline btn-sm" href="/api/documents/${d.id}/download" target="_blank" rel="noopener">Tải qua API quyền</a></td>
+                </tr>
+              `).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">Chưa có hồ sơ pháp lý nào được tải lên. Hãy chọn tệp PDF hoặc ảnh Sổ đỏ để kiểm chứng lưu trữ ngoài public/.</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -299,6 +356,39 @@ window.AgentModule = (function () {
   }
 
   function bindUploadControl() {
+    const docInp = document.getElementById('legalDocFileInput');
+    if (docInp) {
+      docInp.onchange = async () => {
+        const file = docInp.files && docInp.files[0];
+        if (!file) return;
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          const category = document.getElementById('legalDocCategory')?.value || 'so_do';
+          const propId = document.getElementById('legalDocPropertyId')?.value || '';
+          const res = await apiFetch('/api/documents/upload', {
+            method: 'POST',
+            body: {
+              original_name: file.name,
+              doc_category: category,
+              property_id: propId ? Number(propId) : null,
+              data_url: dataUrl
+            }
+          });
+          showToast(res.message || `Đã lưu hồ sơ bảo mật ${file.name} (SHA-256 xác thực).`, 'success');
+          await render('documents');
+        } catch (err) {
+          showToast(`✗ Từ chối hồ sơ ${file.name}: ${err.message}`, 'error');
+        } finally {
+          docInp.value = '';
+        }
+      };
+    }
+
     const inp = document.getElementById('agentImageInput');
     if (!inp) return;
     inp.onchange = async () => {
@@ -347,7 +437,7 @@ window.AgentModule = (function () {
     if (user) paintPortal(document.getElementById('agentPortalRoot'), user);
   }
 
-  return { render, setTab, removeUploaded, getUploadedUrls, clearUploads };
+  return { render, setTab, removeUploaded, removeUpload: removeUploaded, getUploadedUrls, clearUploads };
 })();
 
 window.AgentPage = window.AgentModule;

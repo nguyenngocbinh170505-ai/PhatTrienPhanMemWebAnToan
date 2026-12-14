@@ -19,14 +19,14 @@ window.AppController = (function () {
       const link = document.createElement('link');
       link.id = 'adminPageCss';
       link.rel = 'stylesheet';
-      link.href = '/css/pages/admin.css?v=27';
+      link.href = '/css/pages/admin.css?v=30';
       document.head.appendChild(link);
     }
     if (window.AdminModule) return Promise.resolve();
     if (adminScriptPromise) return adminScriptPromise;
     adminScriptPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/js/pages/admin.page.js?v=27';
+      script.src = '/js/pages/admin.page.js?v=31';
       script.onload = () => resolve();
       script.onerror = () => {
         adminScriptPromise = null;
@@ -263,12 +263,13 @@ window.AppController = (function () {
     const user = window.SafeLandState.user;
     if (!user) return openAuthView('', 'login');
     const ageDays = Math.floor((Date.now() - (user.password_changed_at || Date.now())) / (24 * 60 * 60 * 1000));
+    const isStaff = ['admin', 'moderator', 'accountant'].includes(user.role);
     openModal(`
       <h3 style="margin-top:0">Cài đặt Bảo mật Tài khoản &amp; MFA/2FA</h3>
       <div class="spec-tile" style="margin-bottom:16px">
         <div style="font-weight:600">${esc(user.full_name)} <span class="muted mono">(${esc(user.email)})</span></div>
         <div class="muted" style="font-size:0.84rem;margin-top:4px">
-          Vai trò: <strong>${esc(user.role)}</strong> · MFA/2FA: <strong>${user.mfa_enabled ? 'Đang bật (TOTP)' : 'Chưa bật'}</strong> · Tuổi mật khẩu: <strong>${ageDays}/90 ngày</strong>
+          Vai trò: <strong>${esc(user.role)}</strong> · MFA/2FA: <strong>${user.mfa_enabled ? 'Đang bật (TOTP)' : 'Chưa bật'}</strong> · eKYC: <strong>${esc(user.ekyc_status || 'unverified')}</strong> · Tuổi mật khẩu: <strong>${ageDays}/90 ngày</strong>
         </div>
       </div>
 
@@ -283,6 +284,25 @@ window.AppController = (function () {
           </div>
           <div id="mfaSetupArea" style="margin-top:12px"></div>
         </div>
+      ` : (!isStaff ? `
+        <div class="card card-compact" style="margin-bottom:16px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <div>
+              <strong>Xác thực 2FA TOTP đang hoạt động</strong>
+              <div class="muted" style="font-size:0.82rem">Tài khoản cá nhân có thể tắt 2FA khi cần thiết (tài khoản quản trị bắt buộc duy trì 2FA).</div>
+            </div>
+            <button type="button" class="btn btn-danger-soft btn-sm" id="btnDisableMfa">Tắt 2FA</button>
+          </div>
+        </div>
+      ` : '')}
+
+      ${user.ekyc_status !== 'verified' ? `
+        <form id="ekycSubmitForm" class="card card-compact" style="margin-bottom:16px;display:flex;flex-direction:column;gap:10px">
+          <h4 style="margin:0">Định danh eKYC (CCCD gắn chip 12 số)</h4>
+          <label>Số CCCD 12 chữ số *<input name="cccd" required pattern="\\d{12}" maxlength="12" placeholder="001203004567" /></label>
+          <label>Ghi chú đối chiếu<input name="note" placeholder="Hồ sơ xác thực chính chủ / môi giới" /></label>
+          <button type="submit" class="btn btn-outline btn-sm" style="align-self:flex-start">Gửi hồ sơ eKYC</button>
+        </form>
       ` : ''}
 
       <form id="changePwdForm" style="display:flex;flex-direction:column;gap:12px">
@@ -292,6 +312,22 @@ window.AppController = (function () {
         <button type="submit" class="btn btn-primary btn-sm">Cập nhật mật khẩu</button>
       </form>
     `);
+
+    const disableBtn = document.getElementById('btnDisableMfa');
+    if (disableBtn) {
+      disableBtn.onclick = async () => {
+        if (!window.confirm('Xác nhận tắt xác thực 2FA cho tài khoản này?')) return;
+        try {
+          const res = await apiFetch('/api/auth/mfa/disable', { method: 'POST' });
+          window.SafeLandState.user = res.user;
+          updateAuthUI();
+          showToast(res.message || 'Đã tắt xác thực 2FA.', 'info');
+          openAccountSecurityModal();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      };
+    }
 
     const startBtn = document.getElementById('btnStartMfaSetup');
     if (startBtn) {
@@ -533,10 +569,10 @@ window.AppController = (function () {
         } else if (act === 'agent-tab') {
           window.AgentPage.render(actEl.dataset.tab);
         } else if (act === 'agent-remove-upload') {
-          window.AgentPage.removeUpload(Number(actEl.dataset.idx));
+          window.AgentPage.removeUploaded(Number(actEl.dataset.idx));
         } else if (act === 'agent-push-listing') {
-          const res = await apiFetch(`/api/agent/listings/${actEl.dataset.id}/push`, { method: 'POST' });
-          showToast(res.message, 'success');
+          const res = await apiFetch(`/api/agent/listings/${actEl.dataset.id}/promote`, { method: 'POST', body: { tier: 'vip' } });
+          showToast(res.message || 'Đã đẩy tin lên vị trí nổi bật.', 'success');
           window.AgentPage.render('listings');
         } else if (act === 'agent-delete-listing') {
           if (!window.confirm('Xác nhận xóa tin đăng này?')) return;
@@ -545,43 +581,6 @@ window.AppController = (function () {
           window.AgentPage.render('listings');
         } else if (act === 'open-lead-chat') {
           openLeadChat(Number(actEl.dataset.id));
-        } else if (act === 'admin-tab') {
-          window.AdminModule.render(actEl.dataset.tab);
-        } else if (act === 'admin-approve-listing') {
-          await apiFetch(`/api/admin/listings/${actEl.dataset.id}/moderate`, { method: 'POST', body: { action: 'approve' } });
-          showToast('Đã duyệt tin và hiển thị công khai.', 'success');
-          window.AdminModule.render();
-        } else if (act === 'admin-reject-listing') {
-          const reason = window.prompt('Lý do từ chối duyệt tin:') || 'Thiếu hồ sơ đối chiếu sổ đỏ.';
-          await apiFetch(`/api/admin/listings/${actEl.dataset.id}/moderate`, { method: 'POST', body: { action: 'reject', note: reason } });
-          showToast('Đã từ chối tin đăng.', 'info');
-          window.AdminModule.render();
-        } else if (act === 'admin-verify-ekyc') {
-          await apiFetch(`/api/admin/users/${actEl.dataset.id}/ekyc`, { method: 'POST', body: { status: actEl.dataset.status } });
-          showToast('Đã cập nhật trạng thái eKYC.', 'success');
-          window.AdminModule.render();
-        } else if (act === 'admin-toggle-active') {
-          await apiFetch(`/api/admin/users/${actEl.dataset.id}/toggle-active`, { method: 'POST' });
-          showToast('Đã cập nhật trạng thái tài khoản.', 'success');
-          window.AdminModule.render();
-        } else if (act === 'admin-unblock-ip') {
-          await apiFetch(`/api/admin/security/blocklist/${encodeURIComponent(actEl.dataset.ip)}`, { method: 'DELETE' });
-          showToast('Đã gỡ chặn IP khỏi WAF.', 'success');
-          window.AdminModule.render();
-        } else if (act === 'admin-create-backup') {
-          const res = await apiFetch('/api/admin/security/backups', { method: 'POST', body: { trigger: 'manual' } });
-          showToast(res.message, 'success');
-          window.AdminModule.render();
-        } else if (act === 'admin-verify-backup') {
-          const res = await apiFetch(`/api/admin/security/backups/${actEl.dataset.id}/verify`, { method: 'POST' });
-          showToast(res.valid ? 'SHA-256 hợp lệ 100%.' : 'CẢNH BÁO: sai lệch SHA-256!', res.valid ? 'success' : 'error');
-        } else if (act === 'admin-drill-backup') {
-          const res = await apiFetch(`/api/admin/security/backups/${actEl.dataset.id}/drill`, { method: 'POST' });
-          showToast(res.ok ? `Diễn tập phục hồi PASS (${res.integrity})` : 'Diễn tập phục hồi thất bại', res.ok ? 'success' : 'error');
-        } else if (act === 'admin-resolve-incident') {
-          await apiFetch(`/api/admin/security/incidents/${actEl.dataset.id}/resolve`, { method: 'POST', body: { resolution: 'Đã xác minh & xử lý theo IRP.' } });
-          showToast('Đã đóng sự cố bảo mật.', 'success');
-          window.AdminModule.render();
         }
       } catch (err) {
         showToast(err.message, 'error');
@@ -689,6 +688,11 @@ window.AppController = (function () {
           window.AuthPage.renderAuthAlert({ type: 'success', title: 'Đã tiếp nhận yêu cầu khôi phục', message: res.message, timestamp: Date.now() });
           showToast(res.message, 'success');
           form.reset();
+        } else if (form.id === 'ekycSubmitForm') {
+          const res = await apiFetch('/api/auth/ekyc', { method: 'POST', body: fd });
+          showToast(res.message || 'Đã gửi hồ sơ eKYC chờ duyệt.', 'success');
+          await refreshSession();
+          openAccountSecurityModal();
         } else if (form.id === 'changePwdForm') {
           const res = await apiFetch('/api/auth/change-password', { method: 'POST', body: fd });
           showToast(res.message, 'success');

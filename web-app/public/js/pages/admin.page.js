@@ -8,11 +8,132 @@ window.AdminModule = (function () {
   let userSearch = '';
   let auditFilter = 'all';
   let state = {};
+  let boundRoot = null;
+
+  function getRoot() {
+    return document.getElementById('adminPortalRoot') || document.getElementById('adminDashboardRoot');
+  }
+
+  function bindOnce() {
+    const root = getRoot();
+    if (!root || boundRoot === root) return;
+    boundRoot = root;
+
+    root.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const act = btn.dataset.action;
+
+      // Let global AppController handle shared shell actions
+      if (act === 'open-account-security' || act === 'logout') return;
+
+      e.stopPropagation();
+      try {
+        if (act === 'admin-tab') {
+          setTab(btn.dataset.tab || 'overview');
+        } else if (act === 'admin-refresh') {
+          await render();
+          showToast('Đã làm mới dữ liệu Trung tâm SOC.', 'info');
+        } else if (act === 'soc-quick-scan') {
+          const sec = state.sec || {};
+          const wafOn = sec.waf?.enabled ? 'BẬT' : 'TẮT';
+          const backups = (sec.backups || []).length;
+          const openInc = (sec.incidents || []).filter((i) => i.status !== 'resolved').length;
+          showToast(`Quét nhanh SOC hoàn tất: WAF ${wafOn} · ${backups} bản sao lưu AES-256 · ${openInc} sự cố mở.`, 'success');
+          await render();
+        } else if (act === 'soc-ev-filter') {
+          setFilter('event', btn.dataset.val || 'all');
+        } else if (act === 'soc-role-filter') {
+          setFilter('role', btn.dataset.val || 'all');
+        } else if (act === 'soc-audit-filter') {
+          setFilter('audit', btn.dataset.val || 'all');
+        } else if (act === 'soc-sim-attack') {
+          await runAttackSimulation(btn.dataset.kind || 'sqli');
+        } else if (act === 'admin-moderate') {
+          const decision = btn.dataset.decision;
+          const note = decision === 'rejected'
+            ? (window.prompt('Lý do từ chối duyệt tin:') || 'Thiếu hồ sơ đối chiếu sổ đỏ gốc.')
+            : 'Đã kiểm duyệt hợp lệ theo quy trình BĐS An Toàn.';
+          const res = await apiFetch(`/api/admin/properties/${btn.dataset.id}/moderate`, {
+            method: 'POST',
+            body: { decision, note }
+          });
+          showToast(res.message || (decision === 'approved' ? 'Đã duyệt tin đăng.' : 'Đã từ chối tin đăng.'), 'success');
+          await render();
+        } else if (act === 'admin-resolve-report') {
+          const action = btn.dataset.act || 'dismiss';
+          const note = action === 'remove_listing' ? 'Gỡ tin do vi phạm theo báo cáo.' : 'Đã kiểm tra, không phát hiện vi phạm.';
+          const res = await apiFetch(`/api/admin/reports/${btn.dataset.id}/resolve`, {
+            method: 'POST',
+            body: { action, note }
+          });
+          showToast(res.message || 'Đã xử lý báo cáo vi phạm.', 'success');
+          await render();
+        } else if (act === 'admin-review-access') {
+          const res = await apiFetch(`/api/admin/users/${btn.dataset.id}/access-review`, { method: 'POST' });
+          showToast(res.message || 'Đã xác nhận rà soát quyền định kỳ.', 'success');
+          await render();
+        } else if (act === 'admin-toggle-user') {
+          const isActive = btn.dataset.active === '1';
+          const res = await apiFetch(`/api/admin/users/${btn.dataset.id}/status`, {
+            method: 'PATCH',
+            body: { is_active: isActive }
+          });
+          showToast(res.message || (isActive ? 'Đã mở khóa tài khoản.' : 'Đã khóa tài khoản.'), 'info');
+          await render();
+        } else if (act === 'soc-create-backup') {
+          const res = await apiFetch('/api/admin/security/backups', { method: 'POST', body: { trigger: 'manual' } });
+          showToast(res.message || 'Đã tạo bản sao lưu AES-256 mới.', 'success');
+          await render();
+        } else if (act === 'soc-verify-backup') {
+          const res = await apiFetch(`/api/admin/security/backups/${encodeURIComponent(btn.dataset.id)}/verify`, { method: 'POST' });
+          const isValid = Boolean(res.ok || res.valid);
+          showToast(res.message || (isValid ? 'SHA-256 toàn vẹn 100%.' : 'CẢNH BÁO: sai lệch mã băm SHA-256!'), isValid ? 'success' : 'error');
+        } else if (act === 'soc-drill-backup') {
+          const res = await apiFetch(`/api/admin/security/backups/${encodeURIComponent(btn.dataset.id)}/drill`, { method: 'POST' });
+          showToast(res.message || (res.ok ? `Diễn tập phục hồi PASS (${res.integrity})` : 'Diễn tập thất bại'), res.ok ? 'success' : 'error');
+        } else if (act === 'soc-cloud-backup') {
+          const res = await apiFetch(`/api/admin/security/backups/${encodeURIComponent(btn.dataset.id)}/cloud-sync`, { method: 'POST' });
+          showToast(res.message || 'Đã đồng bộ Cloud Object Storage.', 'success');
+        } else if (act === 'soc-restore-backup') {
+          if (!window.confirm('Xác nhận phục hồi cơ sở dữ liệu từ bản sao lưu này?')) return;
+          const res = await apiFetch(`/api/admin/security/backups/${encodeURIComponent(btn.dataset.id)}/restore`, { method: 'POST' });
+          showToast(res.message || 'Phục hồi dữ liệu thành công!', 'success');
+          await render();
+        } else if (act === 'soc-toggle-waf') {
+          const enabled = btn.dataset.enabled === '1';
+          const res = await apiFetch('/api/admin/security/waf', { method: 'PATCH', body: { enabled } });
+          showToast(res.message || (enabled ? 'Đã bật tường lửa WAF.' : 'Đã tắt tường lửa WAF.'), 'info');
+          await render();
+        } else if (act === 'soc-toggle-rule') {
+          const rule = btn.dataset.rule;
+          const enabled = btn.dataset.val === '1';
+          const res = await apiFetch('/api/admin/security/waf', { method: 'PATCH', body: { rules: { [rule]: enabled } } });
+          showToast(res.message || `Đã cập nhật rule WAF (${rule}).`, 'info');
+          await render();
+        } else if (act === 'soc-unblock-ip') {
+          const res = await apiFetch(`/api/admin/security/blocklist/${encodeURIComponent(btn.dataset.id)}`, { method: 'DELETE' });
+          showToast(res.message || 'Đã gỡ chặn IP khỏi WAF.', 'success');
+          await render();
+        } else if (act === 'soc-resolve-incident') {
+          const res = await apiFetch(`/api/admin/security/incidents/${btn.dataset.id}/resolve`, {
+            method: 'POST',
+            body: { resolution: 'Đã xác minh & xử lý theo quy trình IRP.' }
+          });
+          showToast(res.message || 'Đã đánh dấu xử lý xong sự cố.', 'success');
+          await render();
+        }
+      } catch (err) {
+        showToast(err.message || 'Thao tác SOC thất bại.', 'error');
+      }
+    });
+  }
 
   async function render(initialTab = null) {
     if (initialTab) activeTab = initialTab;
-    const root = document.getElementById('adminDashboardRoot');
+    const root = getRoot();
     if (!root) return;
+    bindOnce();
     const user = window.SafeLandState.user;
 
     if (!user || !user.permissions.includes('admin:panel')) {
@@ -582,14 +703,16 @@ window.AdminModule = (function () {
 
   function setTab(tab) {
     activeTab = tab;
-    paintSocShell(document.getElementById('adminDashboardRoot'), window.SafeLandState.user);
+    const root = getRoot();
+    if (root) paintSocShell(root, window.SafeLandState.user);
   }
 
   function setFilter(kind, val) {
     if (kind === 'event') eventFilter = val;
     else if (kind === 'role') roleFilter = val;
     else if (kind === 'audit') auditFilter = val;
-    paintSocShell(document.getElementById('adminDashboardRoot'), window.SafeLandState.user);
+    const root = getRoot();
+    if (root) paintSocShell(root, window.SafeLandState.user);
   }
 
   async function runAttackSimulation(kind) {

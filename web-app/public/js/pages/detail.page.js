@@ -33,7 +33,7 @@ window.DetailPage = (function () {
       const phoneBtn = e.target.closest('[data-action="reveal-phone"]');
       if (phoneBtn) {
         try {
-          const data = await apiFetch(`/api/properties/${phoneBtn.dataset.id}/reveal-phone`, { method: 'POST' });
+          const data = await apiFetch(`/api/properties/${phoneBtn.dataset.id}/phone`, { method: 'POST' });
           phoneBtn.textContent = `SĐT liên hệ: ${data.phone}`;
           showToast('Đã ghi nhận lượt xem số điện thoại liên hệ chính chủ.', 'info');
         } catch (err) {
