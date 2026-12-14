@@ -159,25 +159,6 @@
   color: #FFFFFF;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .btn-accent:hover:not(:disabled):not(.is-loading) {
-    background: #94171D;
-    border-color: #6E0E13;
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.28),
-      0 4px 0 var(--key-skirt),
-      0 10px 18px -8px rgba(20, 20, 19, 0.42);
-  }
-  .btn-accent:hover:not(:disabled):not(.is-loading) .btn-orb {
-    background: rgba(24, 4, 5, 0.38);
-    border-color: rgba(255, 255, 255, 0.24);
-  }
-  .btn-accent:hover:not(:disabled):not(.is-loading) .btn-orb svg {
-    transform: translateX(2px);
-  }
-}
-
 /* 3b. Action Key (.btn-primary): Obsidian #141413 | Skirt #000000 */
 .btn-primary {
   --key-skirt: #000000;
@@ -195,25 +176,6 @@
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
   color: #FFFFFF;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn-primary:hover:not(:disabled):not(.is-loading) {
-    background: #232321;
-    border-color: #141413;
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.24),
-      0 4px 0 var(--key-skirt),
-      0 10px 18px -8px rgba(20, 20, 19, 0.4);
-  }
-  .btn-primary:hover:not(:disabled):not(.is-loading) .btn-orb {
-    background: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.22);
-  }
-  .btn-primary:hover:not(:disabled):not(.is-loading) .btn-orb svg {
-    transform: translateX(2px);
-  }
 }
 
 /* 3c. Secondary Key (.btn-outline): Ceramic White #FFFFFF | Skirt #B8B8B3 */
@@ -235,27 +197,6 @@
   color: #141413;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .btn-outline:hover:not(:disabled):not(.is-loading) {
-    background: #FAFAF8;
-    color: #141413;
-    border-color: #A8A8A2;
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 #FFFFFF,
-      0 4px 0 #A8A8A2,
-      0 9px 16px -8px rgba(20, 20, 19, 0.22);
-  }
-  .btn-outline:hover:not(:disabled):not(.is-loading) .btn-orb {
-    background: #E7E7E4;
-    border-color: #C8C8C2;
-    color: var(--accent);
-  }
-  .btn-outline:hover:not(:disabled):not(.is-loading) .btn-orb svg {
-    transform: translateX(2px);
-  }
-}
-
 /* 3d. Verified / Approve Key (.btn-emerald): Legal Pine #1C4B36 | Skirt #0F2D20 */
 .btn-emerald {
   --key-skirt: #0F2D20;
@@ -273,21 +214,6 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
   color: #FFFFFF;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn-emerald:hover:not(:disabled):not(.is-loading) {
-    background: #235B42;
-    border-color: #18422F;
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.24),
-      0 4px 0 var(--key-skirt),
-      0 10px 18px -8px rgba(20, 20, 19, 0.34);
-  }
-  .btn-emerald:hover:not(:disabled):not(.is-loading) .btn-orb svg {
-    transform: translateX(2px);
-  }
 }
 
 /* 3e. Danger & Soft Danger Keys */
@@ -309,21 +235,6 @@
   color: #FFFFFF;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .btn-danger:hover:not(:disabled):not(.is-loading) {
-    background: #A62026;
-    border-color: #7D1419;
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.24),
-      0 4px 0 var(--key-skirt),
-      0 10px 18px -8px rgba(20, 20, 19, 0.38);
-  }
-  .btn-danger:hover:not(:disabled):not(.is-loading) .btn-orb svg {
-    transform: translateX(2px);
-  }
-}
-
 .btn-danger-soft {
   --key-skirt: #D69B9E;
   background: #FBECEB;
@@ -333,19 +244,6 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.8),
     0 3px 0 var(--key-skirt),
     0 4px 10px -6px rgba(20, 20, 19, 0.14);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn-danger-soft:hover:not(:disabled):not(.is-loading) {
-    background: #F6DCDA;
-    color: #7A1418;
-    border-color: #D49497;
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.85),
-      0 4px 0 #C47F83,
-      0 8px 14px -8px rgba(20, 20, 19, 0.2);
-  }
 }
 
 /* 4. FLUSH MECHANICAL PRESS ON :ACTIVE (compresses 3px flush to surface) */
@@ -414,20 +312,6 @@
     box-shadow 130ms var(--ease-out);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .icon-btn:hover:not(:disabled),
-  .modal-close:hover:not(:disabled) {
-    background: #FAFAF8;
-    color: var(--accent);
-    border-color: #A8A8A2;
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 #FFFFFF,
-      0 4px 0 #A8A8A2,
-      0 8px 14px -8px rgba(20, 20, 19, 0.22);
-  }
-}
-
 .icon-btn:active:not(:disabled),
 .modal-close:active:not(:disabled) {
   transform: translateY(3px);
@@ -442,24 +326,6 @@
   opacity: 0.55;
   transform: none;
   box-shadow: none;
-}
-
-@keyframes uiBellRing {
-  0% { transform: rotate(0deg); }
-  20% { transform: rotate(15deg); }
-  45% { transform: rotate(-12deg); }
-  70% { transform: rotate(7deg); }
-  100% { transform: rotate(0deg); }
-}
-
-#btnOpenSavedSearches svg {
-  transform-origin: 50% 18%;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  #btnOpenSavedSearches:hover svg {
-    animation: uiBellRing 420ms var(--ease-out) 1;
-  }
 }
 
 /* 7. MORPHING HAMBURGER-TO-X MOBILE TOGGLE (.ui-burger) */
@@ -572,17 +438,6 @@
     box-shadow 130ms var(--ease-out);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .ui-switch-btn:hover {
-    background: #2E2E2B;
-    border-color: #52524C;
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      0 4px 0 #0A0A09;
-  }
-}
-
 .ui-switch-btn:active {
   transform: translateY(3px);
   box-shadow:
@@ -676,7 +531,6 @@
     transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
     transform: none !important;
   }
-  #btnOpenSavedSearches:hover svg,
   .ui-loader,
   .btn.is-loading::after {
     animation: none;

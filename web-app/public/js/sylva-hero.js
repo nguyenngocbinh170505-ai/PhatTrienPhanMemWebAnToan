@@ -206,13 +206,6 @@ html, body {
   color: #141413;
 }
 
-.card .knob:hover,
-.knob--about:hover {
-  background: var(--bds-oxblood);
-  border-color: var(--bds-oxblood);
-  color: #ffffff;
-}
-
 .scroll {
   font-family: 'Be Vietnam Pro', system-ui, sans-serif;
   font-size: calc(11 * var(--u));
