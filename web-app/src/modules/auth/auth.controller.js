@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const crypto = require('node:crypto');
 const { getDb, createNotification } = require('../../config/db');
 const {
@@ -22,6 +24,7 @@ const { sendRegistrationOtpEmail, isSmtpConfigured } = require('../../utils/mail
 const { cleanString, isValidEmail, isValidPhone, validateStrongPassword } = require('../../middlewares/validate.middleware');
 const { logAudit } = require('../../utils/logger');
 const { ensureCsrfCookie } = require('../../middlewares/csrf.middleware');
+const { VERIFIED_IMAGES_DIR, QUARANTINE_DIR, detectMagicBytes, stripJpegExif, ensureStorageDirs } = require('../../middlewares/upload.middleware');
 
 const OTP_HMAC_KEY = process.env.SESSION_SECRET || 'SafeLandPro-OTP-HMAC-Key-2026';
 const OTP_TTL_MS = 5 * 60 * 1000;
@@ -688,6 +691,86 @@ function registerAuthRoutes(app) {
     });
     const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
     res.json(200, { user: sanitizeUser(updated), message: 'Đã gửi hồ sơ eKYC. Quản trị viên sẽ kiểm duyệt để cấp tích xanh uy tín.' });
+  });
+
+  // Update Own Profile Details (Anti-IDOR: strictly scoped to req.user.id)
+  app.put('/api/auth/profile', requireAuth, (req, res) => {
+    const db = getDb();
+    const fullName = cleanString(req.body?.full_name, 100);
+    const phone = cleanString(req.body?.phone, 24);
+
+    if (fullName.length < 2) {
+      return res.json(400, { error: 'Họ và tên phải có ít nhất 2 ký tự.' });
+    }
+    if (phone && !isValidPhone(phone)) {
+      return res.json(400, { error: 'Số điện thoại không đúng định dạng Việt Nam.' });
+    }
+
+    db.prepare('UPDATE users SET full_name = ?, phone = ? WHERE id = ?').run(fullName, phone, req.user.id);
+    logAudit({
+      user: req.user,
+      action: 'PROFILE_UPDATED',
+      resource: '/api/auth/profile',
+      severity: 'INFO',
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'],
+      details: `Cập nhật hồ sơ cá nhân (${fullName})`
+    });
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    res.json(200, { user: sanitizeUser(updated), message: 'Đã cập nhật thông tin hồ sơ cá nhân.' });
+  });
+
+  // Upload Profile Avatar (Magic Bytes + EXIF strip + 24-hex safe filename)
+  app.post('/api/auth/avatar', requireAuth, (req, res) => {
+    const raw = String(req.body?.data_url || '').trim();
+    const m = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i.exec(raw);
+    if (!m) {
+      return res.json(400, { error: 'Định dạng ảnh không hợp lệ (chỉ chấp nhận JPG, PNG, WebP).' });
+    }
+
+    const buf = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+    if (buf.length < 16) {
+      return res.json(400, { error: 'Tệp ảnh quá nhỏ hoặc bị hỏng.' });
+    }
+    if (buf.length > 2 * 1024 * 1024) {
+      return res.json(413, { error: 'Ảnh đại diện vượt quá giới hạn tối đa 2MB.' });
+    }
+
+    const detected = detectMagicBytes(buf);
+    if (!detected || detected.kind !== 'image') {
+      return res.json(400, { error: 'Tệp không khớp Magic Bytes ảnh thực tế (chỉ chấp nhận JPG, PNG, WebP).' });
+    }
+
+    ensureStorageDirs();
+    const cleanBuf = detected.mime === 'image/jpeg' ? stripJpegExif(buf) : buf;
+    const safeName = `${crypto.randomBytes(12).toString('hex')}${detected.ext}`;
+    const qPath = path.join(QUARANTINE_DIR, safeName);
+    const vPath = path.join(VERIFIED_IMAGES_DIR, safeName);
+
+    fs.writeFileSync(qPath, cleanBuf);
+    fs.renameSync(qPath, vPath);
+
+    const avatarUrl = `/uploads/${safeName}`;
+    const db = getDb();
+    db.prepare('UPDATE users SET avatar = ? WHERE id = ?').run(avatarUrl, req.user.id);
+
+    logAudit({
+      user: req.user,
+      action: 'AVATAR_UPDATED',
+      resource: '/api/auth/avatar',
+      severity: 'INFO',
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'],
+      details: `Cập nhật ảnh đại diện an toàn (${safeName})`
+    });
+
+    const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+    res.json(200, {
+      avatar: avatarUrl,
+      user: sanitizeUser(updated),
+      message: 'Đã cập nhật ảnh đại diện thành công.'
+    });
   });
 }
 

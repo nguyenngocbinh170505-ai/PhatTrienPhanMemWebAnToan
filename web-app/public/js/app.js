@@ -141,6 +141,18 @@ window.AppController = (function () {
     }
   }
 
+  function getCleanDisplayName(fullName) {
+    return String(fullName || 'Thành viên').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim() || 'Thành viên';
+  }
+
+  function getUserInitials(fullName) {
+    const clean = getCleanDisplayName(fullName);
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (!parts.length) return 'U';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return parts.slice(-2).map((w) => w[0]).join('').toUpperCase();
+  }
+
   function updateAuthUI() {
     const user = window.SafeLandState.user;
     const authArea = document.getElementById('authArea');
@@ -162,16 +174,51 @@ window.AppController = (function () {
       accountant: 'Kế toán đối soát',
       admin: 'SOC Admin'
     };
-    const initials = (user.full_name || 'U').split(' ').slice(-2).map((w) => w[0]).join('').toUpperCase();
+    const cleanName = getCleanDisplayName(user.full_name);
+    const initials = getUserInitials(user.full_name);
+    const canPost = Boolean(user.permissions && user.permissions.includes('agent:listings'));
+    const hasVerifiedDot = user.ekyc_status === 'verified' || user.mfa_enabled;
+    const avatarVisual = user.avatar
+      ? `<img src="${esc(user.avatar)}" alt="${esc(cleanName)}" class="user-avatar-img" />`
+      : `<span class="user-avatar">${esc(initials)}</span>`;
+
     authArea.innerHTML = `
-      <div class="user-chip">
-        <span class="user-avatar">${esc(initials)}</span>
-        <div class="user-meta">
-          <strong>${esc(user.full_name.split('(')[0].trim())}</strong>
-          <span>${esc(roleLabels[user.role] || user.role)}${user.mfa_enabled ? ' · 2FA' : ''}</span>
+      <div class="user-menu-anchor">
+        <button type="button" class="user-pill-btn" id="btnUserMenu" aria-expanded="false" aria-controls="userMenuPopover" aria-haspopup="menu">
+          <span class="user-avatar-wrap">
+            ${avatarVisual}
+            ${hasVerifiedDot ? '<span class="user-status-dot" aria-hidden="true"></span>' : ''}
+          </span>
+          <span class="user-meta">
+            <strong>${esc(cleanName)}</strong>
+            <span>${esc(roleLabels[user.role] || user.role)}${user.mfa_enabled ? ' · 2FA' : ''}</span>
+          </span>
+          <svg class="nav-chevron user-chevron" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="m4 6 4 4 4-4"></path>
+          </svg>
+        </button>
+
+        <div class="menu-popover menu-popover--right user-menu-popover" id="userMenuPopover" role="menu" data-open="false">
+          <div class="user-menu-header">
+            <div class="user-menu-name">${esc(cleanName)}</div>
+            <div class="user-menu-email">${esc(user.email || '')}</div>
+            <div class="user-menu-badges">
+              <span class="tag ${user.ekyc_status === 'verified' ? 'tag-verified' : user.ekyc_status === 'pending' ? 'tag-warn' : 'tag-slate'}">
+                ${user.ekyc_status === 'verified' ? '✓ Đã xác thực eKYC' : user.ekyc_status === 'pending' ? 'Chờ duyệt eKYC' : 'Chưa eKYC'}
+              </span>
+              ${user.mfa_enabled ? '<span class="tag tag-success">2FA Bật</span>' : ''}
+            </div>
+            ${canPost ? `<div class="user-menu-wallet">Số dư ví: <strong>${esc(fmtVnd(user.wallet_balance || 0))}</strong></div>` : ''}
+          </div>
+          <button type="button" class="menu-item" role="menuitem" data-route="/ho-so">Hồ sơ cá nhân</button>
+          ${canPost ? '<button type="button" class="menu-item" role="menuitem" data-route="/dang-tin">Kênh đăng tin BĐS</button>' : '<button type="button" class="menu-item" role="menuitem" data-route="/ho-so?tab=agent-upgrade">Mở kênh đăng tin BĐS</button>'}
+          <button type="button" class="menu-item" role="menuitem" data-route="/ho-so?tab=saved">Tin yêu thích &amp; Bộ lọc</button>
+          <button type="button" class="menu-item" role="menuitem" data-route="/ho-so?tab=chats">Lịch hẹn &amp; Hội thoại</button>
+          <button type="button" class="menu-item" role="menuitem" data-route="/ho-so?tab=security">Bảo mật &amp; 2FA</button>
+          ${isAdminControl ? '<button type="button" class="menu-item" role="menuitem" data-route="/admin">Trung tâm Quản trị</button>' : ''}
+          <div class="menu-divider" role="separator"></div>
+          <button type="button" class="menu-item user-menu-item--danger" role="menuitem" data-action="logout">Đăng xuất</button>
         </div>
-        <button type="button" class="btn-ghost-sm" data-action="open-account-security" title="Cài đặt bảo mật & MFA">⚙</button>
-        <button type="button" class="btn-ghost-sm" data-action="logout" title="Đăng xuất">Thoát</button>
       </div>
     `;
   }
@@ -494,6 +541,8 @@ window.AppController = (function () {
       showToast(res.message, 'success');
       if (document.getElementById('wishlistModalList')) {
         openWishlistModal();
+      } else if (window.AppRouter.getCurrent().page === 'agent' && document.getElementById('profileWishlistSection') && window.AgentPage) {
+        window.AgentPage.render('saved');
       }
     } catch (err) {
       showToast(err.message, 'error');
@@ -901,7 +950,8 @@ window.AppController = (function () {
     } else if (route.page === 'insights') {
       await window.InsightsPage.mount(route);
     } else if (route.page === 'agent') {
-      await window.AgentPage.render();
+      const targetTab = route.query?.tab || route.defaultTab || (String(route.path || '').startsWith('/ho-so') ? 'profile' : 'upload');
+      await window.AgentPage.render(targetTab);
     } else if (route.page === 'security') {
       await window.SecurityPage.mount();
     } else if (route.page === 'auth') {
@@ -943,6 +993,7 @@ window.AppController = (function () {
     if (viewName === 'rent') return window.AppRouter.navigate('/cho-thue');
     if (viewName === 'map') return window.AppRouter.navigate('/ban-do');
     if (viewName === 'insights') return window.AppRouter.navigate('/cam-nang');
+    if (viewName === 'profile') return window.AppRouter.navigate('/ho-so');
     if (viewName === 'agent') return window.AppRouter.navigate('/dang-tin');
     if (viewName === 'security') return window.AppRouter.navigate('/phap-ly');
     if (viewName === 'auth') return window.AppRouter.navigate('/dang-nhap');
@@ -965,7 +1016,7 @@ window.AppController = (function () {
       toggleMenu('btnMobileMenu', 'mobileMenuPopover');
     });
     document.addEventListener('click', (e) => {
-      if (!e.target.closest('.nav-menu-anchor') && !e.target.closest('.mobile-menu-anchor')) {
+      if (!e.target.closest('.nav-menu-anchor') && !e.target.closest('.mobile-menu-anchor') && !e.target.closest('.user-menu-anchor')) {
         closeAllMenus(false);
       }
     });
@@ -989,6 +1040,13 @@ window.AppController = (function () {
 
   function bindDelegatedEvents() {
     document.addEventListener('click', async (e) => {
+      const userMenuBtn = e.target.closest('#btnUserMenu');
+      if (userMenuBtn) {
+        e.stopPropagation();
+        toggleMenu('btnUserMenu', 'userMenuPopover');
+        return;
+      }
+
       const actEl = e.target.closest('[data-action]');
       const routeHit = e.target.closest('[data-route]');
       if (routeHit && !actEl) {
@@ -1024,7 +1082,8 @@ window.AppController = (function () {
           closeAllMenus(false);
           openIncidentReportModal(actEl.dataset.code || '');
         } else if (act === 'open-account-security') {
-          openAccountSecurityModal();
+          closeAllMenus(false);
+          window.AppRouter.navigate('/ho-so?tab=security');
         } else if (act === 'toggle-wishlist') {
           e.stopPropagation();
           await toggleWishlist(Number(actEl.dataset.id));
@@ -1069,7 +1128,11 @@ window.AppController = (function () {
           await apiFetch(`/api/saved-searches/${actEl.dataset.id}`, { method: 'DELETE' });
           showToast('Đã xóa bộ lọc đã lưu.', 'info');
           await syncNotifications();
-          openNotificationsDrawer('saved');
+          if (document.getElementById('notifModalTab-saved')) {
+            openNotificationsDrawer('saved');
+          } else if (window.AppRouter.getCurrent().page === 'agent' && window.AgentPage) {
+            window.AgentPage.render('saved');
+          }
         } else if (act === 'quick-chat-reply') {
           const inp = document.getElementById('leadChatInput');
           if (inp) {
@@ -1077,6 +1140,7 @@ window.AppController = (function () {
             inp.focus();
           }
         } else if (act === 'logout') {
+          closeAllMenus(false);
           stopLeadChatPoll();
           await apiFetch('/api/auth/logout', { method: 'POST' });
           window.SafeLandState.user = null;
@@ -1085,7 +1149,7 @@ window.AppController = (function () {
           showToast('Đã đăng xuất an toàn.', 'info');
           window.AppRouter.navigate('/');
         } else if (act === 'agent-tab') {
-          window.AgentPage.render(actEl.dataset.tab);
+          window.AgentPage.setTab(actEl.dataset.tab);
         } else if (act === 'agent-ekyc-modal') {
           window.AgentPage.openEkycModal();
         } else if (act === 'agent-remove-upload') {
@@ -1222,28 +1286,52 @@ window.AppController = (function () {
           window.AuthPage.renderAuthAlert({ type: 'success', title: 'Đã tiếp nhận yêu cầu khôi phục', message: res.message, timestamp: Date.now() });
           showToast(res.message, 'success');
           form.reset();
+        } else if (form.id === 'profileUpdateForm') {
+          const res = await apiFetch('/api/auth/profile', {
+            method: 'PUT',
+            body: { full_name: fd.full_name, phone: fd.phone }
+          });
+          if (res.user) {
+            window.SafeLandState.user = res.user;
+            updateAuthUI();
+          }
+          showToast(res.message || 'Đã cập nhật thông tin hồ sơ cá nhân.', 'success');
+          if (window.AppRouter.getCurrent().page === 'agent' && window.AgentPage) {
+            window.AgentPage.render('profile');
+          }
         } else if (form.id === 'ekycSubmitForm') {
+          const inModal = Boolean(document.getElementById('modalBody')?.contains(form));
           const res = await apiFetch('/api/auth/ekyc', { method: 'POST', body: fd });
           showToast(res.message || 'Đã gửi hồ sơ eKYC chờ duyệt.', 'success');
           await refreshSession();
           if (window.AppRouter.getCurrent().page === 'agent' && window.AgentPage) {
-            closeModal();
-            window.AgentPage.render();
+            if (inModal) closeModal();
+            window.AgentPage.render(inModal ? undefined : 'security');
           } else {
             openAccountSecurityModal();
           }
         } else if (form.id === 'changePwdForm') {
+          const inModal = Boolean(document.getElementById('modalBody')?.contains(form));
           const res = await apiFetch('/api/auth/change-password', { method: 'POST', body: fd });
           showToast(res.message, 'success');
           form.reset();
           await refreshSession();
-          closeModal();
+          if (inModal) {
+            closeModal();
+          } else if (window.AppRouter.getCurrent().page === 'agent' && window.AgentPage) {
+            window.AgentPage.render('security');
+          }
         } else if (form.id === 'confirmMfaEnableForm') {
+          const inModal = Boolean(document.getElementById('modalBody')?.contains(form));
           const res = await apiFetch('/api/auth/mfa/enable', { method: 'POST', body: fd });
           window.SafeLandState.user = res.user;
           updateAuthUI();
           showToast(res.message, 'success');
-          openAccountSecurityModal();
+          if (inModal) {
+            openAccountSecurityModal();
+          } else if (window.AppRouter.getCurrent().page === 'agent' && window.AgentPage) {
+            window.AgentPage.render('security');
+          }
         } else if (form.id === 'leadChatForm') {
           const id = Number(form.dataset.id);
           await apiFetch(`/api/leads/${id}/messages`, { method: 'POST', body: { content: fd.content } });
@@ -1338,6 +1426,9 @@ window.AppController = (function () {
 
   return {
     bootstrap,
+    getCleanDisplayName,
+    getUserInitials,
+    updateAuthUI,
     openAuthView,
     openAuthModal: openAuthView,
     switchView,

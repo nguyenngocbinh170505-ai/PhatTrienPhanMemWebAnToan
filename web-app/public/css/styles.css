@@ -513,38 +513,176 @@ input, textarea {
   display: none;
 }
 
-.user-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px 4px 5px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+.user-menu-anchor {
+  position: relative;
 }
 
-.user-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm);
-  background: var(--primary);
-  color: var(--surface);
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 0.85rem;
+.user-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 4px 12px 4px 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.user-pill-btn:active {
+  transform: scale(0.98);
+}
+
+.user-pill-btn[aria-expanded="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.user-pill-btn[aria-expanded="true"] .user-chevron {
+  transform: rotate(180deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .user-pill-btn:hover {
+    border-color: var(--border-strong);
+    background: #FFFFFF;
+  }
+}
+
+.user-avatar-wrap {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+}
+
+.user-avatar,
+.user-avatar-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
+.user-avatar {
+  background: var(--primary);
+  color: var(--surface);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+}
+
+.user-avatar-img {
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--bg-canvas);
+}
+
+.user-status-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--emerald);
+  border: 2px solid var(--surface);
+}
+
 .user-meta {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   line-height: 1.15;
+  text-align: left;
+  max-width: 150px;
 }
 
-.user-meta strong { font-size: 0.8rem; color: var(--primary); font-weight: 600; }
-.user-meta span { font-size: 0.72rem; color: var(--emerald-text); font-weight: 500; }
+.user-meta strong {
+  font-size: 0.84rem;
+  color: var(--primary);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.user-meta span {
+  font-size: 0.7rem;
+  color: var(--emerald-text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.user-chevron {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.user-menu-popover {
+  min-width: 268px;
+  padding: 8px;
+  border-radius: 12px;
+}
+
+.user-menu-header {
+  padding: 10px 10px 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+
+.user-menu-name {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--primary);
+}
+
+.user-menu-email {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.user-menu-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.user-menu-wallet {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg-canvas);
+  font-size: 0.78rem;
+  color: var(--text-body);
+}
+
+.user-menu-wallet strong {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.user-menu-item--danger {
+  color: var(--danger);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .user-menu-item--danger:hover {
+    background: #fdf2f2;
+    color: var(--danger);
+  }
+}
 
 /* ---------------- Buttons & Form Controls (Taste Skill Arrow + Architectural Seal) ---------------- */
 .btn {
@@ -2574,6 +2712,8 @@ tbody tr:hover td { background: #F5F5F4; }
   .auth-area { gap: 8px; }
   .nav-actions .btn-text-nav { font-size: 0.85rem; padding: 8px 4px; }
   .nav-register-btn { padding: 7px 10px; font-size: 0.8125rem; min-height: 36px; }
+  .user-pill-btn { padding: 4px 8px 4px 4px; gap: 6px; }
+  .user-meta { display: none; }
 }
 
 @media (max-width: 360px) {

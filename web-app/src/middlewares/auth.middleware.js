@@ -212,6 +212,7 @@ function sanitizeUser(u) {
     full_name: u.full_name,
     phone: u.phone,
     role: u.role,
+    avatar: u.avatar || '',
     permissions: ROLE_PERMISSIONS[u.role] || [],
     wallet_balance: u.wallet_balance,
     membership_plan: u.membership_plan,

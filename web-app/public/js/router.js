@@ -6,7 +6,8 @@
      /cho-thue            -> catalog (tx: 'rent')
      /danh-muc            -> catalog (tx: '')
      /bat-dong-san/:id    -> detail  (id)
-     /dang-tin            -> agent
+     /ho-so               -> agent (Unified Profile + Agent Hub, defaultTab: 'profile')
+     /dang-tin            -> agent (Unified Profile + Agent Hub, defaultTab: 'upload')
      /phap-ly             -> security
      /dang-nhap           -> auth (mode: 'login')
      /dang-ky             -> auth (mode: 'register')
@@ -21,6 +22,7 @@ window.AppRouter = (function () {
     rent: 'Nhà đất cho thuê chính chủ · HTB LAND',
     catalog: 'Danh mục bất động sản đã xác thực · HTB LAND',
     detail: 'Hồ sơ chi tiết bất động sản · HTB LAND',
+    profile: 'Hồ sơ tài khoản & Kênh đăng tin · HTB LAND',
     agent: 'Kênh đăng tin & hồ sơ sổ đỏ · HTB LAND',
     map: 'Bản đồ tìm theo bán kính · HTB LAND',
     insights: 'Cẩm nang thị trường, Dự án & Phong thủy · HTB LAND',
@@ -44,7 +46,8 @@ window.AppRouter = (function () {
       if (hash === '#register') return { page: 'auth', mode: 'register', path: '/dang-ky', query: {}, replace: true };
       if (hash === '#buy') return { page: 'catalog', tx: 'buy', path: '/mua-ban', query: {}, replace: true };
       if (hash === '#rent') return { page: 'catalog', tx: 'rent', path: '/cho-thue', query: {}, replace: true };
-      if (hash === '#agent') return { page: 'agent', path: '/dang-tin', query: {}, replace: true };
+      if (hash === '#agent') return { page: 'agent', defaultTab: 'upload', path: '/dang-tin', query: {}, replace: true };
+      if (hash === '#profile' || hash === '#account') return { page: 'agent', defaultTab: 'profile', path: '/ho-so', query: {}, replace: true };
       if (hash === '#map') return { page: 'map', path: '/ban-do', query: {}, replace: true };
       if (hash === '#insights') return { page: 'insights', path: '/cam-nang', query: {}, replace: true };
       if (hash === '#security') return { page: 'security', path: '/phap-ly', query: {}, replace: true };
@@ -70,8 +73,11 @@ window.AppRouter = (function () {
     if (detailMatch) {
       return { page: 'detail', id: Number(detailMatch[1]), path: pathname, query };
     }
+    if (pathname === '/ho-so' || pathname === '/tai-khoan') {
+      return { page: 'agent', defaultTab: query.tab || 'profile', path: pathname + u.search, query };
+    }
     if (pathname === '/dang-tin') {
-      return { page: 'agent', path: '/dang-tin', query };
+      return { page: 'agent', defaultTab: query.tab || 'upload', path: pathname + u.search, query };
     }
     if (pathname === '/ban-do') {
       return { page: 'map', path: '/ban-do', query };
@@ -102,6 +108,9 @@ window.AppRouter = (function () {
         : route.tx === 'rent'
           ? PAGE_TITLES.rent
           : PAGE_TITLES.catalog;
+    } else if (route.page === 'agent') {
+      const isProfileUrl = String(route.path || '').startsWith('/ho-so') || String(route.path || '').startsWith('/tai-khoan') || route.defaultTab === 'profile';
+      document.title = isProfileUrl ? PAGE_TITLES.profile : PAGE_TITLES.agent;
     } else {
       document.title = PAGE_TITLES[route.page] || PAGE_TITLES.home;
     }

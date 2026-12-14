@@ -1,7 +1,7 @@
 {
   "version": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-12-14T22:56:21.593Z",
+  "generatedAt": "2026-12-14T23:13:47.545Z",
   "watchDirs": [
     "web-app/src",
     "middlewares",
@@ -130,9 +130,9 @@
       "mtimeMs": 1797288923569
     },
     "web-app/src/middlewares/auth.middleware.js": {
-      "sha256": "2c4c7a34a1dd909f5b8ec1e8cb5d2b86341974b6ac64697d80ec6db8526c5ef1",
-      "size": 9931,
-      "mtimeMs": 1797288923570
+      "sha256": "1f3cf1f08e0e847ef0eb7d43f42460ee59f3ef1a76277af51a86eee18b02528f",
+      "size": 9960,
+      "mtimeMs": 1797289866147
     },
     "web-app/src/middlewares/csrf.middleware.js": {
       "sha256": "6af17a21956fe1fdcd2061fc1df94471d9fd455634c8e397c5f14bd441513271",
@@ -200,9 +200,9 @@
       "mtimeMs": 1797258059874
     },
     "web-app/src/modules/auth/auth.controller.js": {
-      "sha256": "cdd0acbef7cd81ba412b4d3531249ef72b57cbad77c797fab489b7637fb40067",
-      "size": 31012,
-      "mtimeMs": 1797288923573
+      "sha256": "0d08d4751b0822a7f977c8c6422f8737a87851322087f29cfde5e8a99aafa566",
+      "size": 34494,
+      "mtimeMs": 1797289875274
     },
     "web-app/src/modules/auth/auth.routes.js": {
       "sha256": "9b2f31c70757b1248b2a366aa797512292f216ece77e05c1f5ba73d4727e52bf",
