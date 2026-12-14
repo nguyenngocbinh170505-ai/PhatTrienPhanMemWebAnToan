@@ -851,31 +851,32 @@ label {
   background: #080808;
 }
 
-/* ---------------- Architectural Pavilion <SylvaHero /> ---------------- */
+/* ---------------- Full-Bleed Large <SylvaHero /> ---------------- */
 .pavilion-hero-wrap {
-  padding: 26px 0 0;
+  padding: 0;
 }
 
 .sylva-hero-frame {
-  width: 100%;
-  max-width: 100%;
-  margin: 0;
-  height: clamp(580px, calc(100svh - 148px), 780px);
-  border-radius: 6px;
-  background: #181c18;
-  border: 1px solid rgba(17, 17, 16, 0.14);
-  box-shadow: 0 28px 60px -34px rgba(17, 17, 16, 0.34);
+  width: 100vw;
+  max-width: 100vw;
+  margin-inline: calc(50% - 50vw);
+  height: max(calc(100svh - 70px), 55vw);
+  min-height: 620px;
+  max-height: 1040px;
+  border-radius: 0;
+  background: #1a1d19;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
   animation: pavilionSettle 920ms var(--ease-enter) both;
 }
 
 @keyframes pavilionSettle {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.992);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
@@ -886,8 +887,8 @@ label {
   gap: 18px;
   flex-wrap: wrap;
   padding: 18px 0;
-  margin: 20px 0 42px;
-  border-top: 1px solid var(--border);
+  margin: 0 0 42px;
+  border-top: 0;
   border-bottom: 1px solid var(--border);
   font-size: 0.8125rem;
   color: var(--text-muted);
@@ -913,16 +914,16 @@ label {
 
 @media (max-width: 900px) {
   .pavilion-hero-wrap {
-    padding: 14px 0 0;
+    padding: 0;
   }
   .sylva-hero-frame {
-    height: max(calc(100svh - 110px), 186vw);
-    min-height: 640px;
-    max-height: 1680px;
-    border-radius: 6px;
+    height: max(calc(100svh - 64px), 214vw);
+    min-height: 680px;
+    max-height: 1920px;
+    border-radius: 0;
   }
   .edition-strip {
-    margin: 16px 0 28px;
+    margin: 0 0 28px;
     padding: 14px 0;
     font-size: 0.75rem;
   }
