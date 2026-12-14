@@ -10,7 +10,8 @@ const VETTED_SECURITY_TOOLCHAIN = new Set([
   'sharp',
   'chokidar',
   'dotenv',
-  'nodemailer'
+  'nodemailer',
+  'node-cron'
 ]);
 
 function walkFiles(dir, exts, out = []) {

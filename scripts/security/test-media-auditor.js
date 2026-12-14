@@ -158,7 +158,7 @@ async function runTests() {
 
   // Verify logs/security.log recorded WARN alerts for all 3 spoofed/mismatched inputs
   assert.ok(fs.existsSync(logFile), 'logs/security.log must be created');
-  const appendedLog = fs.readFileSync(logFile, 'utf8').slice(initialLogSize);
+  const appendedLog = fs.readFileSync(logFile).subarray(initialLogSize).toString('utf8');
   assert.ok(appendedLog.includes('[WARN]') && appendedLog.includes('spoofed-payload.jpg'), 'WARN log for spoofed-payload.jpg missing');
   assert.ok(appendedLog.includes('[WARN]') && appendedLog.includes('spoofed-doc.pdf'), 'WARN log for spoofed-doc.pdf missing');
   assert.ok(appendedLog.includes('[WARN]') && appendedLog.includes('wrong-ext.png'), 'WARN log for wrong-ext.png missing');
