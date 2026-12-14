@@ -410,6 +410,12 @@ window.AppController = (function () {
         window.AppRouter.navigate('/');
       }
     }
+
+    // Safety net: ensure any [data-lux] nodes inside the newly active page are always observed
+    const activePageEl = document.getElementById(`page-${route.page}`);
+    if (activePageEl && window.LuxuryMotion && typeof window.LuxuryMotion.observe === 'function') {
+      window.LuxuryMotion.observe(activePageEl);
+    }
   }
 
   function openAuthView(prefillEmail = '', mode = 'login') {

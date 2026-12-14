@@ -31,6 +31,7 @@ window.AgentModule = (function () {
         </div>
       `;
       document.getElementById('btnAgentLoginPrompt').onclick = () => window.AppController.openAuthView('moigioi@safeland.vn', 'login');
+      if (window.LuxuryMotion) window.LuxuryMotion.observe(root);
       return;
     }
 
@@ -80,6 +81,7 @@ window.AgentModule = (function () {
       <div id="agentTabContent">${renderTabBody()}</div>
     `;
     bindUploadControl();
+    if (window.LuxuryMotion) window.LuxuryMotion.observe(root);
   }
 
   function renderUploadedList() {

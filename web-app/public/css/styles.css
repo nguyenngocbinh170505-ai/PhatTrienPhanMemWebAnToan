@@ -1121,6 +1121,7 @@ label {
 .sort-select {
   width: auto;
   height: 42px;
+  line-height: 40px;
   font-size: 0.875rem;
   padding: 0 12px;
 }
@@ -1356,10 +1357,10 @@ label {
 /* Masked Editorial Heading & Process Step Rise */
 .js-lux-ready [data-lux="rise"] {
   opacity: 0;
-  transform: translateY(20px);
+  transform: translateY(16px);
   transition:
-    opacity 620ms var(--ease-out) var(--lux-delay, 0ms),
-    transform 720ms var(--ease-enter) var(--lux-delay, 0ms);
+    opacity 440ms var(--ease-out) var(--lux-delay, 0ms),
+    transform 520ms var(--ease-enter) var(--lux-delay, 0ms);
 }
 
 .js-lux-ready [data-lux="rise"].is-visible {
@@ -1367,8 +1368,8 @@ label {
   transform: translateY(0);
 }
 
-.process-steps li:nth-child(2) { --lux-delay: 85ms; }
-.process-steps li:nth-child(3) { --lux-delay: 145ms; }
+.process-steps li:nth-child(2) { --lux-delay: 45ms; }
+.process-steps li:nth-child(3) { --lux-delay: 85ms; }
 
 /* Architectural Hairline Rule Draw-in (left-to-right scaleX) */
 .js-lux-ready [data-lux="rule"]::before,
@@ -2477,7 +2478,7 @@ tbody tr:hover td { background: #F5F5F4; }
   .auth-form-col { padding: 36px 28px; }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   .nav-inner { height: 64px; gap: 10px; justify-content: space-between; }
   .nav-links,
   .nav-post-cta,
