@@ -518,7 +518,7 @@ window.AdminModule = (function () {
                 <button type="button" class="btn btn-sm ${roleFilter === k ? 'btn-primary' : 'btn-outline'}" data-action="soc-role-filter" data-val="${k}">${lbl}</button>
               `).join('')}
             </div>
-            <input type="text" id="socUserSearchInput" value="${esc(userSearch)}" placeholder="🔍 Tìm email hoặc tên..." style="max-width:260px;height:36px" />
+            <input type="text" class="table-input" id="socUserSearchInput" value="${esc(userSearch)}" placeholder="🔍 Tìm email hoặc tên..." style="max-width:260px" />
           </div>
 
           <div class="table-wrap">
@@ -534,7 +534,7 @@ window.AdminModule = (function () {
                       <td><strong>${esc(u.full_name.split('(')[0].trim())}</strong><br/><span class="mono muted" style="font-size:0.76rem">${esc(u.email)}</span></td>
                       <td>
                         ${canRbac ? `
-                          <select data-action="admin-change-role" data-id="${u.id}" style="width:auto;height:32px;font-size:0.8rem">
+                          <select class="table-select" data-action="admin-change-role" data-id="${u.id}">
                             ${['customer', 'agent', 'moderator', 'accountant', 'admin'].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
                           </select>` : `<span class="tag tag-dark">${esc(u.role)}</span>`}
                       </td>
@@ -746,8 +746,8 @@ window.AdminModule = (function () {
                   ${plans.map((pl) => `
                     <tr>
                       <td><strong>${esc(pl.name)}</strong></td>
-                      <td><input type="number" id="planPrice-${pl.id}" value="${pl.price}" style="width:125px" ${canPricing ? '' : 'disabled'} /></td>
-                      <td><input type="number" id="planDays-${pl.id}" value="${pl.duration_days}" style="width:72px" ${canPricing ? '' : 'disabled'} /></td>
+                      <td><input type="number" class="table-input" id="planPrice-${pl.id}" value="${pl.price}" style="width:125px" ${canPricing ? '' : 'disabled'} /></td>
+                      <td><input type="number" class="table-input" id="planDays-${pl.id}" value="${pl.duration_days}" style="width:72px" ${canPricing ? '' : 'disabled'} /></td>
                       <td>${canPricing ? `<button type="button" class="btn btn-primary btn-sm" data-action="admin-save-plan" data-id="${pl.id}">Lưu</button>` : '—'}</td>
                     </tr>
                   `).join('')}

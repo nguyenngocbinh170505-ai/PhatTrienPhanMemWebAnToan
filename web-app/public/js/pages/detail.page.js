@@ -406,10 +406,10 @@ window.DetailPage = (function () {
               </button>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
                 <button type="button" class="btn btn-outline btn-sm ${isSaved ? 'is-saved' : ''}" data-action="toggle-wishlist" data-id="${p.id}" aria-pressed="${isSaved ? 'true' : 'false'}">
-                  ${isSaved ? '♥ Đã lưu yêu thích' : '♡ Lưu tin yêu thích'}
+                  ${isSaved ? '♥ Đã lưu' : '♡ Yêu thích'}
                 </button>
                 <button type="button" class="btn btn-outline btn-sm ${isCompared ? 'is-compared' : ''}" data-action="toggle-compare" data-id="${p.id}" aria-pressed="${isCompared ? 'true' : 'false'}">
-                  ${isCompared ? '⇄ Đã chọn so sánh' : '⇄ So sánh'}
+                  ${isCompared ? '⇄ Đã chọn' : '⇄ So sánh'}
                 </button>
               </div>
             </div>

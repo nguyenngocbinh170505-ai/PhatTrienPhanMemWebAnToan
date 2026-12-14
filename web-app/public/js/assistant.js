@@ -213,13 +213,13 @@ window.AssistantWidget = (function () {
           <div style="font-size:0.77rem;color:var(--muted);margin-top:2px">Phụ trách: <strong>${esc(sellerLabel)}</strong></div>
         </div>
         <form class="ai-handover-form" data-prop-id="${esc(String(targetPropId))}" data-seller-id="${esc(String(target?.seller_id || ''))}">
-          <select name="lead_type" style="padding:7px 10px;font-size:0.8rem">
-            <option value="inquiry">💬 Nhờ người bán / môi giới tư vấn ngay</option>
+          <select name="lead_type">
+            <option value="inquiry">💬 Nhờ người bán / môi giới tư vấn</option>
             <option value="appointment">📅 Đặt lịch hẹn đi xem thực tế</option>
           </select>
-          <input name="customer_name" required placeholder="Họ và tên của bạn *" value="${esc(user?.full_name || '')}" style="padding:7px 10px;font-size:0.82rem" />
-          <input name="customer_phone" required placeholder="Số điện thoại liên hệ (10 số) *" value="${esc(user?.phone || '')}" style="padding:7px 10px;font-size:0.82rem" />
-          <input name="note" placeholder="Nội dung cần hỏi người bán (giá, sổ đỏ, lịch xem...)" value="${esc(target ? `Tôi muốn trao đổi trực tiếp về mã tin ${target.code}` : 'Tôi cần chuyên viên môi giới tư vấn chọn BĐS phù hợp')}" style="padding:7px 10px;font-size:0.82rem" />
+          <input name="customer_name" required placeholder="Họ và tên của bạn *" value="${esc(user?.full_name || '')}" />
+          <input name="customer_phone" required placeholder="Số điện thoại liên hệ (10 số) *" value="${esc(user?.phone || '')}" />
+          <input name="note" placeholder="Nội dung cần hỏi người bán (giá, sổ đỏ, lịch xem...)" value="${esc(target ? `Tôi muốn trao đổi trực tiếp về mã tin ${target.code}` : 'Tôi cần chuyên viên môi giới tư vấn chọn BĐS phù hợp')}" />
           <div style="display:flex;gap:6px;margin-top:2px">
             <button type="submit" class="btn btn-primary btn-sm" style="flex:1">🚀 Kết nối &amp; Báo chuông Môi giới</button>
             ${target?.seller_phone ? `<button type="button" class="btn btn-outline btn-sm" data-action="call-phone" data-phone="${esc(target.seller_phone)}" data-name="${esc(target.seller_name)}">📞 Gọi</button>` : ''}

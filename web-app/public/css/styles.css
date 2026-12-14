@@ -711,13 +711,18 @@ input, select, textarea {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 10px 12px;
+  padding: 0 12px;
   width: 100%;
   transition: border-color 140ms var(--ease), box-shadow 140ms var(--ease);
 }
 
-input, select { height: 46px; }
-textarea { min-height: 96px; resize: vertical; line-height: 1.55; }
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select {
+  height: 46px;
+  line-height: normal;
+}
+select { white-space: nowrap; text-overflow: ellipsis; }
+input[type="range"] { padding: 0; border: none; background: transparent; height: auto; }
+textarea { padding: 10px 12px; min-height: 96px; resize: vertical; line-height: 1.55; }
 
 input:focus, select:focus, textarea:focus {
   outline: none;

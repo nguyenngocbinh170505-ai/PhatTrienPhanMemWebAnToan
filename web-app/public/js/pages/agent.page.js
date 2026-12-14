@@ -299,7 +299,7 @@ window.AgentModule = (function () {
                   <td><strong>${esc(fmtPrice(p.price, p.transaction_type))}</strong><br/><span class="muted">${p.area} m² • ${esc(p.province)}</span></td>
                   <td><span class="tag tag-slate">${esc((p.tier || 'standard').toUpperCase())}</span></td>
                   <td>
-                    <select data-action="agent-sale-status" data-id="${p.id}" style="width:auto;height:32px;font-size:0.78rem">
+                    <select class="table-select" data-action="agent-sale-status" data-id="${p.id}">
                       <option value="available" ${p.sale_status === 'available' ? 'selected' : ''}>Đang giao dịch</option>
                       <option value="deposited" ${p.sale_status === 'deposited' ? 'selected' : ''}>Đã cọc</option>
                       <option value="sold" ${p.sale_status === 'sold' ? 'selected' : ''}>Đã hoàn tất</option>
@@ -473,7 +473,7 @@ window.AgentModule = (function () {
                   <span style="font-size:0.82rem">${esc(l.message || 'Yêu cầu tư vấn')}</span>
                 </td>
                 <td>
-                  <select data-action="agent-lead-status" data-id="${l.id}" style="width:auto;height:32px;font-size:0.78rem">
+                  <select class="table-select" data-action="agent-lead-status" data-id="${l.id}">
                     ${['new', 'contacted', 'viewed', 'closed', 'cancelled'].map((st) => `<option value="${st}" ${l.status === st ? 'selected' : ''}>${st}</option>`).join('')}
                   </select>
                 </td>

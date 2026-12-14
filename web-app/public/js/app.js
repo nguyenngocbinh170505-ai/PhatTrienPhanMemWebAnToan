@@ -20,14 +20,14 @@ window.AppController = (function () {
       const link = document.createElement('link');
       link.id = 'adminPageCss';
       link.rel = 'stylesheet';
-      link.href = '/css/pages/admin.css?v=33';
+      link.href = '/css/pages/admin.css?v=35';
       document.head.appendChild(link);
     }
     if (window.AdminModule) return Promise.resolve();
     if (adminScriptPromise) return adminScriptPromise;
     adminScriptPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/js/pages/admin.page.js?v=33';
+      script.src = '/js/pages/admin.page.js?v=35';
       script.onload = () => resolve();
       script.onerror = () => {
         adminScriptPromise = null;
@@ -444,7 +444,7 @@ window.AppController = (function () {
       if (btn.classList.contains('prop-action-btn')) {
         btn.textContent = isSaved ? '♥' : '♡';
       } else {
-        btn.textContent = isSaved ? '♥ Đã lưu yêu thích' : '♡ Lưu tin yêu thích';
+        btn.textContent = isSaved ? '♥ Đã lưu' : '♡ Yêu thích';
       }
     });
   }
@@ -541,7 +541,7 @@ window.AppController = (function () {
       btn.classList.toggle('is-compared', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       if (!btn.classList.contains('prop-action-btn')) {
-        btn.textContent = active ? '⇄ Đã chọn so sánh' : '⇄ So sánh';
+        btn.textContent = active ? '⇄ Đã chọn' : '⇄ So sánh';
       }
     });
   }
