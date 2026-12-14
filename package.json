@@ -24,7 +24,10 @@
     "test:media": "node --no-warnings scripts/security/test-media-auditor.js",
     "scan:listings": "node --no-warnings scripts/security/listing-scanner.js",
     "scan:listings:once": "node --no-warnings scripts/security/listing-scanner.js --once",
-    "test:listings": "node --no-warnings scripts/security/test-listing-scanner.js"
+    "test:listings": "node --no-warnings scripts/security/test-listing-scanner.js",
+    "monitor:logs": "node --no-warnings scripts/security/log-monitor.js",
+    "simulate:attacks": "node --no-warnings scripts/security/simulate-attacks-log.js",
+    "test:log-monitor": "node --no-warnings scripts/security/test-log-monitor.js"
   },
   "engines": {
     "node": ">=22.0.0"
