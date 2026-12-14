@@ -12,6 +12,9 @@ nginx/certs/*
 node_modules/
 logs/*
 !logs/.gitkeep
+!logs/audit-reports/
+logs/audit-reports/*
+!logs/audit-reports/.gitkeep
 backups/daily/*
 !backups/daily/.gitkeep
 backups/weekly/*

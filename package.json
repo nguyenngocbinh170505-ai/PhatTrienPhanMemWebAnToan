@@ -33,7 +33,10 @@
     "fim:check": "node --no-warnings scripts/security/fim-watcher.js --check",
     "backup:run": "node --no-warnings scripts/security/auto-backup.js",
     "backup:restore": "node --no-warnings scripts/security/restore-backup.js",
-    "test:stage4": "node --no-warnings scripts/security/test-stage4.js"
+    "test:stage4": "node --no-warnings scripts/security/test-stage4.js",
+    "security:deps": "node --no-warnings scripts/security/dep-scanner.js",
+    "test:bruteforce": "node --no-warnings scripts/security/brute-force-test.js",
+    "test:stage5": "node --no-warnings scripts/security/test-stage5.js"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -1,13 +1,13 @@
 {
   "version": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-12-14T19:11:21.706Z",
+  "generatedAt": "2026-12-14T19:22:47.520Z",
   "watchDirs": [
     "web-app/src",
     "middlewares",
     "scripts/security"
   ],
-  "fileCount": 48,
+  "fileCount": 51,
   "files": {
     "middlewares/ipBlocker.js": {
       "sha256": "d197913b2802b6226e180d9b55b7aa123cae467412472d16320fcde0c1a80b2c",
@@ -18,6 +18,16 @@
       "sha256": "0b9a59425428527d5be32ef0dfa89cf528871008f57b7f19e5aa9cf3306c6a37",
       "size": 12923,
       "mtimeMs": 1797275294615
+    },
+    "scripts/security/brute-force-test.js": {
+      "sha256": "15ac1ab7cdc4f77ad8a97c782f5766f2ac83188209e84ae85413bb11e3bf3ae5",
+      "size": 9056,
+      "mtimeMs": 1797276142479
+    },
+    "scripts/security/dep-scanner.js": {
+      "sha256": "2e4ccae13afc02ba6e032f0e50fb85f3de0128c0e3e1c218c26752e11c6ad7c7",
+      "size": 14078,
+      "mtimeMs": 1797276142671
     },
     "scripts/security/fim-watcher.js": {
       "sha256": "fe94e63eca5d0e9188e3fd88eac09b94d15ab34c9003805fbba2a010250a48c9",
@@ -68,6 +78,11 @@
       "sha256": "2c2ee45c30d8c821e824c84e022fe94b1fe0f372682047bdd9e914cb832884a1",
       "size": 14211,
       "mtimeMs": 1797275355869
+    },
+    "scripts/security/test-stage5.js": {
+      "sha256": "35f34ffee4f4d411edbb31474158507ed0e85bde03326f293f970d1176b69e63",
+      "size": 12710,
+      "mtimeMs": 1797276142814
     },
     "web-app/src/app.js": {
       "sha256": "c607e54a6b31158c6ba71009b9374476f4cfea820feef3048e1ede0fc56583f5",
