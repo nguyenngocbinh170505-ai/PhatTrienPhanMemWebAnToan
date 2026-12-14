@@ -148,7 +148,7 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
-  margin: -22px 0 24px;
+  margin: 0 0 18px;
 }
 
 .catalog-adv-bar-btns {
@@ -163,7 +163,7 @@
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 14px;
   padding: 18px 20px;
-  margin: -10px 0 28px;
+  margin: 0 0 20px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -171,6 +171,17 @@
 
 .catalog-adv-panel.hidden {
   display: none;
+}
+
+.catalog-adv-panel .filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.catalog-adv-panel select {
+  width: 100%;
+  height: 44px;
 }
 
 /* ---------------- 2-Way Seller–Buyer Chat Thread ---------------- */
