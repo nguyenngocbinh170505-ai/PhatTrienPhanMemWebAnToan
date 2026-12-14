@@ -1,28 +1,45 @@
 /* ==========================================================================
-   Uiverse.io-Inspired Lively Pure-CSS Components for BĐS An Toàn
-   - Primary (.btn-accent): Icon-Orb Expanding Wave Pill CTA
-   - Action (.btn-primary): 3D Sculpted Push-Button with Sheen Sweep & Live Beacon
-   - Secondary (.btn-outline): Rising Curtain Invert Pill with Icon Orb
-   - Danger (.btn-danger / .btn-danger-soft): Crimson Flood Pill with Beacon Dot
-   - Icon Controls: Ringing Bell, Morphing Hamburger-to-X, Mechanical Toggle,
-     Custom Checkmark Checkbox, Focus-Underline Search, Architectural Loader
-   Zero external deps · GPU-composited · Reduced-motion safe.
+   BĐS An Toàn — Refined Keycap 3D Button & Tactile Control System
+   - Geometry: Crisp tactile keycaps (6–8px radius), 1px top specular bevel,
+     3–4px solid darker same-tone 3D skirt that compresses flush on :active
+   - Layout: Clean 2-part keycap (Label + recessed 26px square 4px-radius
+     Keycap Badge .btn-orb on right)
+   - Hierarchy: Oxblood Seal (#821318) | Obsidian (#141413) | Ceramic (#FFFFFF)
+     | Legal Pine (#1C4B36) | Alert Crimson (#941B20)
+   - Scope: All .btn, .icon-btn, .modal-close, .ui-switch-btn (SylvaHero
+     WebGL2 liquid-metal CTA & dock remain untouched)
+   - Accessibility: Flat disabled (no skirt), locked .is-loading, clear
+     :focus-visible outline, prefers-reduced-motion safe.
    ========================================================================== */
 
-/* Shared Lively Pill Geometry for All Buttons */
+/* 1. SHARED REFINED KEYCAP 3D GEOMETRY */
 .btn {
-  border-radius: 9999px;
-  overflow: hidden;
-  isolation: isolate;
-  padding: 0 22px;
+  --key-skirt: #000000;
+  --key-shadow: rgba(20, 20, 19, 0.22);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 20px;
   gap: 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  overflow: visible;
+  isolation: isolate;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
   transition:
-    transform 180ms var(--ease-out),
-    background-color 220ms var(--ease-out),
-    border-color 220ms var(--ease-out),
-    color 220ms var(--ease-out),
-    box-shadow 220ms var(--ease-out);
+    transform 130ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 130ms var(--ease-out);
 }
 
 .btn > * {
@@ -30,362 +47,408 @@
   z-index: 2;
 }
 
-.btn-lg {
-  height: 52px;
-  padding: 0 10px 0 26px;
-  font-size: 0.96875rem;
-  gap: 14px;
+.btn:has(.btn-orb) {
+  padding: 0 9px 0 18px;
+  gap: 12px;
 }
 
-.btn-lg:not(:has(.btn-orb)) {
-  padding: 0 28px;
-}
-
+/* 3 Standard Density Tiers: 36px / 44px / 50px */
 .btn-sm {
-  height: 38px;
-  padding: 0 16px;
-  font-size: 0.85rem;
+  height: 36px;
+  padding: 0 14px;
+  font-size: 0.84375rem;
+  border-radius: 6px;
   gap: 8px;
 }
 
-/* Signature Uiverse Circular Icon Orb inside Buttons */
+.btn-sm:has(.btn-orb) {
+  padding: 0 6px 0 14px;
+  gap: 9px;
+}
+
+.btn-lg {
+  height: 50px;
+  padding: 0 24px;
+  font-size: 0.96875rem;
+  border-radius: 8px;
+  gap: 12px;
+}
+
+.btn-lg:has(.btn-orb) {
+  padding: 0 10px 0 22px;
+  gap: 14px;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* 2. RECESSED SQUARE KEYCAP BADGE (.btn-orb -> 26px x 26px, 4px radius) */
 .btn-orb {
   position: relative;
   z-index: 2;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   overflow: hidden;
   transition:
-    transform 280ms var(--ease-out),
-    background-color 220ms var(--ease-out),
-    color 220ms var(--ease-out);
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .btn-orb svg {
-  width: 15px;
-  height: 15px;
-  transition: transform 280ms var(--ease-out);
+  width: 14px;
+  height: 14px;
+  transition: transform 180ms var(--ease-out);
 }
 
-.btn-sm .btn-orb,
-.nav-post-cta .btn-orb,
-.btn-search-main .btn-orb {
+.btn-sm .btn-orb {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.btn-sm .btn-orb svg {
+  width: 13px;
+  height: 13px;
+}
+
+.btn-lg .btn-orb {
   width: 28px;
   height: 28px;
+  border-radius: 5px;
 }
 
-.nav-post-cta,
+.nav-post-cta {
+  height: 41px;
+  padding: 0 8px 0 16px;
+  margin-bottom: 3px;
+}
+
 .btn-search-main {
-  padding: 0 8px 0 18px;
+  height: 43px;
+  padding: 0 9px 0 18px;
+  margin-bottom: 3px;
 }
 
-/* 1. PRIMARY CTA (.btn-accent): Uiverse Icon-Orb Expanding Ink Wave Pill */
+/* 3. COLOR HIERARCHY — BĐS AN TOÀN ARCHITECTURAL PALETTE */
+
+/* 3a. Primary CTA (.btn-accent): Oxblood Sổ đỏ #821318 | Skirt #4F0A0D */
 .btn-accent {
-  background: var(--accent);
+  --key-skirt: #4F0A0D;
+  background: #821318;
   color: #FFFFFF;
-  border: 1.5px solid #5E0C10;
+  border-color: #630D11;
   box-shadow:
-    inset 0 -3px 0 rgba(0, 0, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 8px 20px -6px rgba(130, 19, 24, 0.45);
+    0 3px 0 var(--key-skirt),
+    0 6px 12px -6px rgba(20, 20, 19, 0.34);
 }
 
 .btn-accent .btn-orb {
-  background: #FFFFFF;
-  color: var(--accent);
-}
-
-/* Expanding circular wave erupting from right icon orb */
-.btn-accent::before {
-  content: '';
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--primary);
-  transform: translateY(-50%) scale(0.2);
-  opacity: 0;
-  z-index: 0;
-  pointer-events: none;
-  transition: transform 420ms var(--ease-out), opacity 180ms ease;
-}
-
-/* Subtle diagonal sheen glide */
-.btn-accent::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.24) 50%, transparent 70%);
-  transform: translateX(-130%);
-  z-index: 1;
-  pointer-events: none;
-  transition: transform 520ms var(--ease-out);
+  background: rgba(24, 4, 5, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  color: #FFFFFF;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .btn-accent:hover:not(:disabled) {
-    transform: translateY(-2px);
-    border-color: var(--primary);
+  .btn-accent:hover:not(:disabled):not(.is-loading) {
+    background: #94171D;
+    border-color: #6E0E13;
+    transform: translateY(-1px);
     box-shadow:
-      inset 0 -3px 0 rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.18),
-      0 14px 28px -8px rgba(20, 20, 19, 0.48);
+      inset 0 1px 0 rgba(255, 255, 255, 0.28),
+      0 4px 0 var(--key-skirt),
+      0 10px 18px -8px rgba(20, 20, 19, 0.42);
   }
-  .btn-accent:hover:not(:disabled)::before {
-    opacity: 1;
-    transform: translateY(-50%) scale(16);
+  .btn-accent:hover:not(:disabled):not(.is-loading) .btn-orb {
+    background: rgba(24, 4, 5, 0.38);
+    border-color: rgba(255, 255, 255, 0.24);
   }
-  .btn-accent:hover:not(:disabled)::after {
-    transform: translateX(130%);
-  }
-  .btn-accent:hover:not(:disabled) .btn-orb {
-    background: var(--accent);
-    color: #FFFFFF;
-    transform: scale(1.08) rotate(-45deg);
-  }
-  .btn-accent:hover:not(:disabled) .btn-orb svg {
-    transform: translateX(1px);
+  .btn-accent:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
   }
 }
 
-.btn-accent:active:not(:disabled) {
-  transform: translateY(2px) scale(0.97);
-  box-shadow:
-    inset 0 2px 4px rgba(0, 0, 0, 0.35),
-    0 2px 6px -2px rgba(20, 20, 19, 0.35);
-}
-
-/* 2. ACTION BUTTON (.btn-primary): Uiverse 3D Sculpted Push-Button + Live Beacon + Sweep */
+/* 3b. Action Key (.btn-primary): Obsidian #141413 | Skirt #000000 */
 .btn-primary {
-  background: var(--primary);
+  --key-skirt: #000000;
+  background: #141413;
   color: #FFFFFF;
-  border: 1.5px solid #000000;
+  border-color: #090908;
   box-shadow:
-    inset 0 -3px 0 rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 8px 18px -6px rgba(20, 20, 19, 0.42);
+    0 3px 0 var(--key-skirt),
+    0 6px 12px -6px rgba(20, 20, 19, 0.32);
 }
 
 .btn-primary .btn-orb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
   color: #FFFFFF;
 }
 
-.btn-primary::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--accent);
-  transform: translateX(-101%);
-  z-index: 0;
-  pointer-events: none;
-  transition: transform 300ms var(--ease-out);
-}
-
-/* Static architectural oxblood seal dot on Navbar CTA (scales only on hover) */
-.btn-seal-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #F0484E;
-  flex-shrink: 0;
-  transition: transform 200ms var(--ease-out), background-color 180ms ease;
-}
-
 @media (hover: hover) and (pointer: fine) {
-  .btn-primary:hover:not(:disabled) {
-    transform: translateY(-2px);
-    border-color: #5E0C10;
+  .btn-primary:hover:not(:disabled):not(.is-loading) {
+    background: #232321;
+    border-color: #141413;
+    transform: translateY(-1px);
     box-shadow:
-      inset 0 -3px 0 rgba(0, 0, 0, 0.32),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22),
-      0 14px 26px -8px rgba(130, 19, 24, 0.5);
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 4px 0 var(--key-skirt),
+      0 10px 18px -8px rgba(20, 20, 19, 0.4);
   }
-  .btn-primary:hover:not(:disabled)::before {
-    transform: translateX(0);
+  .btn-primary:hover:not(:disabled):not(.is-loading) .btn-orb {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.22);
   }
-  .btn-primary:hover:not(:disabled) .btn-orb {
-    background: #FFFFFF;
-    color: var(--accent);
-    transform: scale(1.08) rotate(-45deg);
-  }
-  .btn-primary:hover:not(:disabled) .btn-seal-dot {
-    background: #FFFFFF;
+  .btn-primary:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
   }
 }
 
-.btn-primary:active:not(:disabled) {
-  transform: translateY(2px) scale(0.97);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45);
-}
-
-/* 3. SECONDARY BUTTON (.btn-outline): Uiverse Rising Curtain Invert Pill */
+/* 3c. Secondary Key (.btn-outline): Ceramic White #FFFFFF | Skirt #B8B8B3 */
 .btn-outline {
+  --key-skirt: #B8B8B3;
   background: #FFFFFF;
-  color: var(--primary);
-  border: 1.5px solid var(--primary);
+  color: #141413;
+  border-color: #C7C7C2;
   box-shadow:
-    inset 0 -2px 0 rgba(20, 20, 19, 0.1),
-    0 6px 14px -6px rgba(20, 20, 19, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 3px 0 var(--key-skirt),
+    0 5px 10px -6px rgba(20, 20, 19, 0.16);
 }
 
 .btn-outline .btn-orb {
-  background: var(--bg-canvas);
-  color: var(--primary);
-}
-
-.btn-outline::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--primary);
-  transform: translateY(102%);
-  z-index: 0;
-  pointer-events: none;
-  transition: transform 280ms var(--ease-out);
+  background: #F0F0EE;
+  border: 1px solid #DCDCD7;
+  box-shadow: inset 0 1px 2px rgba(20, 20, 19, 0.08);
+  color: #141413;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .btn-outline:hover:not(:disabled) {
-    color: #FFFFFF;
-    border-color: var(--primary);
-    transform: translateY(-2px);
+  .btn-outline:hover:not(:disabled):not(.is-loading) {
+    background: #FAFAF8;
+    color: #141413;
+    border-color: #A8A8A2;
+    transform: translateY(-1px);
     box-shadow:
-      inset 0 -3px 0 rgba(0, 0, 0, 0.35),
-      0 14px 24px -10px rgba(20, 20, 19, 0.38);
+      inset 0 1px 0 #FFFFFF,
+      0 4px 0 #A8A8A2,
+      0 9px 16px -8px rgba(20, 20, 19, 0.22);
   }
-  .btn-outline:hover:not(:disabled)::before {
-    transform: translateY(0);
+  .btn-outline:hover:not(:disabled):not(.is-loading) .btn-orb {
+    background: #E7E7E4;
+    border-color: #C8C8C2;
+    color: var(--accent);
   }
-  .btn-outline:hover:not(:disabled) .btn-orb {
-    background: var(--accent);
-    color: #FFFFFF;
-    transform: scale(1.08) rotate(-45deg);
+  .btn-outline:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
   }
 }
 
-.btn-outline:active:not(:disabled) {
-  transform: translateY(2px) scale(0.97);
-  box-shadow: inset 0 2px 4px rgba(20, 20, 19, 0.2);
-}
-
-/* 4. EMERALD & DANGER BUTTONS: Lively Curtain Flood Pills */
+/* 3d. Verified / Approve Key (.btn-emerald): Legal Pine #1C4B36 | Skirt #0F2D20 */
 .btn-emerald {
-  background: var(--emerald);
+  --key-skirt: #0F2D20;
+  background: #1C4B36;
   color: #FFFFFF;
-  border: 1.5px solid #143827;
+  border-color: #143827;
   box-shadow:
-    inset 0 -3px 0 rgba(0, 0, 0, 0.24),
-    0 8px 18px -6px rgba(28, 75, 54, 0.4);
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 0 var(--key-skirt),
+    0 6px 12px -6px rgba(20, 20, 19, 0.28);
 }
 
-.btn-emerald::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--emerald-text);
-  transform: translateY(102%);
-  z-index: 0;
-  pointer-events: none;
-  transition: transform 260ms var(--ease-out);
+.btn-emerald .btn-orb {
+  background: rgba(8, 24, 16, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  color: #FFFFFF;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .btn-emerald:hover:not(:disabled):not(.is-loading) {
+    background: #235B42;
+    border-color: #18422F;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 4px 0 var(--key-skirt),
+      0 10px 18px -8px rgba(20, 20, 19, 0.34);
+  }
+  .btn-emerald:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+/* 3e. Danger & Soft Danger Keys */
 .btn-danger {
-  background: var(--danger);
+  --key-skirt: #540C10;
+  background: #941B20;
   color: #FFFFFF;
-  border: 1.5px solid #630F13;
+  border-color: #701216;
   box-shadow:
-    inset 0 -3px 0 rgba(0, 0, 0, 0.25),
-    0 8px 18px -6px rgba(148, 27, 32, 0.42);
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 0 var(--key-skirt),
+    0 6px 12px -6px rgba(20, 20, 19, 0.32);
 }
 
-.btn-danger::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: #6E1115;
-  transform: translateY(102%);
-  z-index: 0;
-  pointer-events: none;
-  transition: transform 260ms var(--ease-out);
+.btn-danger .btn-orb {
+  background: rgba(30, 4, 6, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  color: #FFFFFF;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled):not(.is-loading) {
+    background: #A62026;
+    border-color: #7D1419;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 4px 0 var(--key-skirt),
+      0 10px 18px -8px rgba(20, 20, 19, 0.38);
+  }
+  .btn-danger:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
 }
 
 .btn-danger-soft {
-  background: var(--danger-bg);
-  color: var(--danger);
-  border: 1.5px solid var(--danger-border);
-  box-shadow: 0 4px 10px -4px rgba(148, 27, 32, 0.16);
-}
-
-.btn-danger-soft::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--danger);
-  transform: translateY(102%);
-  z-index: 0;
-  pointer-events: none;
-  transition: transform 260ms var(--ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn-emerald:hover:not(:disabled),
-  .btn-danger:hover:not(:disabled),
-  .btn-danger-soft:hover:not(:disabled) {
-    transform: translateY(-2px);
-  }
-  .btn-emerald:hover:not(:disabled)::before,
-  .btn-danger:hover:not(:disabled)::before,
-  .btn-danger-soft:hover:not(:disabled)::before {
-    transform: translateY(0);
-  }
-  .btn-danger-soft:hover:not(:disabled) {
-    color: #FFFFFF;
-    border-color: var(--danger);
-  }
-}
-
-/* 5. Lively Circular Icon Buttons (Bell & Mobile Menu) */
-.icon-btn {
-  border-radius: 9999px;
-  border: 1.5px solid var(--border-strong);
+  --key-skirt: #D69B9E;
+  background: #FBECEB;
+  color: #941B20;
+  border-color: #E3B5B7;
   box-shadow:
-    inset 0 -2px 0 rgba(20, 20, 19, 0.08),
-    0 4px 10px -4px rgba(20, 20, 19, 0.14);
-  transition:
-    transform 180ms var(--ease-out),
-    background-color 180ms ease,
-    border-color 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease;
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 3px 0 var(--key-skirt),
+    0 4px 10px -6px rgba(20, 20, 19, 0.14);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .icon-btn:hover {
-    background: var(--primary);
-    color: #FFFFFF;
-    border-color: var(--primary);
-    transform: translateY(-2px);
-    box-shadow: 0 10px 18px -6px rgba(20, 20, 19, 0.35);
+  .btn-danger-soft:hover:not(:disabled):not(.is-loading) {
+    background: #F6DCDA;
+    color: #7A1418;
+    border-color: #D49497;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 4px 0 #C47F83,
+      0 8px 14px -8px rgba(20, 20, 19, 0.2);
   }
 }
 
-.icon-btn:active {
-  transform: translateY(1px) scale(0.94);
+/* 4. FLUSH MECHANICAL PRESS ON :ACTIVE (compresses 3px flush to surface) */
+.btn:active:not(:disabled):not(.is-loading) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.24),
+    0 0 0 var(--key-skirt);
+  transition-duration: 75ms;
+}
+
+.btn-outline:active:not(:disabled):not(.is-loading),
+.btn-danger-soft:active:not(:disabled):not(.is-loading) {
+  box-shadow:
+    inset 0 2px 3px rgba(20, 20, 19, 0.12),
+    0 0 0 var(--key-skirt);
+}
+
+/* 5. FLAT DISABLED & LOCKED LOADING STATES */
+.btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn.is-loading {
+  cursor: wait;
+  pointer-events: none;
+  transform: none;
+}
+
+.btn.is-loading::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: uiSpin 650ms linear infinite;
+  margin-left: 2px;
+  flex-shrink: 0;
+}
+
+/* 6. TACTILE KEYCAP ICON CONTROLS (.icon-btn & .modal-close) */
+.icon-btn {
+  height: 37px;
+  margin-bottom: 3px;
+}
+
+.icon-btn,
+.modal-close {
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: #141413;
+  border: 1px solid #C7C7C2;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 3px 0 #B8B8B3,
+    0 4px 10px -6px rgba(20, 20, 19, 0.16);
+  transition:
+    transform 130ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 130ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover:not(:disabled),
+  .modal-close:hover:not(:disabled) {
+    background: #FAFAF8;
+    color: var(--accent);
+    border-color: #A8A8A2;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 #FFFFFF,
+      0 4px 0 #A8A8A2,
+      0 8px 14px -8px rgba(20, 20, 19, 0.22);
+  }
+}
+
+.icon-btn:active:not(:disabled),
+.modal-close:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 3px rgba(20, 20, 19, 0.12),
+    0 0 0 #B8B8B3;
+  transition-duration: 75ms;
+}
+
+.icon-btn:disabled,
+.modal-close:disabled {
+  opacity: 0.55;
+  transform: none;
+  box-shadow: none;
 }
 
 @keyframes uiBellRing {
   0% { transform: rotate(0deg); }
-  20% { transform: rotate(16deg); }
-  45% { transform: rotate(-13deg); }
-  70% { transform: rotate(8deg); }
+  20% { transform: rotate(15deg); }
+  45% { transform: rotate(-12deg); }
+  70% { transform: rotate(7deg); }
   100% { transform: rotate(0deg); }
 }
 
@@ -395,15 +458,15 @@
 
 @media (hover: hover) and (pointer: fine) {
   #btnOpenSavedSearches:hover svg {
-    animation: uiBellRing 440ms var(--ease-out) 1;
+    animation: uiBellRing 420ms var(--ease-out) 1;
   }
 }
 
-/* 6. Morphing Hamburger-to-X Mobile Toggle (.ui-burger) */
+/* 7. MORPHING HAMBURGER-TO-X MOBILE TOGGLE (.ui-burger) */
 .ui-burger {
   position: relative;
-  width: 18px;
-  height: 14px;
+  width: 17px;
+  height: 13px;
   display: inline-flex;
   flex-direction: column;
   justify-content: space-between;
@@ -416,11 +479,11 @@
   background: currentColor;
   border-radius: 2px;
   transform-origin: center;
-  transition: transform 220ms var(--ease-out), opacity 140ms ease;
+  transition: transform 200ms var(--ease-out), opacity 140ms ease;
 }
 
 .nav-mobile-toggle[aria-expanded="true"] .ui-burger-bar:nth-child(1) {
-  transform: translateY(6px) rotate(45deg);
+  transform: translateY(5.5px) rotate(45deg);
 }
 
 .nav-mobile-toggle[aria-expanded="true"] .ui-burger-bar:nth-child(2) {
@@ -429,21 +492,20 @@
 }
 
 .nav-mobile-toggle[aria-expanded="true"] .ui-burger-bar:nth-child(3) {
-  transform: translateY(-6px) rotate(-45deg);
+  transform: translateY(-5.5px) rotate(-45deg);
 }
 
-/* 7. Uiverse Focus-Underline Pill Search Bar */
+/* 8. ARCHITECTURAL SEARCH & CHECKBOX HARMONIZED TO 6-7px RADIUS */
 .nav-search input {
-  border-radius: 9999px;
-  border-width: 1.5px;
-  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), background-color 180ms ease;
+  border-radius: 7px;
+  border-width: 1px;
+  transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background-color 160ms ease;
 }
 
 .nav-search:focus-within .nav-search-ico {
   color: var(--accent);
 }
 
-/* 8. Uiverse Custom Drawn-Checkmark Checkbox */
 .auth-check-row input[type="checkbox"] {
   -webkit-appearance: none;
   appearance: none;
@@ -454,7 +516,7 @@
   border: 1.5px solid var(--border-strong);
   border-radius: 5px;
   background: var(--surface);
-  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out), transform 160ms var(--ease-out), box-shadow 180ms ease;
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 140ms var(--ease-out);
 }
 
 .auth-check-row input[type="checkbox"]::after {
@@ -468,13 +530,12 @@
   border-bottom: 2px solid #FFFFFF;
   opacity: 0;
   transform: rotate(45deg) scale(0.5);
-  transition: opacity 140ms var(--ease-out), transform 200ms var(--ease-out);
+  transition: opacity 140ms var(--ease-out), transform 180ms var(--ease-out);
 }
 
 .auth-check-row input[type="checkbox"]:checked {
   background: var(--accent);
-  border-color: var(--accent);
-  box-shadow: 0 4px 10px -3px rgba(130, 19, 24, 0.45);
+  border-color: #630D11;
 }
 
 .auth-check-row input[type="checkbox"]:checked::after {
@@ -483,47 +544,61 @@
 }
 
 .auth-check-row input[type="checkbox"]:active {
-  transform: scale(0.9);
+  transform: scale(0.92);
 }
 
-/* 9. Uiverse Mechanical Pill Toggle Switch (.ui-switch-btn) on 3D Shader Band */
+/* 9. KEYCAP 3D MECHANICAL SWITCH (.ui-switch-btn) ON 3D SHADER BAND */
 .ui-switch-btn {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  border-radius: 9999px;
+  background: #242422;
+  border: 1px solid #3C3C38;
+  border-radius: 7px;
   padding: 7px 14px 7px 9px;
   color: #FFFFFF;
   font-family: var(--font-body);
   font-size: 0.8125rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms var(--ease-out);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 0 #0A0A09;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 130ms var(--ease-out),
+    box-shadow 130ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .ui-switch-btn:hover {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.42);
+    background: #2E2E2B;
+    border-color: #52524C;
     transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 4px 0 #0A0A09;
   }
 }
 
 .ui-switch-btn:active {
-  transform: scale(0.96);
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.35),
+    0 0 0 #0A0A09;
+  transition-duration: 75ms;
 }
 
 .ui-switch-track {
   position: relative;
-  width: 36px;
-  height: 20px;
-  border-radius: 9999px;
+  width: 34px;
+  height: 19px;
+  border-radius: 5px;
   background: var(--accent);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
-  transition: background-color 200ms var(--ease-out);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: background-color 180ms var(--ease-out);
   flex-shrink: 0;
 }
 
@@ -531,13 +606,13 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
   background: #FFFFFF;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
-  transform: translateX(16px);
-  transition: transform 220ms var(--ease-out);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transform: translateX(15px);
+  transition: transform 200ms var(--ease-out);
 }
 
 .ui-switch-btn[aria-pressed="true"] .ui-switch-track {
@@ -548,20 +623,22 @@
   transform: translateX(0);
 }
 
-/* 10. Pill Segmented Switch & Architectural Loading Ring */
+/* 10. HARMONIZED SEGMENTED TABS (6-8px KEYCAP RADIUS) & LOADER */
 .auth-mode-tabs,
 .seg-tabs {
-  border-radius: 9999px;
-  padding: 5px;
+  border-radius: 8px;
+  padding: 4px;
 }
 
 .seg-tab {
-  border-radius: 9999px;
-  transition: background-color 180ms var(--ease-out), color 180ms ease, box-shadow 180ms ease, transform 160ms var(--ease-out);
+  border-radius: 6px;
+  transition: background-color 160ms var(--ease-out), color 160ms ease, box-shadow 160ms ease, transform 130ms var(--ease-out);
 }
 
 .seg-tab.active {
-  box-shadow: 0 3px 8px -2px rgba(20, 20, 19, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 0 #CFCFCC;
 }
 
 .ui-loading-row {
@@ -586,24 +663,22 @@
   flex-shrink: 0;
 }
 
-/* Reduced Motion Accessibility */
+/* 11. REDUCED MOTION ACCESSIBILITY */
 @media (prefers-reduced-motion: reduce) {
-  .btn-accent::before,
-  .btn-accent::after,
-  .btn-primary::before,
-  .btn-outline::before,
-  .btn-emerald::before,
-  .btn-danger::before,
-  .btn-danger-soft::before,
+  .btn,
   .btn-orb,
   .btn-orb svg,
-  .ui-burger-bar,
-  .ui-switch-thumb {
-    transition: opacity 150ms ease;
+  .icon-btn,
+  .modal-close,
+  .ui-switch-btn,
+  .ui-switch-thumb,
+  .ui-burger-bar {
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
     transform: none !important;
   }
   #btnOpenSavedSearches:hover svg,
-  .ui-loader {
+  .ui-loader,
+  .btn.is-loading::after {
     animation: none;
   }
 }

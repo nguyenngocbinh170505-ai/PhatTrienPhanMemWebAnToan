@@ -313,7 +313,7 @@ window.AppController = (function () {
           if (pill) pill.textContent = 'Đã hết thời gian tạm khóa. Bạn có thể đăng nhập lại.';
           if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<span>Đăng nhập vào tài khoản</span><svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"></path><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"></path></svg>';
+            btn.innerHTML = '<span>Đăng nhập vào tài khoản</span>' + ARROW_SVG;
           }
         } else {
           if (pill) pill.textContent = `Mở khóa sau ${formatMmSs(left)}`;
