@@ -103,30 +103,34 @@ window.CustomerModule = (function () {
       return;
     }
 
-    // Balance editorial 2-col lead cards so desktop 3-col grid always closes cleanly with zero orphan rows
+    // Balance full-width Editorial Spreads so the 2-column gallery grid closes cleanly with zero orphan rows
     const leadIndices = new Set();
     if (allowLeadCard && items.length >= 4) {
-      if (items.length === 15) {
+      if (items.length >= 11 && items.length % 2 === 1) {
         leadIndices.add(0);
-        leadIndices.add(12);
-        leadIndices.add(13);
-      } else if (items.length % 3 === 2) {
+        leadIndices.add(Math.floor(items.length / 2));
+        leadIndices.add(items.length - 1);
+      } else if (items.length % 2 === 1) {
         leadIndices.add(0);
-      } else if (items.length % 3 === 1 && items.length >= 7) {
+      } else if (items.length >= 8) {
         leadIndices.add(0);
-        leadIndices.add(items.length - 2);
+        leadIndices.add(Math.floor(items.length / 2));
       }
     }
+
+    // Organic tapering reveal delays (first 4 cards gently phased, rest arrive immediately on scroll)
+    const ORGANIC_DELAYS = [0, 85, 145, 190];
 
     grid.innerHTML = items.map((p, index) => {
       const cover = (p.images && p.images[0]) || '/images/properties/apt-scandinavian.jpg';
       const isLead = leadIndices.has(index);
       const bedText = p.bedrooms > 0 ? ` · ${p.bedrooms} PN` : '';
       const legalLabel = p.legal_status || 'Đã đối chiếu sổ đỏ';
+      const delayMs = isLead ? 0 : (ORGANIC_DELAYS[index % 2] || 0);
 
       if (isLead) {
         return `
-          <article class="prop-card prop-card--lead" data-action="open-detail" data-id="${p.id}">
+          <article class="prop-card prop-card--lead" data-action="open-detail" data-id="${p.id}" data-lux="curtain" style="--lux-delay:${delayMs}ms">
             <div class="prop-media">
               <img src="${esc(cover)}" alt="${esc(p.title)}" />
             </div>
@@ -136,9 +140,9 @@ window.CustomerModule = (function () {
                   <span class="prop-legal-dot">${esc(legalLabel)}</span>
                   <span class="prop-code">#${esc(p.code)}</span>
                 </div>
-                <h3 class="prop-title" style="margin-top:10px">${esc(p.title)}</h3>
-                <div class="prop-loc" style="margin-top:6px">${esc(p.district)}, ${esc(p.province)} · ${esc(p.property_type)}</div>
-                <p class="prop-lead-excerpt" style="margin-top:14px">${esc(p.description || '')}</p>
+                <h3 class="prop-title" style="margin-top:12px">${esc(p.title)}</h3>
+                <div class="prop-loc" style="margin-top:8px">${esc(p.district)}, ${esc(p.province)} · ${esc(p.property_type)}</div>
+                <p class="prop-lead-excerpt" style="margin-top:18px">${esc(p.description || '')}</p>
               </div>
               <div class="prop-foot">
                 <div>
@@ -156,7 +160,7 @@ window.CustomerModule = (function () {
       }
 
       return `
-        <article class="prop-card" data-action="open-detail" data-id="${p.id}">
+        <article class="prop-card" data-action="open-detail" data-id="${p.id}" data-lux="curtain" style="--lux-delay:${delayMs}ms">
           <div class="prop-media">
             <img src="${esc(cover)}" alt="${esc(p.title)}" loading="lazy" />
           </div>
@@ -175,6 +179,10 @@ window.CustomerModule = (function () {
         </article>
       `;
     }).join('');
+
+    if (window.LuxuryMotion && typeof window.LuxuryMotion.observe === 'function') {
+      window.LuxuryMotion.observe(grid);
+    }
   }
 
   // Full-Page Stitch Property Detail & Appointment View (#view-detail)

@@ -30,10 +30,10 @@
   --ink-faint: rgba(244, 244, 240, 0.56);
   --rule: rgba(255, 255, 255, 0.065);
   --card: #ffffff;
-  --card-ink: #141413;
-  --card-label: #5a5a57;
-  --bds-oxblood: #821318;
-  --bds-oxblood-hover: #640d11;
+  --card-ink: #111110;
+  --card-label: #5e5e58;
+  --bds-accent: #1a3c2e;
+  --bds-accent-hover: #122c21;
 }
 
 html, body {
@@ -81,14 +81,14 @@ html, body {
 }
 
 .dock-mark {
-  background: var(--bds-oxblood);
-  border-color: var(--bds-oxblood);
+  background: var(--bds-accent);
+  border-color: var(--bds-accent);
   color: #ffffff;
 }
 
 .dock-mark[data-near="true"] {
-  background: var(--bds-oxblood-hover);
-  border-color: var(--bds-oxblood-hover);
+  background: var(--bds-accent-hover);
+  border-color: var(--bds-accent-hover);
   color: #ffffff;
 }
 
@@ -109,13 +109,13 @@ html, body {
 
 .dock-item--enter {
   color: #ffffff;
-  background: rgba(130, 19, 24, 0.32);
-  border-color: rgba(218, 183, 185, 0.28);
+  background: rgba(26, 60, 46, 0.44);
+  border-color: rgba(179, 201, 191, 0.34);
 }
 
 .dock-item--enter[data-near="true"] {
-  background: var(--bds-oxblood);
-  border-color: var(--bds-oxblood);
+  background: var(--bds-accent);
+  border-color: var(--bds-accent);
   color: #ffffff;
 }
 
@@ -187,7 +187,7 @@ html, body {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: calc(0.9 * var(--u));
-  color: var(--bds-oxblood);
+  color: var(--bds-accent);
 }
 
 .card h2 {
@@ -202,8 +202,16 @@ html, body {
 .card .knob,
 .knob--about {
   background: #ffffff;
-  border: 1px solid rgba(20, 20, 19, 0.16);
-  color: #141413;
+  border: 1px solid rgba(17, 17, 16, 0.16);
+  color: #111110;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.card .knob:hover,
+.knob--about:hover {
+  background: var(--bds-accent);
+  border-color: var(--bds-accent);
+  color: #ffffff;
 }
 
 .scroll {

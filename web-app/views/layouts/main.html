@@ -5,15 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="page-type" content="service" />
   <meta name="site-kind" content="other" />
-  <meta name="theme-color" content="#E9E9E8" />
+  <meta name="theme-color" content="#F1F1EE" />
   <title>BĐS An Toàn: Nhà đất có sổ đỏ gốc, xem trực tiếp với chính chủ</title>
   <link rel="icon" type="image/svg+xml" href="/images/htb-land-logo.svg" />
   <meta name="description" content="Danh mục căn hộ, nhà phố và biệt thự đã đối chiếu sổ đỏ gốc và định danh người đăng tại Hà Nội, TP. Hồ Chí Minh, Đà Nẵng cùng 63 tỉnh thành." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/styles.css?v=25" />
-  <link rel="stylesheet" href="/css/uiverse-elements.css?v=25" />
+  <link rel="stylesheet" href="/css/styles.css?v=26" />
+  <link rel="stylesheet" href="/css/uiverse-elements.css?v=26" />
 </head>
 <body>
   <a class="skip-link" href="#mainAppContainer">Chuyển tới nội dung chính</a>
@@ -108,26 +108,41 @@
   <main class="main-container" id="mainAppContainer">
     <!-- VIEW 1: ARCHITECTURAL EDITORIAL MARKETPLACE -->
     <section class="view active" id="view-explore">
-      <!-- First Screen: ThreeUI <SylvaHero /> (Living Green — exact authored source) -->
-      <div
-        class="threeui-background landing-page-frame sylva-hero-frame"
-        id="sylvaHeroMount"
-        data-threeui-component="SylvaHero"
-        data-variant="living-green"
-        data-state="loading"
-      >
-        <iframe
-          id="sylvaHeroFrame"
-          class="landing-page-frame__iframe"
-          title="BĐS An Toàn — Nhà đất sổ đỏ gốc, xem trực tiếp chính chủ"
-          src="/landing-pages/inner-green-3d.html"
-          sandbox="allow-downloads allow-forms allow-modals allow-popups allow-same-origin allow-scripts"
-          loading="eager"
-        ></iframe>
+      <!-- First Screen: Architectural Pavilion <SylvaHero /> (Living Green — exact authored source) -->
+      <div class="pavilion-hero-wrap">
+        <div
+          class="threeui-background landing-page-frame sylva-hero-frame"
+          id="sylvaHeroMount"
+          data-threeui-component="SylvaHero"
+          data-variant="living-green"
+          data-state="loading"
+        >
+          <iframe
+            id="sylvaHeroFrame"
+            class="landing-page-frame__iframe"
+            title="BĐS An Toàn — Nhà đất sổ đỏ gốc, xem trực tiếp chính chủ"
+            src="/landing-pages/inner-green-3d.html"
+            sandbox="allow-downloads allow-forms allow-modals allow-popups allow-same-origin allow-scripts"
+            loading="eager"
+          ></iframe>
+        </div>
+
+        <div class="edition-strip" data-lux="rise">
+          <div class="edition-strip-meta">
+            <span class="edition-strip-accent">Bộ sưu tập tuyển chọn 2026</span>
+            <span class="edition-strip-sep" aria-hidden="true">/</span>
+            <span>Đối chiếu sổ đỏ gốc 100%</span>
+          </div>
+          <div class="edition-strip-meta">
+            <span>63 tỉnh thành</span>
+            <span class="edition-strip-sep" aria-hidden="true">·</span>
+            <span>Đặt lịch xem trực tiếp với chính chủ</span>
+          </div>
+        </div>
       </div>
 
-      <!-- Integrated Architectural Search & Filter Strip -->
-      <div class="filter-strip" id="catalogAnchor">
+      <!-- Integrated Quiet Luxury Search & Filter Strip -->
+      <div class="filter-strip" id="catalogAnchor" data-lux="rule">
         <div class="filter-field">
           <label for="filterPropType">Loại hình</label>
           <select id="filterPropType">
@@ -182,8 +197,8 @@
 
       <!-- Curated Listings Section -->
       <div class="catalog-section">
-        <div class="section-header-clean">
-          <div>
+        <div class="section-header-clean" data-lux="rule">
+          <div data-lux="rise">
             <h2 id="listingsHeading">Danh mục đã đối chiếu pháp lý</h2>
             <p class="muted" id="resultSummary">Các căn nhà, căn hộ và đất nền đã hoàn tất kiểm tra giấy chứng nhận.</p>
           </div>
@@ -207,23 +222,23 @@
       <div class="process-band">
         <canvas class="process-topo-canvas" id="topoShaderCanvas" aria-hidden="true"></canvas>
         <div class="process-band-inner">
-          <div class="process-head">
+          <div class="process-head" data-lux="rise">
             <h2>Ba bước kiểm định trước khi một căn nhà xuất hiện trên danh mục.</h2>
             <p>Không đăng tin môi giới trùng lặp, không rao giá ảo. Hồ sơ thiếu sổ hoặc sai chủ sở hữu bị giữ lại ngay từ bước duyệt đầu tiên.</p>
           </div>
 
           <ol class="process-steps">
-            <li>
+            <li data-lux="rise">
               <span class="process-num">01</span>
               <h3>Đối chiếu Sổ đỏ và hiện trạng</h3>
               <p>Mỗi tin đăng gửi kèm ảnh chụp thực tế và giấy chứng nhận quyền sử dụng đất. Tệp ảnh tải lên được kiểm tra định dạng nhị phân thực tế và lưu theo mã định danh riêng.</p>
             </li>
-            <li>
+            <li data-lux="rise">
               <span class="process-num">02</span>
               <h3>Định danh eKYC người đăng</h3>
               <p>Chủ nhà hoặc môi giới phụ trách đều phải xác thực giấy tờ tùy thân trước khi mở quyền đăng tin, gắn trách nhiệm trực tiếp vào từng mã bất động sản.</p>
             </li>
-            <li>
+            <li data-lux="rise">
               <span class="process-num">03</span>
               <h3>Khóa thông tin đặt lịch xem nhà</h3>
               <p>Số điện thoại và khung giờ hẹn của người mua chỉ chuyển riêng cho người phụ trách căn nhà đó, tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân.</p>
@@ -292,11 +307,12 @@
     </div>
   </footer>
 
-  <script src="/js/api.js?v=24"></script>
-  <script src="/js/customer.js?v=24"></script>
-  <script src="/js/agent.js?v=24"></script>
-  <script src="/js/app.js?v=24"></script>
-  <script src="/js/sylva-hero.js?v=25"></script>
-  <script src="/js/threeui-topo-shader.js?v=24"></script>
+  <script src="/js/api.js?v=26"></script>
+  <script src="/js/customer.js?v=26"></script>
+  <script src="/js/agent.js?v=26"></script>
+  <script src="/js/app.js?v=26"></script>
+  <script src="/js/sylva-hero.js?v=26"></script>
+  <script src="/js/luxury-motion.js?v=26"></script>
+  <script src="/js/threeui-topo-shader.js?v=26"></script>
 </body>
 </html>

@@ -1,21 +1,17 @@
 /* ==========================================================================
    BĐS An Toàn — Refined Keycap 3D Button & Tactile Control System
-   - Geometry: Crisp tactile keycaps (6–8px radius), 1px top specular bevel,
-     3–4px solid darker same-tone 3D skirt that compresses flush on :active
-   - Layout: Clean 2-part keycap (Label + recessed 26px square 4px-radius
-     Keycap Badge .btn-orb on right)
-   - Hierarchy: Oxblood Seal (#821318) | Obsidian (#141413) | Ceramic (#FFFFFF)
-     | Legal Pine (#1C4B36) | Alert Crimson (#941B20)
-   - Scope: All .btn, .icon-btn, .modal-close, .ui-switch-btn (SylvaHero
-     WebGL2 liquid-metal CTA & dock remain untouched)
-   - Accessibility: Flat disabled (no skirt), locked .is-loading, clear
-     :focus-visible outline, prefers-reduced-motion safe.
+   Quiet Luxury Forest Pine Edition (with smooth tactile hover + flush press)
+   - Geometry: 6–8px keycaps, 1px top highlight bevel, 3px solid 3D skirt
+   - Hover: Subtle -1px lift, refined face brighten, +1px skirt depth, arrow
+     glide inside recessed 26px square Keycap Badge
+   - Active: Flush 3px mechanical press (skirt collapses to 0)
+   - Palette: Deep Forest Pine (#1A3C2E) | Obsidian (#111110) | Ceramic (#FFF)
+     | Alert Crimson (#8F1D22)
    ========================================================================== */
 
 /* 1. SHARED REFINED KEYCAP 3D GEOMETRY */
 .btn {
   --key-skirt: #000000;
-  --key-shadow: rgba(20, 20, 19, 0.22);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -35,11 +31,11 @@
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition:
-    transform 130ms var(--ease-out),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease,
-    box-shadow 130ms var(--ease-out);
+    transform 150ms var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 150ms var(--ease-out);
 }
 
 .btn > * {
@@ -52,7 +48,6 @@
   gap: 12px;
 }
 
-/* 3 Standard Density Tiers: 36px / 44px / 50px */
 .btn-sm {
   height: 36px;
   padding: 0 14px;
@@ -106,7 +101,7 @@
 .btn-orb svg {
   width: 14px;
   height: 14px;
-  transition: transform 180ms var(--ease-out);
+  transition: transform 200ms var(--ease-out);
 }
 
 .btn-sm .btn-orb {
@@ -138,94 +133,168 @@
   margin-bottom: 3px;
 }
 
-/* 3. COLOR HIERARCHY — BĐS AN TOÀN ARCHITECTURAL PALETTE */
+/* 3. COLOR HIERARCHY — QUIET LUXURY DEEP FOREST PINE + OBSIDIAN + CERAMIC */
 
-/* 3a. Primary CTA (.btn-accent): Oxblood Sổ đỏ #821318 | Skirt #4F0A0D */
+/* 3a. Primary CTA (.btn-accent): Deep Forest Pine #1A3C2E | Skirt #0C1E16 */
 .btn-accent {
-  --key-skirt: #4F0A0D;
-  background: #821318;
+  --key-skirt: #0C1E16;
+  background: #1A3C2E;
   color: #FFFFFF;
-  border-color: #630D11;
+  border-color: #122B20;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 3px 0 var(--key-skirt),
-    0 6px 12px -6px rgba(20, 20, 19, 0.34);
+    0 6px 14px -6px rgba(17, 17, 16, 0.3);
 }
 
 .btn-accent .btn-orb {
-  background: rgba(24, 4, 5, 0.28);
+  background: rgba(8, 22, 15, 0.34);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
   color: #FFFFFF;
 }
 
-/* 3b. Action Key (.btn-primary): Obsidian #141413 | Skirt #000000 */
+@media (hover: hover) and (pointer: fine) {
+  .btn-accent:hover:not(:disabled):not(.is-loading) {
+    background: #214B3A;
+    border-color: #163628;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      0 4px 0 var(--key-skirt),
+      0 12px 20px -10px rgba(17, 17, 16, 0.38);
+  }
+  .btn-accent:hover:not(:disabled):not(.is-loading) .btn-orb {
+    background: rgba(8, 22, 15, 0.44);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  .btn-accent:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+/* 3b. Action Key (.btn-primary): Deep Obsidian #111110 | Skirt #000000 */
 .btn-primary {
   --key-skirt: #000000;
-  background: #141413;
+  background: #111110;
   color: #FFFFFF;
-  border-color: #090908;
+  border-color: #070706;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 3px 0 var(--key-skirt),
-    0 6px 12px -6px rgba(20, 20, 19, 0.32);
+    0 6px 14px -6px rgba(17, 17, 16, 0.3);
 }
 
 .btn-primary .btn-orb {
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
   color: #FFFFFF;
 }
 
-/* 3c. Secondary Key (.btn-outline): Ceramic White #FFFFFF | Skirt #B8B8B3 */
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled):not(.is-loading) {
+    background: #222220;
+    border-color: #111110;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 4px 0 var(--key-skirt),
+      0 12px 20px -10px rgba(17, 17, 16, 0.38);
+  }
+  .btn-primary:hover:not(:disabled):not(.is-loading) .btn-orb {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+  .btn-primary:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+/* 3c. Secondary Key (.btn-outline): Ceramic White #FFFFFF | Skirt #B6B6AE */
 .btn-outline {
-  --key-skirt: #B8B8B3;
+  --key-skirt: #B6B6AE;
   background: #FFFFFF;
-  color: #141413;
-  border-color: #C7C7C2;
+  color: #111110;
+  border-color: #C8C8C0;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
     0 3px 0 var(--key-skirt),
-    0 5px 10px -6px rgba(20, 20, 19, 0.16);
+    0 5px 10px -6px rgba(17, 17, 16, 0.14);
 }
 
 .btn-outline .btn-orb {
-  background: #F0F0EE;
-  border: 1px solid #DCDCD7;
-  box-shadow: inset 0 1px 2px rgba(20, 20, 19, 0.08);
-  color: #141413;
+  background: #F1F1EE;
+  border: 1px solid #DCDCD6;
+  box-shadow: inset 0 1px 2px rgba(17, 17, 16, 0.08);
+  color: #111110;
 }
 
-/* 3d. Verified / Approve Key (.btn-emerald): Legal Pine #1C4B36 | Skirt #0F2D20 */
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover:not(:disabled):not(.is-loading) {
+    background: #FAF9F7;
+    color: #111110;
+    border-color: #A6A69D;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 #FFFFFF,
+      0 4px 0 #A6A69D,
+      0 10px 18px -10px rgba(17, 17, 16, 0.2);
+  }
+  .btn-outline:hover:not(:disabled):not(.is-loading) .btn-orb {
+    background: #E8EDE9;
+    border-color: #B3C9BF;
+    color: var(--accent);
+  }
+  .btn-outline:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+/* 3d. Verified / Approve Key (.btn-emerald): Deep Forest Pine */
 .btn-emerald {
-  --key-skirt: #0F2D20;
-  background: #1C4B36;
+  --key-skirt: #0C1E16;
+  background: #1A3C2E;
   color: #FFFFFF;
-  border-color: #143827;
+  border-color: #122B20;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 3px 0 var(--key-skirt),
-    0 6px 12px -6px rgba(20, 20, 19, 0.28);
+    0 6px 14px -6px rgba(17, 17, 16, 0.28);
 }
 
 .btn-emerald .btn-orb {
-  background: rgba(8, 24, 16, 0.3);
+  background: rgba(8, 22, 15, 0.34);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
   color: #FFFFFF;
 }
 
-/* 3e. Danger & Soft Danger Keys */
+@media (hover: hover) and (pointer: fine) {
+  .btn-emerald:hover:not(:disabled):not(.is-loading) {
+    background: #214B3A;
+    border-color: #163628;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      0 4px 0 var(--key-skirt),
+      0 12px 20px -10px rgba(17, 17, 16, 0.36);
+  }
+  .btn-emerald:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+/* 3e. Danger & Soft Danger Keys (Destructive Actions Only) */
 .btn-danger {
-  --key-skirt: #540C10;
-  background: #941B20;
+  --key-skirt: #520D10;
+  background: #8F1D22;
   color: #FFFFFF;
-  border-color: #701216;
+  border-color: #6B1317;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 3px 0 var(--key-skirt),
-    0 6px 12px -6px rgba(20, 20, 19, 0.32);
+    0 6px 14px -6px rgba(17, 17, 16, 0.3);
 }
 
 .btn-danger .btn-orb {
@@ -235,15 +304,43 @@
   color: #FFFFFF;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled):not(.is-loading) {
+    background: #A32228;
+    border-color: #7A151A;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 4px 0 var(--key-skirt),
+      0 10px 18px -10px rgba(17, 17, 16, 0.36);
+  }
+  .btn-danger:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
 .btn-danger-soft {
   --key-skirt: #D69B9E;
   background: #FBECEB;
-  color: #941B20;
-  border-color: #E3B5B7;
+  color: #8F1D22;
+  border-color: #E2B4B6;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.8),
     0 3px 0 var(--key-skirt),
-    0 4px 10px -6px rgba(20, 20, 19, 0.14);
+    0 4px 10px -6px rgba(17, 17, 16, 0.14);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger-soft:hover:not(:disabled):not(.is-loading) {
+    background: #F6DCDA;
+    color: #751519;
+    border-color: #D49497;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 4px 0 #C47F83,
+      0 8px 14px -8px rgba(17, 17, 16, 0.18);
+  }
 }
 
 /* 4. FLUSH MECHANICAL PRESS ON :ACTIVE (compresses 3px flush to surface) */
@@ -258,7 +355,7 @@
 .btn-outline:active:not(:disabled):not(.is-loading),
 .btn-danger-soft:active:not(:disabled):not(.is-loading) {
   box-shadow:
-    inset 0 2px 3px rgba(20, 20, 19, 0.12),
+    inset 0 2px 3px rgba(17, 17, 16, 0.12),
     0 0 0 var(--key-skirt);
 }
 
@@ -298,26 +395,40 @@
 .modal-close {
   border-radius: 7px;
   background: #FFFFFF;
-  color: #141413;
-  border: 1px solid #C7C7C2;
+  color: #111110;
+  border: 1px solid #C8C8C0;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 3px 0 #B8B8B3,
-    0 4px 10px -6px rgba(20, 20, 19, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 3px 0 #B6B6AE,
+    0 4px 10px -6px rgba(17, 17, 16, 0.14);
   transition:
-    transform 130ms var(--ease-out),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease,
-    box-shadow 130ms var(--ease-out);
+    transform 150ms var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover:not(:disabled),
+  .modal-close:hover:not(:disabled) {
+    background: #FAF9F7;
+    color: var(--accent);
+    border-color: #A6A69D;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 #FFFFFF,
+      0 4px 0 #A6A69D,
+      0 8px 16px -8px rgba(17, 17, 16, 0.2);
+  }
 }
 
 .icon-btn:active:not(:disabled),
 .modal-close:active:not(:disabled) {
   transform: translateY(3px);
   box-shadow:
-    inset 0 2px 3px rgba(20, 20, 19, 0.12),
-    0 0 0 #B8B8B3;
+    inset 0 2px 3px rgba(17, 17, 16, 0.12),
+    0 0 0 #B6B6AE;
   transition-duration: 75ms;
 }
 
@@ -401,7 +512,7 @@
 
 .auth-check-row input[type="checkbox"]:checked {
   background: var(--accent);
-  border-color: #630D11;
+  border-color: #122B20;
 }
 
 .auth-check-row input[type="checkbox"]:checked::after {
@@ -419,8 +530,8 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: #242422;
-  border: 1px solid #3C3C38;
+  background: #202521;
+  border: 1px solid #353D37;
   border-radius: 7px;
   padding: 7px 14px 7px 9px;
   color: #FFFFFF;
@@ -430,19 +541,30 @@
   cursor: pointer;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 3px 0 #0A0A09;
+    0 3px 0 #090C0A;
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
-    transform 130ms var(--ease-out),
-    box-shadow 130ms var(--ease-out);
+    transform 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-switch-btn:hover {
+    background: #29312B;
+    border-color: #4B574E;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 4px 0 #090C0A;
+  }
 }
 
 .ui-switch-btn:active {
   transform: translateY(3px);
   box-shadow:
     inset 0 2px 3px rgba(0, 0, 0, 0.35),
-    0 0 0 #0A0A09;
+    0 0 0 #090C0A;
   transition-duration: 75ms;
 }
 
@@ -471,7 +593,7 @@
 }
 
 .ui-switch-btn[aria-pressed="true"] .ui-switch-track {
-  background: #464642;
+  background: #464B47;
 }
 
 .ui-switch-btn[aria-pressed="true"] .ui-switch-thumb {
@@ -493,7 +615,7 @@
 .seg-tab.active {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 0 #CFCFCC;
+    0 2px 0 #CFCFC8;
 }
 
 .ui-loading-row {
