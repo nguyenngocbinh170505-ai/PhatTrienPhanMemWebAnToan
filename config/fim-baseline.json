@@ -1,13 +1,13 @@
 {
   "version": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-12-14T19:48:42.013Z",
+  "generatedAt": "2026-12-14T19:53:40.968Z",
   "watchDirs": [
     "web-app/src",
     "middlewares",
     "scripts/security"
   ],
-  "fileCount": 54,
+  "fileCount": 56,
   "files": {
     "middlewares/ipBlocker.js": {
       "sha256": "d197913b2802b6226e180d9b55b7aa123cae467412472d16320fcde0c1a80b2c",
@@ -23,6 +23,11 @@
       "sha256": "15ac1ab7cdc4f77ad8a97c782f5766f2ac83188209e84ae85413bb11e3bf3ae5",
       "size": 9056,
       "mtimeMs": 1797276142479
+    },
+    "scripts/security/data-retention-cleaner.js": {
+      "sha256": "34f9c0a71c541d7763f663cd26a4856738c3e5637c058f818c1d45c9de95100f",
+      "size": 18624,
+      "mtimeMs": 1797277954257
     },
     "scripts/security/dep-scanner.js": {
       "sha256": "2e4ccae13afc02ba6e032f0e50fb85f3de0128c0e3e1c218c26752e11c6ad7c7",
@@ -63,6 +68,11 @@
       "sha256": "2c0f1669eab4f5e82fe877a9ff9d41ca2dc944cc2eae92471e7ce5b2c87b7f98",
       "size": 3397,
       "mtimeMs": 1797274517734
+    },
+    "scripts/security/test-data-retention.js": {
+      "sha256": "2d105003ab1d38e66e1487a0e73341402bf905a5d6c8ec57b345d56503729517",
+      "size": 14249,
+      "mtimeMs": 1797277979032
     },
     "scripts/security/test-listing-scanner.js": {
       "sha256": "16892ef8d53516e01d9b27ba52956c4df69bccbd5a3d6a62917d1711aaaca826",

@@ -1,10 +1,10 @@
 # Hướng dẫn Vận hành & Kiểm thử Bộ công cụ Bảo mật — BĐS An Toàn
 
-Tài liệu này tổng hợp kiến trúc, cấu hình `.env`, danh sách `npm scripts` và kịch bản demo từng bước cho **6 Module Bảo mật tự động hóa** (Giai đoạn 1 → 6) của nền tảng **BĐS An Toàn (`realestate-secure-platform`)**.
+Tài liệu này tổng hợp kiến trúc, cấu hình `.env`, danh sách `npm scripts` và kịch bản demo từng bước cho **7 Module Bảo mật tự động hóa** (Giai đoạn 1 → 7) của nền tảng **BĐS An Toàn (`realestate-secure-platform`)**.
 
 ---
 
-## 1. Tổng hợp 6 Nhóm kịch bản & Tiện ích dùng chung
+## 1. Tổng hợp 7 Nhóm kịch bản & Tiện ích dùng chung
 
 ### Hạ tầng tiện ích dùng chung
 | Thành phần | Đường dẫn tệp | Chức năng chính |
@@ -15,7 +15,7 @@ Tài liệu này tổng hợp kiến trúc, cấu hình `.env`, danh sách `npm 
 | Prisma / SQLite Bridge | `scripts/utils/prisma-bridge.js` | Cầu nối truy vấn bất động sản & tạo thông báo chủ tin (hỗ trợ cả `@prisma/client` lẫn `node:sqlite` zero-dep). |
 | Express IP Blocker | `middlewares/ipBlocker.js` | Đọc `config/blocked-ips.json` (tự làm mới khi file đổi) và chặn `HTTP 403 Forbidden` cho IP vi phạm. |
 
-### Bảng 6 Module Bảo mật (Giai đoạn 1 → 6)
+### Bảng 7 Module Bảo mật (Giai đoạn 1 → 7)
 | Giai đoạn | Module | Tệp nguồn & Cấu hình chính | Lệnh npm chạy | Mô tả cơ chế bảo vệ |
 |---|---|---|---|---|
 | **1/5** | Kiểm duyệt tệp & xử lý ảnh | `scripts/security/media-auditor.js`<br>`scripts/security/test-media-auditor.js`<br>`storage/quarantine/`, `storage/public/uploads/`, `storage/private/docs/` | `npm run audit:media`<br>`npm run audit:media:once`<br>`npm run test:media` | Kiểm tra **Magic Bytes** (`JPEG`, `PNG`, `WEBP`, `PDF`), chặn đổi đuôi giả mạo; dùng `sharp` xóa toàn bộ EXIF GPS & gắn watermark bán trong suốt. |
@@ -23,7 +23,8 @@ Tài liệu này tổng hợp kiến trúc, cấu hình `.env`, danh sách `npm 
 | **3/5** | Giám sát log & chặn IP realtime | `scripts/security/log-monitor.js`<br>`middlewares/ipBlocker.js`<br>`config/blocked-ips.json`<br>`scripts/security/simulate-attacks-log.js`<br>`scripts/security/test-log-monitor.js` | `npm run monitor:logs`<br>`npm run simulate:attacks`<br>`npm run test:log-monitor` | Tail `logs/access.log` theo byte offset; phát hiện SQLi/XSS query, bot scraping & spam form theo sliding window; tự ghi IP vào `config/blocked-ips.json` và chặn `403`. |
 | **4/5** | FIM SHA-256 & Sao lưu AES-256-GCM | `scripts/security/fim-watcher.js`<br>`scripts/security/auto-backup.js`<br>`scripts/security/restore-backup.js`<br>`config/fim-baseline.json`<br>`backups/primary/`, `backups/secondary/`<br>`scripts/security/test-stage4.js` | `npm run fim:init`<br>`npm run fim:watch`<br>`npm run fim:check`<br>`npm run backup:run -- --once`<br>`npm run backup:restore -- <file.enc>`<br>`npm run test:stage4` | Giám sát SHA-256 realtime (`chokidar` + quét định kỳ) phát hiện sửa/xóa tệp hoặc chèn Web Shell; sao lưu nén gzip + mã hóa **`aes-256-gcm`** `[IV 12B][AuthTag 16B][Ciphertext]` lưu song song 2 nơi + phát hiện giả mạo 1-byte khi khôi phục. |
 | **5/5** | Quét lỗ hổng npm & Brute-force test | `scripts/security/dep-scanner.js`<br>`scripts/security/brute-force-test.js`<br>`logs/audit-reports/`<br>`scripts/security/test-stage5.js` | `npm run security:deps`<br>`npm run test:bruteforce`<br>`npm run test:stage5` | Chạy `npm audit --json` qua `execFile` (`shell: false`), xuất báo cáo JSON/Markdown vào `logs/audit-reports/`, báo `CRITICAL` nếu có `high`/`critical`; kiểm thử Rate Limit (`429`/`423`) ép ràng buộc chỉ chạy trên `localhost`/`127.0.0.1`/`::1`. |
-| **6/7** | Phát hiện bất thường giá BĐS | `scripts/security/price-anomaly-detector.js`<br>`scripts/utils/prisma-bridge.js`<br>`web-app/prisma/schema.prisma`<br>`scripts/security/test-price-anomaly.js` | `npm run scan:price-anomaly`<br>`npm run scan:price-anomaly:once`<br>`npm run test:price-anomaly` | Tính đơn giá/m² theo `(district, propertyType, transactionType)`, tính $\mu$ và $\sigma$; gắn cờ `PRICE_ALERT` khi giảm $\ge 45\%$ hoặc lệch dưới $2\sigma$, phân loại nhập nhầm đơn vị vs tin mồi câu, gửi thông báo xác nhận cho người đăng & Admin. |
+| **6/7** | Phát hiện bất thường giá BĐS | `scripts/security/price-anomaly-detector.js`<br>`web-app/src/utils/price-anomaly.js`<br>`scripts/utils/prisma-bridge.js`<br>`web-app/prisma/schema.prisma`<br>`scripts/security/test-price-anomaly.js` | `npm run scan:price-anomaly`<br>`npm run scan:price-anomaly:once`<br>`npm run test:price-anomaly` | Tính đơn giá/m² theo `(district, propertyType, transactionType)` kèm chuẩn hóa tên quận/huyện; tính $\mu$ và $\sigma$; gắn cờ `PRICE_ALERT` cả realtime (`/dang-tin`) lẫn batch cron khi giảm $\ge 45\%$ hoặc lệch dưới $2\sigma$. |
+| **7/7** | Dọn dẹp rác, hết hạn & ẩn danh | `scripts/security/data-retention-cleaner.js`<br>`scripts/utils/prisma-bridge.js`<br>`scripts/security/test-data-retention.js` | `npm run cleanup:dry-run`<br>`npm run cleanup:retention`<br>`npm run test:retention` | Chạy `0 3 * * *` (`--once`, `--dry-run`): (A) xóa tệp mồ côi vượt grace period 24h; (B) hết hạn tin `> 45` ngày sang `EXPIRED` & nhắc gia hạn; (C) ẩn danh SĐT (`091****678`) giao dịch `> 90` ngày và xóa vĩnh viễn sổ đỏ cũ. |
 
 ---
 
@@ -62,6 +63,7 @@ BACKUP_ENCRYPTION_KEY=<64-ky-tu-hex-vua-sinh>
 | `AUDIT_REPORTS_DIR` | `logs/audit-reports` | Thư mục xuất báo cáo `npm audit` (`.json` & `.md`) |
 | `BRUTE_FORCE_TARGET_URL`, `BRUTE_FORCE_TEST_EMAIL`, `BRUTE_FORCE_ATTEMPTS` | `http://localhost:3000/api/auth/login`, `bruteforce-probe@localhost.local`, `15` | Cấu hình kiểm thử Rate Limiting cục bộ |
 | `PRICE_SCAN_CRON`, `PRICE_DROP_THRESHOLD`, `PRICE_MIN_SAMPLES`, `PRICE_DB_DRIVER` | `*/10 * * * *`, `0.45`, `3`, `sqlite` | Chu kỳ quét bất thường giá, ngưỡng giảm sàn (45%), số mẫu tối thiểu/nhóm và driver DB |
+| `CLEANUP_CRON`, `ORPHAN_GRACE_HOURS`, `LISTING_EXPIRE_DAYS`, `DATA_RETENTION_DAYS` | `0 3 * * *`, `24`, `45`, `90` | Lịch dọn dẹp 03:00 sáng, thời gian ân hạn tệp mới (giờ), ngưỡng hết hạn tin và ngưỡng ẩn danh dữ liệu (ngày) |
 
 ---
 
@@ -137,6 +139,18 @@ npm run test:price-anomaly
 npm run scan:price-anomaly -- --once
 ```
 
+### Demo Giai đoạn 7 — Dọn dẹp rác, Hết hạn tin & Ẩn danh dữ liệu (`data-retention-cleaner.js`)
+```powershell
+# 1. Chạy thử an toàn (--dry-run): thống kê các mục SẼ xử lý nhưng không xóa tệp/sửa DB:
+npm run cleanup:dry-run
+
+# 2. Chạy dọn dẹp ngay một lần trên dữ liệu thực tế:
+npm run cleanup:retention -- --once
+
+# 3. Chạy kịch bản kiểm thử toàn diện (tệp >24h, tệp 1 phút, tin 50 ngày, giao dịch 100 ngày + PDF sổ đỏ):
+npm run test:retention
+```
+
 ---
 
 ## 4. Rà soát toàn bộ `npm scripts` trong `package.json`
@@ -151,4 +165,5 @@ npm run scan:price-anomaly -- --once
 | **Giai đoạn 4 (FIM & Backup)** | `npm run fim:init`, `npm run fim:watch`, `npm run fim:check`, `npm run backup:run`, `npm run backup:restore`, `npm run test:stage4` | Baseline SHA-256, theo dõi realtime, sao lưu AES-256-GCM 2 vùng & khôi phục |
 | **Giai đoạn 5 (Audit & Brute-force)** | `npm run security:deps`, `npm run test:bruteforce`, `npm run test:stage5` | Quét lỗ hổng `npm audit`, kiểm thử chống dò mật khẩu loopback & test tổng hợp |
 | **Giai đoạn 6 (Bất thường giá BĐS)** | `npm run scan:price-anomaly`, `npm run scan:price-anomaly:once`, `npm run test:price-anomaly` | Giám sát đơn giá/m² theo khu vực ($\mu$, $\sigma$), gắn cờ `PRICE_ALERT` & cảnh báo người đăng |
+| **Giai đoạn 7 (Dọn dẹp & Ẩn danh)** | `npm run cleanup:dry-run`, `npm run cleanup:retention`, `npm run test:retention` | Xóa tệp mồ côi (`>24h`), hết hạn tin quá ngày (`EXPIRED`) & mask SĐT / xóa sổ đỏ giao dịch cũ (`>90d`) |
 | **CLI hợp nhất cũ (`security-scripts/`)** | `npm run sec:cli`, `npm run sec:all`, `npm run sec:fim:init`, `npm run sec:fim:check`, `npm run sec:schedule` | Bộ lệnh điều phối tổng trong `security-scripts/` |

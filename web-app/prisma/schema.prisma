@@ -78,13 +78,15 @@ model Property {
   imagesJson        String        @default("[]") @map("images_json")
   videoUrl          String        @default("") @map("video_url")
   vr360Url          String        @default("") @map("vr360_url")
-  status            String        @default("pending") // pending | approved | rejected | flagged | PRICE_ALERT
+  status            String        @default("pending") // pending | approved | rejected | flagged | PRICE_ALERT | EXPIRED | SOLD | CLOSED
   isVerified        Boolean       @default(false) @map("is_verified")
   priceAlert        Boolean       @default(false) @map("price_alert")
   flagReason        String        @default("") @map("flag_reason")
   priceCheckedAt    BigInt?       @map("price_checked_at")
   ownerId           Int           @map("owner_id")
   createdAt         BigInt        @map("created_at")
+  updatedAt         BigInt?       @map("updated_at")
+  anonymizedAt      BigInt?       @map("anonymized_at")
 
   owner             User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   documents         Document[]
@@ -102,11 +104,12 @@ model Document {
   sizeBytes     Int       @map("size_bytes")
   sha256Hash    String    @map("sha256_hash")
   docCategory   String    @default("so_do") @map("doc_category") // so_do | hop_dong | ekyc
-  scanStatus    String    @default("verified") @map("scan_status") // quarantine | verified | rejected
-  storagePath   String    @map("storage_path")
+  scanStatus    String    @default("verified") @map("scan_status") // quarantine | verified | rejected | anonymized
+  storagePath   String?   @map("storage_path")
   ownerId       Int       @map("owner_id")
   propertyId    Int?      @map("property_id")
   createdAt     BigInt    @map("created_at")
+  anonymizedAt  BigInt?   @map("anonymized_at")
 
   owner         User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   property      Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
@@ -125,6 +128,7 @@ model Appointment {
   note        String   @default("")
   status      String   @default("pending")
   createdAt   BigInt   @map("created_at")
+  anonymizedAt BigInt? @map("anonymized_at")
 
   property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   agent       User     @relation(fields: [agentId], references: [id], onDelete: Cascade)

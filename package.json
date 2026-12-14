@@ -39,7 +39,10 @@
     "test:stage5": "node --no-warnings scripts/security/test-stage5.js",
     "scan:price-anomaly": "node --no-warnings scripts/security/price-anomaly-detector.js",
     "scan:price-anomaly:once": "node --no-warnings scripts/security/price-anomaly-detector.js --once",
-    "test:price-anomaly": "node --no-warnings scripts/security/test-price-anomaly.js"
+    "test:price-anomaly": "node --no-warnings scripts/security/test-price-anomaly.js",
+    "cleanup:retention": "node --no-warnings scripts/security/data-retention-cleaner.js",
+    "cleanup:dry-run": "node --no-warnings scripts/security/data-retention-cleaner.js --once --dry-run",
+    "test:retention": "node --no-warnings scripts/security/test-data-retention.js"
   },
   "engines": {
     "node": ">=22.0.0"
