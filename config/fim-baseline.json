@@ -1,13 +1,13 @@
 {
   "version": 1,
   "algorithm": "sha256",
-  "generatedAt": "2026-12-14T19:22:47.520Z",
+  "generatedAt": "2026-12-14T19:32:29.766Z",
   "watchDirs": [
     "web-app/src",
     "middlewares",
     "scripts/security"
   ],
-  "fileCount": 51,
+  "fileCount": 53,
   "files": {
     "middlewares/ipBlocker.js": {
       "sha256": "d197913b2802b6226e180d9b55b7aa123cae467412472d16320fcde0c1a80b2c",
@@ -49,6 +49,11 @@
       "size": 16300,
       "mtimeMs": 1797271539227
     },
+    "scripts/security/price-anomaly-detector.js": {
+      "sha256": "1ecd89f8c17e2e7af518f824290b285098d8ed2485256fe3064cc6598f6bbba2",
+      "size": 17046,
+      "mtimeMs": 1797276688226
+    },
     "scripts/security/restore-backup.js": {
       "sha256": "2b7af03c160806f8ca85833d0d9f7ad3dd54b2e4a841de65fd042313bdedc9df",
       "size": 7723,
@@ -73,6 +78,11 @@
       "sha256": "532c0bf4c37ea532b580dd8444c580e4685b27db5ac8fc8d24873d26b0d542b4",
       "size": 9798,
       "mtimeMs": 1797272368931
+    },
+    "scripts/security/test-price-anomaly.js": {
+      "sha256": "bc9548d6531da6b80f56345ed804175139dab8a2ad24f1e9ebc2b06e617e69d7",
+      "size": 11495,
+      "mtimeMs": 1797276716327
     },
     "scripts/security/test-stage4.js": {
       "sha256": "2c2ee45c30d8c821e824c84e022fe94b1fe0f372682047bdd9e914cb832884a1",

@@ -78,8 +78,11 @@ model Property {
   imagesJson        String        @default("[]") @map("images_json")
   videoUrl          String        @default("") @map("video_url")
   vr360Url          String        @default("") @map("vr360_url")
-  status            String        @default("pending") // pending | approved | rejected | flagged
+  status            String        @default("pending") // pending | approved | rejected | flagged | PRICE_ALERT
   isVerified        Boolean       @default(false) @map("is_verified")
+  priceAlert        Boolean       @default(false) @map("price_alert")
+  flagReason        String        @default("") @map("flag_reason")
+  priceCheckedAt    BigInt?       @map("price_checked_at")
   ownerId           Int           @map("owner_id")
   createdAt         BigInt        @map("created_at")
 

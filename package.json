@@ -36,7 +36,10 @@
     "test:stage4": "node --no-warnings scripts/security/test-stage4.js",
     "security:deps": "node --no-warnings scripts/security/dep-scanner.js",
     "test:bruteforce": "node --no-warnings scripts/security/brute-force-test.js",
-    "test:stage5": "node --no-warnings scripts/security/test-stage5.js"
+    "test:stage5": "node --no-warnings scripts/security/test-stage5.js",
+    "scan:price-anomaly": "node --no-warnings scripts/security/price-anomaly-detector.js",
+    "scan:price-anomaly:once": "node --no-warnings scripts/security/price-anomaly-detector.js --once",
+    "test:price-anomaly": "node --no-warnings scripts/security/test-price-anomaly.js"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -1,10 +1,10 @@
 # Hướng dẫn Vận hành & Kiểm thử Bộ công cụ Bảo mật — BĐS An Toàn
 
-Tài liệu này tổng hợp kiến trúc, cấu hình `.env`, danh sách `npm scripts` và kịch bản demo từng bước cho **5 Module Bảo mật tự động hóa** (Giai đoạn 1 → 5) của nền tảng **BĐS An Toàn (`realestate-secure-platform`)**.
+Tài liệu này tổng hợp kiến trúc, cấu hình `.env`, danh sách `npm scripts` và kịch bản demo từng bước cho **6 Module Bảo mật tự động hóa** (Giai đoạn 1 → 6) của nền tảng **BĐS An Toàn (`realestate-secure-platform`)**.
 
 ---
 
-## 1. Tổng hợp 5 Nhóm kịch bản & Tiện ích dùng chung
+## 1. Tổng hợp 6 Nhóm kịch bản & Tiện ích dùng chung
 
 ### Hạ tầng tiện ích dùng chung
 | Thành phần | Đường dẫn tệp | Chức năng chính |
@@ -12,9 +12,10 @@ Tài liệu này tổng hợp kiến trúc, cấu hình `.env`, danh sách `npm 
 | Security Logger | `scripts/utils/logger.js` | Ghi nhật ký chuẩn ISO timestamp theo cấp `INFO` / `WARN` / `CRITICAL` ra console và `logs/security.log`. |
 | Alert Notifier | `scripts/utils/notifier.js` | Gửi cảnh báo qua Telegram Bot API và Email SMTP (tự động chuyển sang `dry-run` nếu chưa điền token). |
 | Listing Data Adapter | `scripts/utils/listing-adapter.js` | Lớp đọc/ghi tin đăng tách biệt (`mock` với `config/mock-listings.json` hoặc `sqlite` với `web-app/prisma/dev.db`). |
+| Prisma / SQLite Bridge | `scripts/utils/prisma-bridge.js` | Cầu nối truy vấn bất động sản & tạo thông báo chủ tin (hỗ trợ cả `@prisma/client` lẫn `node:sqlite` zero-dep). |
 | Express IP Blocker | `middlewares/ipBlocker.js` | Đọc `config/blocked-ips.json` (tự làm mới khi file đổi) và chặn `HTTP 403 Forbidden` cho IP vi phạm. |
 
-### Bảng 5 Module Bảo mật (Giai đoạn 1 → 5)
+### Bảng 6 Module Bảo mật (Giai đoạn 1 → 6)
 | Giai đoạn | Module | Tệp nguồn & Cấu hình chính | Lệnh npm chạy | Mô tả cơ chế bảo vệ |
 |---|---|---|---|---|
 | **1/5** | Kiểm duyệt tệp & xử lý ảnh | `scripts/security/media-auditor.js`<br>`scripts/security/test-media-auditor.js`<br>`storage/quarantine/`, `storage/public/uploads/`, `storage/private/docs/` | `npm run audit:media`<br>`npm run audit:media:once`<br>`npm run test:media` | Kiểm tra **Magic Bytes** (`JPEG`, `PNG`, `WEBP`, `PDF`), chặn đổi đuôi giả mạo; dùng `sharp` xóa toàn bộ EXIF GPS & gắn watermark bán trong suốt. |
@@ -22,6 +23,7 @@ Tài liệu này tổng hợp kiến trúc, cấu hình `.env`, danh sách `npm 
 | **3/5** | Giám sát log & chặn IP realtime | `scripts/security/log-monitor.js`<br>`middlewares/ipBlocker.js`<br>`config/blocked-ips.json`<br>`scripts/security/simulate-attacks-log.js`<br>`scripts/security/test-log-monitor.js` | `npm run monitor:logs`<br>`npm run simulate:attacks`<br>`npm run test:log-monitor` | Tail `logs/access.log` theo byte offset; phát hiện SQLi/XSS query, bot scraping & spam form theo sliding window; tự ghi IP vào `config/blocked-ips.json` và chặn `403`. |
 | **4/5** | FIM SHA-256 & Sao lưu AES-256-GCM | `scripts/security/fim-watcher.js`<br>`scripts/security/auto-backup.js`<br>`scripts/security/restore-backup.js`<br>`config/fim-baseline.json`<br>`backups/primary/`, `backups/secondary/`<br>`scripts/security/test-stage4.js` | `npm run fim:init`<br>`npm run fim:watch`<br>`npm run fim:check`<br>`npm run backup:run -- --once`<br>`npm run backup:restore -- <file.enc>`<br>`npm run test:stage4` | Giám sát SHA-256 realtime (`chokidar` + quét định kỳ) phát hiện sửa/xóa tệp hoặc chèn Web Shell; sao lưu nén gzip + mã hóa **`aes-256-gcm`** `[IV 12B][AuthTag 16B][Ciphertext]` lưu song song 2 nơi + phát hiện giả mạo 1-byte khi khôi phục. |
 | **5/5** | Quét lỗ hổng npm & Brute-force test | `scripts/security/dep-scanner.js`<br>`scripts/security/brute-force-test.js`<br>`logs/audit-reports/`<br>`scripts/security/test-stage5.js` | `npm run security:deps`<br>`npm run test:bruteforce`<br>`npm run test:stage5` | Chạy `npm audit --json` qua `execFile` (`shell: false`), xuất báo cáo JSON/Markdown vào `logs/audit-reports/`, báo `CRITICAL` nếu có `high`/`critical`; kiểm thử Rate Limit (`429`/`423`) ép ràng buộc chỉ chạy trên `localhost`/`127.0.0.1`/`::1`. |
+| **6/7** | Phát hiện bất thường giá BĐS | `scripts/security/price-anomaly-detector.js`<br>`scripts/utils/prisma-bridge.js`<br>`web-app/prisma/schema.prisma`<br>`scripts/security/test-price-anomaly.js` | `npm run scan:price-anomaly`<br>`npm run scan:price-anomaly:once`<br>`npm run test:price-anomaly` | Tính đơn giá/m² theo `(district, propertyType, transactionType)`, tính $\mu$ và $\sigma$; gắn cờ `PRICE_ALERT` khi giảm $\ge 45\%$ hoặc lệch dưới $2\sigma$, phân loại nhập nhầm đơn vị vs tin mồi câu, gửi thông báo xác nhận cho người đăng & Admin. |
 
 ---
 
@@ -59,6 +61,7 @@ BACKUP_ENCRYPTION_KEY=<64-ky-tu-hex-vua-sinh>
 | `BACKUP_CRON`, `BACKUP_SOURCE_PATH`, `BACKUP_PRIMARY_DIR`, `BACKUP_SECONDARY_DIR`, `BACKUP_RETENTION_COUNT` | `0 2 * * *`, `web-app/prisma/dev.db`, `backups/primary`, `backups/secondary`, `7` | Lịch sao lưu 02:00 sáng, tệp/thư mục nguồn, 2 vị trí lưu trữ và số bản giữ lại tối đa |
 | `AUDIT_REPORTS_DIR` | `logs/audit-reports` | Thư mục xuất báo cáo `npm audit` (`.json` & `.md`) |
 | `BRUTE_FORCE_TARGET_URL`, `BRUTE_FORCE_TEST_EMAIL`, `BRUTE_FORCE_ATTEMPTS` | `http://localhost:3000/api/auth/login`, `bruteforce-probe@localhost.local`, `15` | Cấu hình kiểm thử Rate Limiting cục bộ |
+| `PRICE_SCAN_CRON`, `PRICE_DROP_THRESHOLD`, `PRICE_MIN_SAMPLES`, `PRICE_DB_DRIVER` | `*/10 * * * *`, `0.45`, `3`, `sqlite` | Chu kỳ quét bất thường giá, ngưỡng giảm sàn (45%), số mẫu tối thiểu/nhóm và driver DB |
 
 ---
 
@@ -125,6 +128,15 @@ npm run test:bruteforce -- --url http://localhost:3000/api/auth/login --attempts
 npm run test:stage5
 ```
 
+### Demo Giai đoạn 6 — Phát hiện bất thường giá BĐS (`price-anomaly-detector.js`)
+```powershell
+# Kiểm thử tự động trên dữ liệu mẫu (4 tin chuẩn 50-60tr/m² + 1 tin 20tr/m² + 1 tin gõ nhầm 5 triệu):
+npm run test:price-anomaly
+
+# Quét trực tiếp một lần trên cơ sở dữ liệu hiện tại:
+npm run scan:price-anomaly -- --once
+```
+
 ---
 
 ## 4. Rà soát toàn bộ `npm scripts` trong `package.json`
@@ -138,4 +150,5 @@ npm run test:stage5
 | **Giai đoạn 3 (Access Log)** | `npm run monitor:logs`, `npm run simulate:attacks`, `npm run test:log-monitor` | Theo dõi `access.log`, giả lập tấn công và kiểm thử middleware `403` |
 | **Giai đoạn 4 (FIM & Backup)** | `npm run fim:init`, `npm run fim:watch`, `npm run fim:check`, `npm run backup:run`, `npm run backup:restore`, `npm run test:stage4` | Baseline SHA-256, theo dõi realtime, sao lưu AES-256-GCM 2 vùng & khôi phục |
 | **Giai đoạn 5 (Audit & Brute-force)** | `npm run security:deps`, `npm run test:bruteforce`, `npm run test:stage5` | Quét lỗ hổng `npm audit`, kiểm thử chống dò mật khẩu loopback & test tổng hợp |
+| **Giai đoạn 6 (Bất thường giá BĐS)** | `npm run scan:price-anomaly`, `npm run scan:price-anomaly:once`, `npm run test:price-anomaly` | Giám sát đơn giá/m² theo khu vực ($\mu$, $\sigma$), gắn cờ `PRICE_ALERT` & cảnh báo người đăng |
 | **CLI hợp nhất cũ (`security-scripts/`)** | `npm run sec:cli`, `npm run sec:all`, `npm run sec:fim:init`, `npm run sec:fim:check`, `npm run sec:schedule` | Bộ lệnh điều phối tổng trong `security-scripts/` |
