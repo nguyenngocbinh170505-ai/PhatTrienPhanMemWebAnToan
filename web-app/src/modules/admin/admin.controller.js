@@ -55,7 +55,10 @@ function registerAdminRoutes(app) {
       SELECT p.*, u.full_name AS seller_name, u.phone AS seller_phone, u.ekyc_status AS seller_ekyc
       FROM properties p JOIN users u ON u.id = p.seller_id
       ORDER BY CASE p.moderation_status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END ASC, p.created_at DESC
-    `).all().map(hydrateProperty);
+    `).all().map((row) => ({
+      ...hydrateProperty(row),
+      moderation_note: row.moderation_note || ''
+    }));
 
     // Simple duplicate detector by normalized address + area + price
     const seen = new Map();

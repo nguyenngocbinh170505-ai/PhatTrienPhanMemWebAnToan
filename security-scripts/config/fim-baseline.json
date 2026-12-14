@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T15:27:40.364Z",
+  "generatedAt": "2026-12-14T18:37:12.319Z",
   "algorithm": "SHA-256",
   "monitoredRoot": "web-app/src",
   "files": {
@@ -17,7 +17,7 @@
     "web-app/src/middlewares/upload.middleware.js": "05478bf10d4d722a10fbcd6123d8ed881da887c6d117a3f13890610f8d3ef1c1",
     "web-app/src/middlewares/validate.middleware.js": "6a5fbb73917e27e969a6712da98111c0a5f8cb9dab4c8ea48c1b63c6bcbaee4d",
     "web-app/src/middlewares/waf.middleware.js": "f75be674f514adba762a85f9e06a1cc94b3ffca78fd9fbd993610fa31d868aff",
-    "web-app/src/modules/admin/admin.controller.js": "30aed6c4a4bd0b1c3c8237d00beedc7b28df3a85872b2b4b168c15b2b8050d52",
+    "web-app/src/modules/admin/admin.controller.js": "df12c8c94cfc83e96bd3176a075c05fa440469b53503817e2aa7b32fa132f78a",
     "web-app/src/modules/admin/admin.routes.js": "09190475e5efaecadf81377809ef11b3815f4e8664e272bd2ac296048477e968",
     "web-app/src/modules/admin/assistant.routes.js": "5b422842201962db998f0863c913947b936566351dc34c8855c69ea82956c3cc",
     "web-app/src/modules/admin/security.routes.js": "12a855d8615a93c86c0c0e43d1ce5cade0f3018d355f284f3140f917f8d66b8f",
