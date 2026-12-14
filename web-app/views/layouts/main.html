@@ -19,7 +19,7 @@
   <link rel="stylesheet" href="/css/features-restored.css?v=36" />
   <!-- Independent Per-Page Stylesheets (Admin CSS is lazy-loaded strictly for admin:panel accounts) -->
   <link rel="stylesheet" href="/css/pages/home.css?v=29" />
-  <link rel="stylesheet" href="/css/pages/catalog.css?v=34" />
+  <link rel="stylesheet" href="/css/pages/catalog.css?v=35" />
   <link rel="stylesheet" href="/css/pages/detail.css?v=29" />
   <link rel="stylesheet" href="/css/pages/agent.css?v=29" />
   <link rel="stylesheet" href="/css/pages/auth.css?v=39" />
@@ -67,16 +67,6 @@
         <button type="button" class="nav-btn" data-route="/phap-ly" data-nav-key="security">Pháp lý &amp; Bảo mật</button>
         <span class="nav-indicator" id="navIndicator" aria-hidden="true"></span>
       </nav>
-
-      <div class="nav-search">
-        <span class="nav-search-ico" aria-hidden="true">
-          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6">
-            <circle cx="9" cy="9" r="5.5"></circle>
-            <path d="m13.5 13.5 3.5 3.5"></path>
-          </svg>
-        </span>
-        <input type="text" id="navQuickSearch" placeholder="Tìm dự án, quận, mã tin" autocomplete="off" aria-label="Tìm nhanh bất động sản" />
-      </div>
 
       <div class="nav-actions">
         <button type="button" class="icon-btn" id="btnOpenWishlist" aria-label="Tin bất động sản yêu thích" title="Tin yêu thích (Wishlist)">
@@ -256,107 +246,130 @@
         </div>
       </header>
 
-      <div class="filter-strip" id="catalogAnchor" data-lux="rule">
-        <div class="filter-field">
-          <label for="filterPropType">Loại hình</label>
-          <select id="filterPropType">
-            <option value="">Tất cả loại hình</option>
-            <option value="Căn hộ">Căn hộ chung cư</option>
-            <option value="Nhà phố">Nhà phố liền kề</option>
-            <option value="Biệt thự">Biệt thự</option>
-            <option value="Đất nền">Đất nền thổ cư</option>
-            <option value="Shophouse">Shophouse</option>
-          </select>
-        </div>
-
-        <div class="filter-field">
-          <label for="filterProvince">Khu vực</label>
-          <select id="filterProvince">
-            <option value="">Toàn quốc</option>
-          </select>
-        </div>
-
-        <div class="filter-field">
-          <label for="filterPriceRange">Khoảng giá</label>
-          <select id="filterPriceRange">
-            <option value="">Mọi mức giá</option>
-            <option value="0-50000000">Dưới 50 triệu (Thuê)</option>
-            <option value="50000000-200000000">50 – 200 triệu (Thuê)</option>
-            <option value="1000000000-5000000000">1 – 5 tỷ</option>
-            <option value="5000000000-15000000000">5 – 15 tỷ</option>
-            <option value="15000000000-999999999999">Trên 15 tỷ</option>
-          </select>
-        </div>
-
-        <div class="filter-field">
-          <label for="filterAreaRange">Diện tích</label>
-          <select id="filterAreaRange">
-            <option value="">Mọi diện tích</option>
-            <option value="0-80">Dưới 80 m²</option>
-            <option value="80-150">80 – 150 m²</option>
-            <option value="150-300">150 – 300 m²</option>
-            <option value="300-99999">Trên 300 m²</option>
-          </select>
-        </div>
-
-        <div class="filter-action">
-          <button type="button" class="btn btn-primary btn-search-main" id="btnRunSearch">
-            <span>Lọc danh mục</span>
+      <div class="catalog-filter-card" id="catalogAnchor" data-lux="rise">
+        <div class="catalog-search-row">
+          <div class="catalog-search-box">
+            <span class="catalog-search-ico" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="9" cy="9" r="5.75"></circle>
+                <path d="m13.5 13.5 3.75 3.75"></path>
+              </svg>
+            </span>
+            <input
+              type="text"
+              id="catalogSearchInput"
+              placeholder="Tìm theo tên dự án, đường, quận/huyện hoặc mã tin (VD: Thảo Điền, SL-001)..."
+              autocomplete="off"
+              aria-label="Tìm kiếm bất động sản theo từ khóa"
+            />
+            <button type="button" class="catalog-search-clear hidden" id="btnClearCatalogSearch" aria-label="Xóa từ khóa tìm kiếm" title="Xóa từ khóa">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+                <path d="M4 4l8 8M12 4l-8 8"></path>
+              </svg>
+            </button>
+          </div>
+          <button type="button" class="btn btn-primary btn-search-main catalog-search-submit" id="btnRunSearch">
+            <span>Tìm kiếm</span>
             <span class="btn-orb" aria-hidden="true">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8h9"></path><path d="M8.5 4l4 4-4 4"></path></svg>
             </span>
           </button>
         </div>
-      </div>
 
-      <div class="catalog-adv-bar">
-        <div class="catalog-adv-bar-btns">
-          <button type="button" class="btn btn-outline btn-sm" id="btnToggleAdvFilters" aria-expanded="false" aria-controls="catalogAdvPanel">⚙ Bộ lọc nâng cao</button>
-          <button type="button" class="btn btn-outline btn-sm" id="btnSaveCurrentSearch">🔖 Lưu bộ lọc</button>
-        </div>
-      </div>
+        <div class="catalog-filter-row">
+          <div class="filter-field">
+            <label for="filterPropType">Loại hình</label>
+            <select id="filterPropType">
+              <option value="">Tất cả loại hình</option>
+              <option value="Căn hộ">Căn hộ chung cư</option>
+              <option value="Nhà phố">Nhà phố liền kề</option>
+              <option value="Biệt thự">Biệt thự</option>
+              <option value="Đất nền">Đất nền thổ cư</option>
+              <option value="Shophouse">Shophouse</option>
+            </select>
+          </div>
 
-      <div class="catalog-adv-panel hidden" id="catalogAdvPanel">
-        <div class="filter-field">
-          <label for="filterDistrict">Quận / Huyện</label>
-          <select id="filterDistrict"><option value="">Tất cả Quận/Huyện</option></select>
+          <div class="filter-field">
+            <label for="filterProvince">Khu vực</label>
+            <select id="filterProvince">
+              <option value="">Toàn quốc</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="filterPriceRange">Khoảng giá</label>
+            <select id="filterPriceRange">
+              <option value="">Mọi mức giá</option>
+              <option value="0-50000000">Dưới 50 triệu (Thuê)</option>
+              <option value="50000000-200000000">50 – 200 triệu (Thuê)</option>
+              <option value="1000000000-5000000000">1 – 5 tỷ</option>
+              <option value="5000000000-15000000000">5 – 15 tỷ</option>
+              <option value="15000000000-999999999999">Trên 15 tỷ</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="filterAreaRange">Diện tích</label>
+            <select id="filterAreaRange">
+              <option value="">Mọi diện tích</option>
+              <option value="0-80">Dưới 80 m²</option>
+              <option value="80-150">80 – 150 m²</option>
+              <option value="150-300">150 – 300 m²</option>
+              <option value="300-99999">Trên 300 m²</option>
+            </select>
+          </div>
         </div>
-        <div class="filter-field">
-          <label for="filterWard">Phường / Xã</label>
-          <select id="filterWard"><option value="">Tất cả Phường/Xã</option></select>
+
+        <div class="catalog-filter-foot">
+          <div class="catalog-adv-bar-btns">
+            <button type="button" class="btn btn-outline btn-sm" id="btnToggleAdvFilters" aria-expanded="false" aria-controls="catalogAdvPanel">⚙ Bộ lọc nâng cao</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnSaveCurrentSearch">🔖 Lưu bộ lọc</button>
+          </div>
+          <span class="catalog-filter-hint">Tự động cập nhật kết quả khi gõ hoặc chọn tiêu chí</span>
         </div>
-        <div class="filter-field">
-          <label for="filterBedrooms">Số phòng ngủ</label>
-          <select id="filterBedrooms">
-            <option value="">Tất cả</option>
-            <option value="1">1+ phòng ngủ</option>
-            <option value="2">2+ phòng ngủ</option>
-            <option value="3">3+ phòng ngủ</option>
-            <option value="4">4+ phòng ngủ</option>
-          </select>
-        </div>
-        <div class="filter-field">
-          <label for="filterDirection">Hướng nhà</label>
-          <select id="filterDirection">
-            <option value="">Mọi hướng</option>
-            <option value="Đông">Đông</option>
-            <option value="Tây">Tây</option>
-            <option value="Nam">Nam</option>
-            <option value="Bắc">Bắc</option>
-            <option value="Đông Nam">Đông Nam</option>
-            <option value="Đông Bắc">Đông Bắc</option>
-            <option value="Tây Nam">Tây Nam</option>
-            <option value="Tây Bắc">Tây Bắc</option>
-          </select>
-        </div>
-        <div class="filter-field">
-          <label for="filterLegal">Pháp lý</label>
-          <select id="filterLegal">
-            <option value="">Mọi tình trạng</option>
-            <option value="Sổ đỏ / Sổ hồng">Sổ đỏ / Sổ hồng</option>
-            <option value="Hợp đồng mua bán">Hợp đồng mua bán</option>
-            <option value="Đang chờ sổ">Đang chờ sổ</option>
-          </select>
+
+        <div class="catalog-adv-panel hidden" id="catalogAdvPanel">
+          <div class="filter-field">
+            <label for="filterDistrict">Quận / Huyện</label>
+            <select id="filterDistrict"><option value="">Tất cả Quận/Huyện</option></select>
+          </div>
+          <div class="filter-field">
+            <label for="filterWard">Phường / Xã</label>
+            <select id="filterWard"><option value="">Tất cả Phường/Xã</option></select>
+          </div>
+          <div class="filter-field">
+            <label for="filterBedrooms">Số phòng ngủ</label>
+            <select id="filterBedrooms">
+              <option value="">Tất cả</option>
+              <option value="1">1+ phòng ngủ</option>
+              <option value="2">2+ phòng ngủ</option>
+              <option value="3">3+ phòng ngủ</option>
+              <option value="4">4+ phòng ngủ</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filterDirection">Hướng nhà</label>
+            <select id="filterDirection">
+              <option value="">Mọi hướng</option>
+              <option value="Đông">Đông</option>
+              <option value="Tây">Tây</option>
+              <option value="Nam">Nam</option>
+              <option value="Bắc">Bắc</option>
+              <option value="Đông Nam">Đông Nam</option>
+              <option value="Đông Bắc">Đông Bắc</option>
+              <option value="Tây Nam">Tây Nam</option>
+              <option value="Tây Bắc">Tây Bắc</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filterLegal">Pháp lý</label>
+            <select id="filterLegal">
+              <option value="">Mọi tình trạng</option>
+              <option value="Sổ đỏ / Sổ hồng">Sổ đỏ / Sổ hồng</option>
+              <option value="Hợp đồng mua bán">Hợp đồng mua bán</option>
+              <option value="Đang chờ sổ">Đang chờ sổ</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -563,7 +576,7 @@
   <script src="/js/assistant.js?v=36"></script>
   <!-- Independent Page Controllers (admin.page.js lazy-loads strictly for admin:panel accounts) -->
   <script src="/js/pages/home.page.js?v=33"></script>
-  <script src="/js/pages/catalog.page.js?v=33"></script>
+  <script src="/js/pages/catalog.page.js?v=35"></script>
   <script src="/js/pages/detail.page.js?v=35"></script>
   <script src="/js/pages/map.page.js?v=33"></script>
   <script src="/js/pages/insights.page.js?v=33"></script>
@@ -571,6 +584,6 @@
   <script src="/js/pages/auth.page.js?v=38"></script>
   <script src="/js/pages/security.page.js?v=30"></script>
   <!-- App Shell Orchestrator -->
-  <script src="/js/app.js?v=35"></script>
+  <script src="/js/app.js?v=36"></script>
 </body>
 </html>

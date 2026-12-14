@@ -983,20 +983,6 @@ window.AppController = (function () {
     document.getElementById('btnOpenSavedSearches')?.addEventListener('click', () => openNotificationsDrawer('notifications'));
     document.getElementById('btnOpenCompareModal')?.addEventListener('click', openCompareModal);
     document.getElementById('btnClearCompare')?.addEventListener('click', clearCompare);
-
-    let searchTimer = null;
-    document.getElementById('navQuickSearch')?.addEventListener('input', (e) => {
-      clearTimeout(searchTimer);
-      const q = e.target.value.trim();
-      searchTimer = setTimeout(() => {
-        const cur = window.AppRouter.getCurrent();
-        if (cur.page === 'catalog') {
-          window.CatalogPage.loadListings();
-        } else if (q.length >= 2) {
-          window.AppRouter.navigate(`/danh-muc?q=${encodeURIComponent(q)}`);
-        }
-      }, 360);
-    });
   }
 
   function bindDelegatedEvents() {

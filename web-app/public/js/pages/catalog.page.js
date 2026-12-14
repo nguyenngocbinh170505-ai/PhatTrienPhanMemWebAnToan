@@ -15,6 +15,15 @@ window.CatalogPage = (function () {
   let initialized = false;
   let currentTx = '';
   let extraFilters = {};
+  let searchDebounceTimer = null;
+
+  function syncSearchClearBtn() {
+    const inp = document.getElementById('catalogSearchInput');
+    const clearBtn = document.getElementById('btnClearCatalogSearch');
+    if (clearBtn) {
+      clearBtn.classList.toggle('hidden', !(inp && inp.value.trim().length > 0));
+    }
+  }
 
   function populateProvinces() {
     const sel = document.getElementById('filterProvince');
@@ -60,7 +69,7 @@ window.CatalogPage = (function () {
   function collectFilters() {
     const params = { ...extraFilters };
     if (currentTx) params.transaction_type = currentTx;
-    const q = document.getElementById('navQuickSearch')?.value?.trim();
+    const q = document.getElementById('catalogSearchInput')?.value?.trim();
     if (q) params.q = q;
     const pType = document.getElementById('filterPropType')?.value;
     if (pType) params.property_type = pType;
@@ -138,8 +147,9 @@ window.CatalogPage = (function () {
 
   function clearSingleChip(key) {
     if (key === 'q') {
-      const el = document.getElementById('navQuickSearch');
+      const el = document.getElementById('catalogSearchInput');
       if (el) el.value = '';
+      syncSearchClearBtn();
     } else if (key === 'property_type') {
       const el = document.getElementById('filterPropType');
       if (el) el.value = '';
@@ -182,11 +192,12 @@ window.CatalogPage = (function () {
     [
       'filterPropType', 'filterProvince', 'filterDistrict', 'filterWard',
       'filterPriceRange', 'filterAreaRange', 'filterBedrooms',
-      'filterDirection', 'filterLegal', 'navQuickSearch'
+      'filterDirection', 'filterLegal', 'catalogSearchInput'
     ].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });
+    syncSearchClearBtn();
     populateDistricts();
     const sort = document.getElementById('filterSort');
     if (sort) sort.value = 'featured';
@@ -199,7 +210,8 @@ window.CatalogPage = (function () {
       const el = document.getElementById(id);
       if (el && v !== undefined && v !== null) el.value = String(v);
     };
-    setVal('navQuickSearch', f.q || '');
+    setVal('catalogSearchInput', f.q || '');
+    syncSearchClearBtn();
     setVal('filterPropType', f.property_type || '');
     setVal('filterProvince', f.province || '');
     populateDistricts(f.district || '');
@@ -323,8 +335,38 @@ window.CatalogPage = (function () {
     if (initialized) return;
     initialized = true;
 
-    document.getElementById('btnRunSearch')?.addEventListener('click', () => loadListings());
+    document.getElementById('btnRunSearch')?.addEventListener('click', () => {
+      clearTimeout(searchDebounceTimer);
+      loadListings();
+    });
     document.getElementById('btnResetFilters')?.addEventListener('click', resetAllFilters);
+
+    const searchInp = document.getElementById('catalogSearchInput');
+    if (searchInp) {
+      searchInp.addEventListener('input', () => {
+        syncSearchClearBtn();
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => loadListings(), 280);
+      });
+      searchInp.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          clearTimeout(searchDebounceTimer);
+          loadListings();
+        }
+      });
+    }
+
+    document.getElementById('btnClearCatalogSearch')?.addEventListener('click', () => {
+      const el = document.getElementById('catalogSearchInput');
+      if (el) {
+        el.value = '';
+        el.focus();
+      }
+      syncSearchClearBtn();
+      clearTimeout(searchDebounceTimer);
+      loadListings();
+    });
 
     document.getElementById('btnToggleAdvFilters')?.addEventListener('click', () => {
       const panel = document.getElementById('catalogAdvPanel');
@@ -399,11 +441,12 @@ window.CatalogPage = (function () {
         populateDistricts();
       }
       if (q.q !== undefined) {
-        const searchInput = document.getElementById('navQuickSearch');
+        const searchInput = document.getElementById('catalogSearchInput');
         if (searchInput) searchInput.value = q.q;
       }
     }
 
+    syncSearchClearBtn();
     syncMasthead();
     await loadListings();
   }
