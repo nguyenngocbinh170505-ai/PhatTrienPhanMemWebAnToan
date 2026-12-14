@@ -74,6 +74,9 @@ window.CustomerModule = (function () {
       if (!hasActiveFilter && !window.SafeLandState.activeTxType) {
         const heroFact = document.getElementById('heroFactCount');
         if (heroFact) heroFact.textContent = `${data.total} bất động sản`;
+        if (window.ThreeUI && window.ThreeUI.SylvaHero && typeof window.ThreeUI.SylvaHero.setLiveCount === 'function') {
+          window.ThreeUI.SylvaHero.setLiveCount(data.total);
+        }
       }
       if (summary) {
         summary.textContent = `${data.total} hồ sơ đang mở lịch xem nhà, đã hoàn tất đối chiếu giấy chứng nhận và định danh người bán.`;

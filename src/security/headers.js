@@ -28,10 +28,10 @@ function securityHeadersMiddleware(req, res, next) {
     ? [
         "default-src 'self'",
         "script-src 'self' 'unsafe-inline'",
-        "style-src 'self' 'unsafe-inline'",
-        "style-src-elem 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "style-src-attr 'unsafe-inline'",
-        "font-src 'self' data:",
+        "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: blob:",
         "connect-src 'self'",
         "object-src 'none'",
