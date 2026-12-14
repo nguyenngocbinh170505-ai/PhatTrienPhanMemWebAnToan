@@ -713,7 +713,7 @@ window.AppController = (function () {
         } else if (form.id === 'newListingForm') {
           const images = window.AgentPage.getUploadedUrls();
           const res = await apiFetch('/api/agent/listings', { method: 'POST', body: { ...fd, images } });
-          showToast(res.message, 'success');
+          showToast(res.message, res.flagged ? 'error' : 'success');
           window.AgentPage.clearUploads();
           form.reset();
           window.AgentPage.render('listings');

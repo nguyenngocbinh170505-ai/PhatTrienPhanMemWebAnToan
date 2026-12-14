@@ -18,7 +18,11 @@ async function runListingScan() {
     return { ok: true, scanned: 0, flagged: [], note: 'Database not initialized yet.' };
   }
   const db = new DatabaseSync(DB_PATH, { readOnly: true });
-  const rows = db.prepare('SELECT id, code, title, description, address, moderation_status FROM properties').all();
+  const rows = db.prepare(`
+    SELECT id, code, title, description, address, moderation_status
+    FROM properties
+    WHERE is_visible = 1 AND (moderation_note IS NULL OR moderation_note NOT LIKE '[listing-scanner]%')
+  `).all();
   db.close();
 
   const flagged = [];

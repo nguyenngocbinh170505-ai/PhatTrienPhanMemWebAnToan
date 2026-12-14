@@ -6,7 +6,8 @@ const crypto = require('node:crypto');
 const { getDb, createNotification } = require('../../config/db');
 const { requirePermission, sanitizeUser } = require('../../middlewares/auth.middleware');
 const { cleanString, toSafeNumber, isValidSafeUrl } = require('../../middlewares/validate.middleware');
-const { logAudit } = require('../../utils/logger');
+const { logAudit, logSecurityEvent } = require('../../utils/logger');
+const { analyzeListing } = require('../../utils/listing-fraud-detector');
 const { hydrateProperty } = require('./properties.controller');
 
 const { VERIFIED_IMAGES_DIR: UPLOADS_DIR, stripJpegExif, QUARANTINE_DIR } = require('../../middlewares/upload.middleware');
@@ -49,6 +50,34 @@ function genInvoiceCode() {
   const d = new Date();
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   return `INV-${ymd}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+}
+
+/**
+ * Evaluate listing content in real time against fraud rules (keywords, blacklisted phones, disallowed URLs).
+ * Logs a SIEM security event & audit record when violated.
+ */
+function evaluateListingFraud({ req, code, method, path: reqPath, title, description, address = '' }) {
+  const check = analyzeListing({
+    title,
+    description: address ? `${description}\n${address}` : description,
+    contactPhone: req.user?.phone || ''
+  });
+  const moderationNote = check.violated
+    ? `[listing-scanner] PENDING_REVIEW: ${check.flagReasons.join('; ')}`.slice(0, 500)
+    : '';
+  if (check.violated) {
+    logSecurityEvent({
+      eventType: 'SCAM_LISTING_DETECTED',
+      severity: 'HIGH',
+      ip: req.clientIp,
+      method,
+      path: reqPath,
+      ruleMatched: 'LISTING-FRAUD-SCANNER',
+      payloadSample: `${code}: ${check.flagReasons.join('; ')}`,
+      actionTaken: 'PENDING_REVIEW'
+    });
+  }
+  return { violated: check.violated, flagReasons: check.flagReasons, moderationNote };
 }
 
 function defaultListingSvg(title, sub) {
@@ -194,21 +223,32 @@ function registerAgentRoutes(app) {
 
     const now = Date.now();
     const code = 'SL-' + crypto.randomBytes(3).toString('hex').toUpperCase();
-    // Auto-approve if admin, else pending moderation (Slide & Admin requirement: Kiểm duyệt nội dung)
-    const modStatus = req.user.role === 'admin' ? 'approved' : 'pending';
+    const fraud = evaluateListingFraud({
+      req,
+      code,
+      method: 'POST',
+      path: '/api/agent/listings',
+      title,
+      description,
+      address
+    });
+
+    // Auto-quarantine suspicious listings immediately as pending + hidden from public
+    const modStatus = fraud.violated ? 'pending' : (req.user.role === 'admin' ? 'approved' : 'pending');
+    const isVisible = fraud.violated ? 0 : (modStatus === 'approved' ? 1 : 0);
 
     const info = db.prepare(`
       INSERT INTO properties (
         code, seller_id, title, transaction_type, property_type, province, district, ward, address,
         price, area, bedrooms, bathrooms, floors, direction, legal_status, description,
         images_json, video_url, vr360_theme, lat, lng, amenities_json, nearby_json,
-        tier, sale_status, moderation_status, pushed_at, expires_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, 'available', ?, ?, ?, ?, ?)
+        tier, sale_status, moderation_status, moderation_note, is_visible, pushed_at, expires_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, 'available', ?, ?, ?, ?, ?, ?, ?)
     `).run(
       code, req.user.id, title, txType, propType, province, district, ward, address || `${ward}, ${district}, ${province}`,
       price, area, bedrooms, bathrooms, floors, direction, legalStatus, description,
       JSON.stringify(images), finalVideoUrl, vr360Theme, lat, lng, JSON.stringify(amenities),
-      tier, modStatus, now, now + 30 * 86400000, now, now
+      tier, modStatus, fraud.moderationNote, isVisible, now, now + 30 * 86400000, now, now
     );
 
     // Notify all active Moderators & Admins in real-time when a new listing awaits moderation
@@ -217,11 +257,13 @@ function registerAgentRoutes(app) {
       for (const rv of reviewers) {
         createNotification({
           userId: rv.id,
-          category: 'moderation',
-          title: `📋 Tin mới chờ duyệt: ${code}`,
-          body: `${req.user.full_name} vừa đăng tin "${title}" (${district}, ${province}) — bấm để xem ảnh và duyệt ngay.`,
+          category: fraud.violated ? 'security_alert' : 'moderation',
+          title: fraud.violated ? `🚩 Cảnh báo tin nghi lừa đảo: ${code}` : `📋 Tin mới chờ duyệt: ${code}`,
+          body: fraud.violated
+            ? `${req.user.full_name} đăng tin "${title}" có dấu hiệu vi phạm: ${fraud.flagReasons.join('; ')}`
+            : `${req.user.full_name} vừa đăng tin "${title}" (${district}, ${province}) — bấm để xem ảnh và duyệt ngay.`,
           linkView: 'admin',
-          linkTab: 'moderation'
+          linkTab: fraud.violated ? 'flagged' : 'moderation'
         });
       }
     }
@@ -236,18 +278,24 @@ function registerAgentRoutes(app) {
 
     logAudit({
       user: req.user,
-      action: 'LISTING_CREATED',
+      action: fraud.violated ? 'LISTING_AUTO_FLAGGED' : 'LISTING_CREATED',
       resource: `/api/agent/listings/${info.lastInsertRowid}`,
-      severity: 'INFO',
+      severity: fraud.violated ? 'WARN' : 'INFO',
       ip: req.clientIp,
-      details: `Tạo tin ${code} (${tier}, trạng thái duyệt: ${modStatus})`
+      details: fraud.violated
+        ? `Tự động gắn cờ ${code}: ${fraud.flagReasons.join('; ')}`
+        : `Tạo tin ${code} (${tier}, trạng thái duyệt: ${modStatus})`
     });
 
     res.json(201, {
       id: info.lastInsertRowid,
       code,
       moderation_status: modStatus,
-      message: modStatus === 'approved' ? 'Đã đăng tin thành công!' : 'Đăng tin thành công! Tin đang chờ kiểm duyệt viên phê duyệt hiển thị.'
+      flagged: fraud.violated,
+      flag_reasons: fraud.flagReasons,
+      message: fraud.violated
+        ? '⚠️ Tin đăng bị phát hiện dấu hiệu nghi vấn lừa đảo (từ khóa/SĐT đen/link cấm) và đã tự động gắn cờ PENDING_REVIEW chờ kiểm duyệt!'
+        : (modStatus === 'approved' ? 'Đã đăng tin thành công!' : 'Đăng tin thành công! Tin đang chờ kiểm duyệt viên phê duyệt hiển thị.')
     });
   });
 
@@ -271,22 +319,39 @@ function registerAgentRoutes(app) {
     const legalStatus = b.legal_status ? cleanString(b.legal_status, 60) : existing.legal_status;
     const direction = b.direction ? cleanString(b.direction, 30) : existing.direction;
 
+    const textModified = b.title !== undefined || b.description !== undefined;
+    const fraud = textModified
+      ? evaluateListingFraud({ req, code: existing.code, method: 'PUT', path: `/api/agent/listings/${id}`, title, description })
+      : { violated: false, flagReasons: [], moderationNote: existing.moderation_note || '' };
+
+    const finalModStatus = fraud.violated ? 'pending' : existing.moderation_status;
+    const finalVisible = fraud.violated ? 0 : isVisible;
+    const finalModNote = fraud.violated ? fraud.moderationNote : (existing.moderation_note || '');
+
     db.prepare(`
       UPDATE properties
-      SET title = ?, price = ?, area = ?, description = ?, sale_status = ?, is_visible = ?, legal_status = ?, direction = ?, updated_at = ?
+      SET title = ?, price = ?, area = ?, description = ?, sale_status = ?, is_visible = ?, moderation_status = ?, moderation_note = ?, legal_status = ?, direction = ?, updated_at = ?
       WHERE id = ?
-    `).run(title, price, area, description, saleStatus, isVisible, legalStatus, direction, Date.now(), id);
+    `).run(title, price, area, description, saleStatus, finalVisible, finalModStatus, finalModNote, legalStatus, direction, Date.now(), id);
 
     logAudit({
       user: req.user,
-      action: 'LISTING_UPDATED',
+      action: fraud.violated ? 'LISTING_AUTO_FLAGGED' : 'LISTING_UPDATED',
       resource: `/api/agent/listings/${id}`,
-      severity: 'INFO',
+      severity: fraud.violated ? 'WARN' : 'INFO',
       ip: req.clientIp,
-      details: `Cập nhật tin ${existing.code} (status=${saleStatus}, visible=${isVisible})`
+      details: fraud.violated
+        ? `Cập nhật chứa dấu hiệu lừa đảo (${existing.code}): ${fraud.flagReasons.join('; ')}`
+        : `Cập nhật tin ${existing.code} (status=${saleStatus}, visible=${finalVisible})`
     });
 
-    res.json(200, { message: 'Cập nhật tin đăng thành công!' });
+    res.json(200, {
+      flagged: fraud.violated,
+      flag_reasons: fraud.flagReasons,
+      message: fraud.violated
+        ? '⚠️ Nội dung cập nhật chứa dấu hiệu nghi vấn lừa đảo và đã tự động gắn cờ PENDING_REVIEW!'
+        : 'Cập nhật tin đăng thành công!'
+    });
   });
 
   // Delete listing
