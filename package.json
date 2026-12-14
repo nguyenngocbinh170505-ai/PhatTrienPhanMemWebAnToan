@@ -18,7 +18,10 @@
     "sec:logs": "node --no-warnings security-scripts/jobs/log-monitor.js",
     "sec:backup": "node --no-warnings security-scripts/jobs/auto-backup.js",
     "sec:bruteforce": "node --no-warnings security-scripts/jobs/brute-force-test.js",
-    "sec:schedule": "node --no-warnings security-scripts/scheduler.js"
+    "sec:schedule": "node --no-warnings security-scripts/scheduler.js",
+    "audit:media": "node --no-warnings scripts/security/media-auditor.js",
+    "audit:media:once": "node --no-warnings scripts/security/media-auditor.js --once",
+    "test:media": "node --no-warnings scripts/security/test-media-auditor.js"
   },
   "engines": {
     "node": ">=22.0.0"
@@ -37,5 +40,9 @@
     "nodejs"
   ],
   "license": "MIT",
-  "dependencies": {}
+  "dependencies": {
+    "chokidar": "^4.0.3",
+    "dotenv": "^18.0.10",
+    "sharp": "^0.35.6"
+  }
 }

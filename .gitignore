@@ -24,6 +24,10 @@ backups/*.enc
 backups/manifest.json
 storage/quarantine/*
 !storage/quarantine/.gitkeep
+storage/public/uploads/*
+!storage/public/uploads/.gitkeep
+storage/private/docs/*
+!storage/private/docs/.gitkeep
 storage/verified/images/*
 !storage/verified/images/.gitkeep
 storage/verified/documents/*
