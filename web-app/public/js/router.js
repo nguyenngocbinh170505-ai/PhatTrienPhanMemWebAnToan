@@ -26,6 +26,8 @@ window.AppRouter = (function () {
     insights: 'Cẩm nang thị trường, Dự án & Phong thủy · HTB LAND',
     security: 'Pháp lý & Bảo vệ dữ liệu cá nhân · HTB LAND',
     auth: 'Đăng nhập & Xác thực tài khoản · HTB LAND',
+    forgot: 'Quên mật khẩu · HTB LAND',
+    reset: 'Đặt lại mật khẩu · HTB LAND',
     admin: 'Trung tâm Quản trị & Giám sát SOC · HTB LAND'
   };
 
@@ -42,6 +44,8 @@ window.AppRouter = (function () {
     if (u.pathname === '/' && hash) {
       if (hash === '#login') return { page: 'auth', mode: 'login', path: '/dang-nhap', query: {}, replace: true };
       if (hash === '#register') return { page: 'auth', mode: 'register', path: '/dang-ky', query: {}, replace: true };
+      if (hash === '#forgot' || hash === '#recovery') return { page: 'auth', mode: 'forgot', path: '/quen-mat-khau', query: {}, replace: true };
+      if (hash === '#reset') return { page: 'auth', mode: 'reset', path: '/reset-password', query: {}, replace: true };
       if (hash === '#buy') return { page: 'catalog', tx: 'buy', path: '/mua-ban', query: {}, replace: true };
       if (hash === '#rent') return { page: 'catalog', tx: 'rent', path: '/cho-thue', query: {}, replace: true };
       if (hash === '#agent') return { page: 'agent', path: '/dang-tin', query: {}, replace: true };
@@ -88,6 +92,12 @@ window.AppRouter = (function () {
     if (pathname === '/dang-ky') {
       return { page: 'auth', mode: 'register', path: '/dang-ky', query };
     }
+    if (pathname === '/quen-mat-khau' || pathname === '/forgot-password') {
+      return { page: 'auth', mode: 'forgot', path: '/quen-mat-khau', query };
+    }
+    if (pathname === '/reset-password' || pathname === '/dat-lai-mat-khau') {
+      return { page: 'auth', mode: 'reset', path: pathname + u.search, query };
+    }
     if (pathname === '/admin') {
       return { page: 'admin', path: '/admin', query };
     }
@@ -96,7 +106,15 @@ window.AppRouter = (function () {
   }
 
   function updateTitle(route) {
-    if (route.page === 'catalog') {
+    if (route.page === 'auth') {
+      document.title = route.mode === 'register'
+        ? 'Đăng ký tài khoản xác thực · HTB LAND'
+        : route.mode === 'forgot'
+          ? PAGE_TITLES.forgot
+          : route.mode === 'reset'
+            ? PAGE_TITLES.reset
+            : PAGE_TITLES.auth;
+    } else if (route.page === 'catalog') {
       document.title = route.tx === 'buy'
         ? PAGE_TITLES.buy
         : route.tx === 'rent'

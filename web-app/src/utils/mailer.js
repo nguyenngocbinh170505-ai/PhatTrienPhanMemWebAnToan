@@ -251,33 +251,37 @@ function sendViaSmtps({ host, port, user, pass, from, to, subject, html }) {
   });
 }
 
-async function sendRegistrationOtpEmail({ to, fullName, otp }) {
+const DRY_RUN_OUTBOX = [];
+
+function escapeHtml(val) {
+  return String(val ?? '').replace(/[<>&"']/g, (ch) => (
+    ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '&' ? '&amp;' : ch === '"' ? '&quot;' : '&#39;'
+  ));
+}
+
+function recordDryRunEmail(entry) {
+  DRY_RUN_OUTBOX.unshift({ ...entry, createdAt: new Date().toISOString() });
+  if (DRY_RUN_OUTBOX.length > 50) DRY_RUN_OUTBOX.length = 50;
+}
+
+function getLastDryRunEmail(to = '') {
+  const norm = String(to || '').trim().toLowerCase();
+  if (!norm) return DRY_RUN_OUTBOX[0] || null;
+  return DRY_RUN_OUTBOX.find((m) => String(m.to || '').toLowerCase() === norm) || null;
+}
+
+function clearDryRunOutbox() {
+  DRY_RUN_OUTBOX.length = 0;
+}
+
+async function dispatchEmailPayload({ to, subject, html, dryRunPreview = '', otp = '' }) {
   loadEnv();
-  const safeName = String(fullName || 'Quý khách').replace(/[<>&"']/g, '');
-  const subject = `[HTB Land] Mã OTP xác thực đăng ký: ${otp}`;
-  const html = `
-    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #dce5e2;border-radius:16px;overflow:hidden;background:#ffffff">
-      <div style="background:linear-gradient(135deg,#0b2b26,#15473e);padding:24px 28px;color:#ffffff">
-        <div style="font-size:12px;letter-spacing:1.5px;color:#f3d28f;font-weight:700">HTB LAND • XÁC THỰC BẢO MẬT</div>
-        <h2 style="margin:6px 0 0;font-size:20px">Mã OTP xác nhận đăng ký tài khoản</h2>
-      </div>
-      <div style="padding:26px 28px;color:#102320;line-height:1.6">
-        <p style="margin-top:0">Xin chào <strong>${safeName}</strong>,</p>
-        <p>Cảm ơn bạn đã đăng ký tài khoản tại <strong>HTB Land</strong>. Vui lòng nhập mã OTP 6 chữ số dưới đây để hoàn tất xác thực email:</p>
-        <div style="margin:22px 0;padding:18px;text-align:center;background:#f4f7f6;border:2px dashed #c89a4b;border-radius:12px">
-          <div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#0b2b26;font-family:Consolas,monospace">${otp}</div>
-          <div style="font-size:12px;color:#5a6f6b;margin-top:6px">Mã có hiệu lực trong <strong>5 phút</strong> và chỉ sử dụng 1 lần.</div>
-        </div>
-        <p style="font-size:13px;color:#5a6f6b;background:#fef6e4;padding:10px 14px;border-radius:8px;border-left:3px solid #c89a4b">
-          <strong>Lưu ý an toàn:</strong> Tuyệt đối không chia sẻ mã OTP này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu đăng ký, hãy bỏ qua email này.
-        </p>
-      </div>
-    </div>
-  `;
+  const configuredFrom = (process.env.MAIL_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@htbland.vn').trim();
 
   if (!isSmtpConfigured()) {
-    console.log(`[HTB Land Mailer - LOCAL] OTP for ${to}: ${otp}`);
-    return { sent: false, mode: 'demo_preview', demoOtp: otp };
+    recordDryRunEmail({ to, from: configuredFrom, subject, html, preview: dryRunPreview });
+    console.log(`[HTB Land Mailer - DRY-RUN] To: ${to} | Subject: ${subject}${dryRunPreview ? ` | ${dryRunPreview}` : ''}`);
+    return { sent: false, mode: 'dry_run', ...(otp ? { demoOtp: otp } : {}) };
   }
 
   // Prefer HTTPS (port 443) email channels first so Render Free tier works reliably
@@ -293,10 +297,9 @@ async function sendRegistrationOtpEmail({ to, fullName, otp }) {
   }
 
   if (process.env.BREVO_API_KEY && process.env.BREVO_API_KEY.trim()) {
-    const fromEmail = (process.env.SMTP_FROM || process.env.SMTP_USER || '').trim();
     return await sendViaBrevo({
       apiKey: process.env.BREVO_API_KEY,
-      fromEmail,
+      fromEmail: configuredFrom,
       to,
       subject,
       html
@@ -304,10 +307,10 @@ async function sendRegistrationOtpEmail({ to, fullName, otp }) {
   }
 
   if (process.env.RESEND_API_KEY && process.env.RESEND_API_KEY.trim()) {
-    const fromEmail = (process.env.RESEND_FROM || process.env.SMTP_FROM || 'onboarding@resend.dev').trim();
+    const resendFrom = (process.env.RESEND_FROM || process.env.MAIL_FROM || process.env.SMTP_FROM || 'onboarding@resend.dev').trim();
     return await sendViaResend({
       apiKey: process.env.RESEND_API_KEY,
-      fromEmail,
+      fromEmail: resendFrom,
       to,
       subject,
       html
@@ -319,10 +322,118 @@ async function sendRegistrationOtpEmail({ to, fullName, otp }) {
     port: process.env.SMTP_PORT || 465,
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    from: configuredFrom,
     to,
     subject,
     html
+  });
+}
+
+async function sendRegistrationOtpEmail({ to, fullName, otp }) {
+  const safeName = escapeHtml(fullName || 'Quý khách');
+  const subject = `[HTB Land] Mã OTP xác thực đăng ký: ${otp}`;
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #dce5e2;border-radius:16px;overflow:hidden;background:#ffffff">
+      <div style="background:linear-gradient(135deg,#0b2b26,#15473e);padding:24px 28px;color:#ffffff">
+        <div style="font-size:12px;letter-spacing:1.5px;color:#f3d28f;font-weight:700">HTB LAND • XÁC THỰC BẢO MẬT</div>
+        <h2 style="margin:6px 0 0;font-size:20px">Mã OTP xác nhận đăng ký tài khoản</h2>
+      </div>
+      <div style="padding:26px 28px;color:#102320;line-height:1.6">
+        <p style="margin-top:0">Xin chào <strong>${safeName}</strong>,</p>
+        <p>Cảm ơn bạn đã đăng ký tài khoản tại <strong>HTB Land</strong>. Vui lòng nhập mã OTP 6 chữ số dưới đây để hoàn tất xác thực email:</p>
+        <div style="margin:22px 0;padding:18px;text-align:center;background:#f4f7f6;border:2px dashed #c89a4b;border-radius:12px">
+          <div style="font-size:34px;font-weight:800;letter-spacing:10px;color:#0b2b26;font-family:Consolas,monospace">${escapeHtml(otp)}</div>
+          <div style="font-size:12px;color:#5a6f6b;margin-top:6px">Mã có hiệu lực trong <strong>5 phút</strong> và chỉ sử dụng 1 lần.</div>
+        </div>
+        <p style="font-size:13px;color:#5a6f6b;background:#fef6e4;padding:10px 14px;border-radius:8px;border-left:3px solid #c89a4b">
+          <strong>Lưu ý an toàn:</strong> Tuyệt đối không chia sẻ mã OTP này cho bất kỳ ai. Nếu bạn không thực hiện yêu cầu đăng ký, hãy bỏ qua email này.
+        </p>
+      </div>
+    </div>
+  `;
+
+  const res = await dispatchEmailPayload({
+    to,
+    subject,
+    html,
+    dryRunPreview: `OTP: ${otp}`,
+    otp
+  });
+  if (res.mode === 'dry_run') {
+    return { sent: false, mode: 'demo_preview', demoOtp: otp };
+  }
+  return res;
+}
+
+async function sendPasswordResetEmail({ to, fullName, resetUrl, ttlMinutes = 15 }) {
+  const safeName = escapeHtml(fullName || 'Quý khách');
+  const safeUrl = escapeHtml(resetUrl);
+  const subject = '[HTB Land] Liên kết đặt lại mật khẩu tài khoản';
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:580px;margin:0 auto;border:1px solid #dce5e2;border-radius:16px;overflow:hidden;background:#ffffff">
+      <div style="background:linear-gradient(135deg,#0b2b26,#15473e);padding:24px 28px;color:#ffffff">
+        <div style="font-size:12px;letter-spacing:1.5px;color:#f3d28f;font-weight:700">HTB LAND • KHÔI PHỤC MẬT KHẨU AN TOÀN</div>
+        <h2 style="margin:6px 0 0;font-size:20px">Yêu cầu đặt lại mật khẩu của bạn</h2>
+      </div>
+      <div style="padding:26px 28px;color:#102320;line-height:1.65">
+        <p style="margin-top:0">Xin chào <strong>${safeName}</strong>,</p>
+        <p>Hệ thống vừa tiếp nhận yêu cầu đặt lại mật khẩu cho tài khoản liên kết với email này. Nhấn vào nút bên dưới để thiết lập mật khẩu mới (trên 12 ký tự):</p>
+        <div style="margin:24px 0;text-align:center">
+          <a href="${safeUrl}" style="display:inline-block;padding:14px 26px;background:#0b2b26;color:#ffffff;text-decoration:none;font-weight:700;border-radius:999px">Đặt lại mật khẩu ngay</a>
+        </div>
+        <p style="font-size:13px;color:#475b57;word-break:break-all">Nếu nút trên không hoạt động, hãy sao chép liên kết sau vào trình duyệt:<br/><a href="${safeUrl}">${safeUrl}</a></p>
+        <div style="font-size:13px;color:#5a6f6b;background:#fef6e4;padding:12px 14px;border-radius:8px;border-left:3px solid #c89a4b;margin-top:18px">
+          <strong>Nguyên tắc bảo mật:</strong>
+          <ul style="margin:6px 0 0;padding-left:18px">
+            <li>Liên kết chỉ có hiệu lực trong <strong>${Number(ttlMinutes) || 15} phút</strong> và chỉ dùng được <strong>duy nhất 1 lần</strong>.</li>
+            <li>Tài khoản Quản trị (Admin) đã bật 2FA sẽ cần thêm mã TOTP 6 chữ số để hoàn tất.</li>
+            <li>Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email — mật khẩu hiện tại của bạn vẫn được giữ an toàn.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  `;
+
+  return await dispatchEmailPayload({
+    to,
+    subject,
+    html,
+    dryRunPreview: `ResetURL: ${resetUrl}`
+  });
+}
+
+async function sendPasswordChangedAlertEmail({ to, fullName, ip = 'unknown', userAgent = '', timestamp = new Date().toISOString() }) {
+  const safeName = escapeHtml(fullName || 'Quý khách');
+  const safeIp = escapeHtml(ip);
+  const safeUa = escapeHtml(String(userAgent || 'Không xác định').slice(0, 160));
+  const safeTime = escapeHtml(timestamp);
+  const subject = '[HTB Land] Cảnh báo bảo mật: Mật khẩu tài khoản vừa được thay đổi';
+  const html = `
+    <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:580px;margin:0 auto;border:1px solid #dce5e2;border-radius:16px;overflow:hidden;background:#ffffff">
+      <div style="background:#0b2b26;padding:22px 28px;color:#ffffff">
+        <div style="font-size:12px;letter-spacing:1.4px;color:#f3d28f;font-weight:700">HTB LAND SECURITY NOTICE</div>
+        <h2 style="margin:6px 0 0;font-size:19px">Mật khẩu của bạn vừa được đặt lại thành công</h2>
+      </div>
+      <div style="padding:24px 28px;color:#102320;line-height:1.6">
+        <p style="margin-top:0">Xin chào <strong>${safeName}</strong>,</p>
+        <p>Mật khẩu đăng nhập tài khoản <strong>HTB Land</strong> của bạn vừa được thay đổi. Toàn bộ các phiên đăng nhập cũ trên các thiết bị khác đã được thu hồi ngay lập tức.</p>
+        <div style="background:#f4f7f6;padding:14px 16px;border-radius:10px;font-size:13px">
+          <div><strong>Thời gian:</strong> ${safeTime}</div>
+          <div><strong>Địa chỉ IP:</strong> <code>${safeIp}</code></div>
+          <div><strong>Thiết bị / Trình duyệt:</strong> ${safeUa}</div>
+        </div>
+        <p style="font-size:13px;color:#842029;background:#f8d7da;padding:10px 14px;border-radius:8px;margin-top:16px">
+          <strong>Nếu đây không phải là bạn:</strong> Vui lòng liên hệ ngay bộ phận An ninh HTB Land SOC để khóa tài khoản khẩn cấp và kiểm tra nhật ký truy cập.
+        </p>
+      </div>
+    </div>
+  `;
+
+  return await dispatchEmailPayload({
+    to,
+    subject,
+    html,
+    dryRunPreview: `PasswordChangedAlert ip=${ip} at=${timestamp}`
   });
 }
 
@@ -331,31 +442,35 @@ async function sendSecurityAlertEmail({ to, severity = 'HIGH', title, message, i
   if (!isSmtpConfigured() || !to) {
     return { sent: false, mode: 'skipped_no_smtp' };
   }
-  const safeTitle = String(title || 'Cảnh báo An ninh SIEM').replace(/[<>&"']/g, '');
-  const safeMsg = String(message || '').replace(/[<>&"']/g, '');
+  const safeTitle = escapeHtml(title || 'Cảnh báo An ninh SIEM');
+  const safeMsg = escapeHtml(message || '');
   const html = `
     <div style="font-family:'Segoe UI',Arial,sans-serif;max-width:580px;margin:0 auto;border:1px solid #f5c2c7;border-radius:12px;overflow:hidden;background:#ffffff">
       <div style="background:#842029;padding:18px 24px;color:#ffffff">
-        <div style="font-size:12px;letter-spacing:1.2px;font-weight:700">HTB LAND SOC • SIEM ALERT [${severity}]</div>
+        <div style="font-size:12px;letter-spacing:1.2px;font-weight:700">HTB LAND SOC • SIEM ALERT [${escapeHtml(severity)}]</div>
         <h2 style="margin:6px 0 0;font-size:18px">${safeTitle}</h2>
       </div>
       <div style="padding:20px 24px;color:#1b2624;line-height:1.6">
         <p style="margin-top:0">${safeMsg}</p>
-        ${ip ? `<p><strong>Địa chỉ IP liên quan:</strong> <code>${String(ip).replace(/[<>&"']/g, '')}</code></p>` : ''}
+        ${ip ? `<p><strong>Địa chỉ IP liên quan:</strong> <code>${escapeHtml(ip)}</code></p>` : ''}
         <p style="font-size:12px;color:#6c757d">Thời gian: ${new Date().toISOString()} — Vui lòng kiểm tra ngay trong Admin SOC.</p>
       </div>
     </div>
   `;
-  return await sendViaSmtps({
-    host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: process.env.SMTP_PORT || 465,
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
+  return await dispatchEmailPayload({
     to,
     subject: `[HTB Land SOC][${severity}] ${safeTitle}`,
-    html
+    html,
+    dryRunPreview: `SIEM[${severity}] ${safeTitle}`
   });
 }
 
-module.exports = { sendRegistrationOtpEmail, sendSecurityAlertEmail, isSmtpConfigured };
+module.exports = {
+  sendRegistrationOtpEmail,
+  sendPasswordResetEmail,
+  sendPasswordChangedAlertEmail,
+  sendSecurityAlertEmail,
+  getLastDryRunEmail,
+  clearDryRunOutbox,
+  isSmtpConfigured
+};

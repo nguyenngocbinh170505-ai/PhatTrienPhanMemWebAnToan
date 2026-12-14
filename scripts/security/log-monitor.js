@@ -16,6 +16,7 @@ try {
 }
 
 const DEFAULT_ACCESS_LOG = path.join(REPO_ROOT, 'logs', 'access.log');
+const DEFAULT_AUDIT_LOG = path.join(REPO_ROOT, 'logs', 'audit.log');
 const DEFAULT_BLOCKED_IPS_FILE = path.join(REPO_ROOT, 'config', 'blocked-ips.json');
 
 const MONTHS = {
@@ -79,14 +80,21 @@ function getConfig() {
   const windowSec = Math.max(5, Number(process.env.LOG_MONITOR_WINDOW_SECONDS) || 60);
   const scrapeThreshold = Math.max(2, Number(process.env.LOG_MONITOR_SCRAPE_THRESHOLD) || 30);
   const spamThreshold = Math.max(2, Number(process.env.LOG_MONITOR_SPAM_THRESHOLD) || 5);
+  const resetWindowSec = Math.max(5, Number(process.env.LOG_MONITOR_RESET_WINDOW_SECONDS) || 900);
+  const resetReqThreshold = Math.max(1, Number(process.env.LOG_MONITOR_RESET_REQ_THRESHOLD) || 3);
+  const resetFailThreshold = Math.max(1, Number(process.env.LOG_MONITOR_RESET_FAIL_THRESHOLD) || 5);
   const blockMinutes = Math.max(1, Number(process.env.LOG_MONITOR_BLOCK_DURATION_MINUTES) || 60);
 
   return {
     accessLogFile: resolvePathEnv('LOG_MONITOR_ACCESS_FILE', DEFAULT_ACCESS_LOG),
+    auditLogFile: resolvePathEnv('LOG_MONITOR_AUDIT_FILE', DEFAULT_AUDIT_LOG),
     blockedIpsFile: resolvePathEnv('LOG_MONITOR_BLOCKED_IPS_FILE', DEFAULT_BLOCKED_IPS_FILE),
     windowMs: windowSec * 1000,
     scrapeThreshold,
     spamThreshold,
+    resetWindowMs: resetWindowSec * 1000,
+    resetReqThreshold,
+    resetFailThreshold,
     blockDurationMs: blockMinutes * 60 * 1000
   };
 }
@@ -95,6 +103,10 @@ function ensureRequiredFiles(cfg = getConfig()) {
   fs.mkdirSync(path.dirname(cfg.accessLogFile), { recursive: true });
   if (!fs.existsSync(cfg.accessLogFile)) {
     fs.writeFileSync(cfg.accessLogFile, '', 'utf8');
+  }
+  fs.mkdirSync(path.dirname(cfg.auditLogFile), { recursive: true });
+  if (!fs.existsSync(cfg.auditLogFile)) {
+    fs.writeFileSync(cfg.auditLogFile, '', 'utf8');
   }
   fs.mkdirSync(path.dirname(cfg.blockedIpsFile), { recursive: true });
   if (!fs.existsSync(cfg.blockedIpsFile)) {
@@ -179,6 +191,31 @@ function parseAccessLogLine(line) {
     timestampMs: parseClfTimestamp(clf[2]),
     raw: trimmed
   };
+}
+
+/**
+ * Parse a JSON Lines entry from logs/audit.log.
+ */
+function parseAuditLogLine(line) {
+  const trimmed = String(line || '').trim();
+  if (!trimmed || !trimmed.startsWith('{')) return null;
+  try {
+    const rec = JSON.parse(trimmed);
+    const ip = normalizeIp(rec.ip || rec.ip_address);
+    const event = String(rec.event || rec.action || '').trim().toUpperCase();
+    if (!ip || !event) return null;
+    return {
+      ip,
+      event,
+      userId: rec.userId ?? null,
+      actor: String(rec.actor || 'anonymous'),
+      status: String(rec.status || ''),
+      timestampMs: Date.parse(rec.timestamp) || Date.now(),
+      raw: trimmed
+    };
+  } catch (_) {
+    return null;
+  }
 }
 
 /**
@@ -267,6 +304,8 @@ function createMonitorEngine(overrides = {}) {
 
   const scrapeWindow = new SlidingWindowTracker(cfg.windowMs);
   const spamWindow = new SlidingWindowTracker(cfg.windowMs);
+  const resetReqWindow = new SlidingWindowTracker(cfg.resetWindowMs);
+  const resetFailWindow = new SlidingWindowTracker(cfg.resetWindowMs);
   const sessionBlocked = new Set();
 
   // Seed session cache with any unexpired entries currently on disk
@@ -377,7 +416,45 @@ function createMonitorEngine(overrides = {}) {
     return { status: 'ok', ip: entry.ip };
   }
 
-  return { cfg, processLine, sessionBlocked };
+  /**
+   * Detect password-reset abuse patterns from logs/audit.log JSONL events.
+   */
+  async function processAuditLine(line) {
+    const entry = parseAuditLogLine(line);
+    if (!entry) return { status: 'ignored' };
+
+    if (entry.event === 'PASSWORD_RESET_REQUESTED') {
+      const count = resetReqWindow.hit(entry.ip, entry.timestampMs);
+      if (count > cfg.resetReqThreshold) {
+        const newlyBlocked = await blockIp({
+          ip: entry.ip,
+          rule: 'PASSWORD_RESET_SPAM',
+          reason: `Spam yêu cầu quên mật khẩu từ audit.log (${count} > ${cfg.resetReqThreshold}/${Math.round(cfg.resetWindowMs / 1000)}s)`,
+          sample: `PASSWORD_RESET_REQUESTED actor=${entry.actor}`,
+          hitsInWindow: count
+        });
+        return { status: 'violation', type: 'PASSWORD_RESET_SPAM', ip: entry.ip, count, newlyBlocked };
+      }
+    }
+
+    if (entry.event === 'PASSWORD_RESET_FAILED') {
+      const count = resetFailWindow.hit(entry.ip, entry.timestampMs);
+      if (count >= cfg.resetFailThreshold) {
+        const newlyBlocked = await blockIp({
+          ip: entry.ip,
+          rule: 'PASSWORD_RESET_BRUTEFORCE',
+          reason: `Thử sai token/TOTP đặt lại mật khẩu liên tiếp (${count} >= ${cfg.resetFailThreshold}/${Math.round(cfg.resetWindowMs / 1000)}s)`,
+          sample: `PASSWORD_RESET_FAILED actor=${entry.actor} status=${entry.status}`,
+          hitsInWindow: count
+        });
+        return { status: 'violation', type: 'PASSWORD_RESET_BRUTEFORCE', ip: entry.ip, count, newlyBlocked };
+      }
+    }
+
+    return { status: 'ok', ip: entry.ip };
+  }
+
+  return { cfg, processLine, processAuditLine, sessionBlocked };
 }
 
 /**
@@ -444,15 +521,50 @@ async function scanLogOnce(options = {}) {
 }
 
 /**
- * Tail logs/access.log in real time by byte offset without loading the whole file into memory.
- * @param {{ fromStart?: boolean, registerSignals?: boolean, accessLogFile?: string, blockedIpsFile?: string, windowMs?: number, scrapeThreshold?: number, spamThreshold?: number, blockDurationMs?: number }} [options]
+ * Scan logs/audit.log once from byte 0 using streaming readline.
+ */
+async function scanAuditLogOnce(options = {}) {
+  const engine = createMonitorEngine(options);
+  const stat = fs.statSync(engine.cfg.auditLogFile);
+  let linesRead = 0;
+  let violations = 0;
+
+  linesRead = await readChunkStream(engine.cfg.auditLogFile, 0, stat.size, async (line) => {
+    const res = await engine.processAuditLine(line);
+    if (res.status === 'violation') violations += 1;
+  });
+
+  return {
+    auditLogFile: engine.cfg.auditLogFile,
+    blockedIpsFile: engine.cfg.blockedIpsFile,
+    linesRead,
+    violations,
+    blockedIps: readBlockedList(engine.cfg.blockedIpsFile)
+  };
+}
+
+async function advanceFileOffset(filePath, currentOffset, onLine) {
+  if (!fs.existsSync(filePath)) return currentOffset;
+  const stat = fs.statSync(filePath);
+  let offset = stat.size < currentOffset ? 0 : currentOffset;
+  if (stat.size > offset) {
+    const targetEnd = stat.size;
+    await readChunkStream(filePath, offset, targetEnd, onLine);
+    offset = targetEnd;
+  }
+  return offset;
+}
+
+/**
+ * Tail logs/access.log and logs/audit.log in real time by byte offset without loading whole files into memory.
  */
 async function startLogMonitor(options = {}) {
   const { fromStart = false, registerSignals = true, ...engineOpts } = options;
   const engine = createMonitorEngine(engineOpts);
-  const { accessLogFile } = engine.cfg;
+  const { accessLogFile, auditLogFile } = engine.cfg;
 
-  let byteOffset = fromStart ? 0 : fs.statSync(accessLogFile).size;
+  let accessOffset = fromStart ? 0 : fs.statSync(accessLogFile).size;
+  let auditOffset = fromStart ? 0 : fs.statSync(auditLogFile).size;
   let draining = false;
   let pendingTrigger = false;
   let stopped = false;
@@ -467,16 +579,8 @@ async function startLogMonitor(options = {}) {
     try {
       do {
         pendingTrigger = false;
-        if (!fs.existsSync(accessLogFile)) break;
-        const stat = fs.statSync(accessLogFile);
-        if (stat.size < byteOffset) {
-          byteOffset = 0;
-        }
-        if (stat.size > byteOffset) {
-          const targetEnd = stat.size;
-          await readChunkStream(accessLogFile, byteOffset, targetEnd, (line) => engine.processLine(line));
-          byteOffset = targetEnd;
-        }
+        accessOffset = await advanceFileOffset(accessLogFile, accessOffset, (line) => engine.processLine(line));
+        auditOffset = await advanceFileOffset(auditLogFile, auditOffset, (line) => engine.processAuditLine(line));
       } while (pendingTrigger && !stopped);
     } catch (err) {
       logger.warn('log-monitor', `Lỗi đọc luồng nhật ký: ${err.message}`);
@@ -485,21 +589,27 @@ async function startLogMonitor(options = {}) {
     }
   }
 
-  if (fromStart && byteOffset === 0) {
+  if (fromStart && (accessOffset === 0 || auditOffset === 0)) {
     await drainNewBytes();
   }
 
-  const watcher = fs.watch(path.dirname(accessLogFile), (_ev, filename) => {
-    if (!filename || String(filename) === path.basename(accessLogFile)) {
+  const watchedDirs = [...new Set([path.dirname(accessLogFile), path.dirname(auditLogFile)])];
+  const targetNames = new Set([path.basename(accessLogFile), path.basename(auditLogFile)]);
+  const watchers = watchedDirs.map((dir) => fs.watch(dir, (_ev, filename) => {
+    if (!filename || targetNames.has(String(filename))) {
       void drainNewBytes();
     }
-  });
+  }));
   const pollTimer = setInterval(() => { void drainNewBytes(); }, 200);
 
   logger.info('log-monitor', `Đang giám sát luồng truy cập theo thời gian thực: ${accessLogFile}`, {
-    byteOffset,
+    byteOffset: accessOffset,
+    auditLogFile,
+    auditByteOffset: auditOffset,
     scrapeThreshold: `${engine.cfg.scrapeThreshold}/${Math.round(engine.cfg.windowMs / 1000)}s`,
-    spamThreshold: `${engine.cfg.spamThreshold}/${Math.round(engine.cfg.windowMs / 1000)}s`
+    spamThreshold: `${engine.cfg.spamThreshold}/${Math.round(engine.cfg.windowMs / 1000)}s`,
+    resetReqThreshold: `${engine.cfg.resetReqThreshold}/${Math.round(engine.cfg.resetWindowMs / 1000)}s`,
+    resetFailThreshold: `${engine.cfg.resetFailThreshold}/${Math.round(engine.cfg.resetWindowMs / 1000)}s`
   });
 
   const stop = async () => {
@@ -507,8 +617,10 @@ async function startLogMonitor(options = {}) {
     await drainNewBytes();
     stopped = true;
     clearInterval(pollTimer);
-    try { watcher.close(); } catch (_) {}
-    logger.info('log-monitor', 'Đã dừng trình giám sát access.log an toàn.');
+    for (const w of watchers) {
+      try { w.close(); } catch (_) {}
+    }
+    logger.info('log-monitor', 'Đã dừng trình giám sát access.log & audit.log an toàn.');
   };
 
   if (registerSignals) {
@@ -550,11 +662,13 @@ module.exports = {
   getConfig,
   safeDecodeUri,
   parseAccessLogLine,
+  parseAuditLogLine,
   detectInjection,
   isScrapingEndpoint,
   isSpamFormEndpoint,
   SlidingWindowTracker,
   createMonitorEngine,
   scanLogOnce,
+  scanAuditLogOnce,
   startLogMonitor
 };

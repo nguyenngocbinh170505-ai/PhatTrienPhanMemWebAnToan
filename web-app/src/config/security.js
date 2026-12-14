@@ -15,13 +15,20 @@ function securityHeadersMiddleware(req, res, next) {
   const isSylvaHeroFrame =
     reqPath === '/landing-pages/inner-green-3d.html' ||
     reqPath === '/assets/landing-pages/inner-green-3d.html';
+  const isStrictNoReferrerPath =
+    reqPath === '/reset-password' ||
+    reqPath === '/dat-lai-mat-khau' ||
+    reqPath === '/quen-mat-khau' ||
+    reqPath === '/forgot-password' ||
+    reqPath.startsWith('/api/auth/reset-password');
+  const hasRecaptchaKey = Boolean(String(process.env.RECAPTCHA_SITE_KEY || '').trim());
 
   // Prevent MIME sniffing
   res.setHeader('X-Content-Type-Options', 'nosniff');
   // Clickjacking defense (allow same-origin embed exclusively for the sandboxed SylvaHero frame)
   res.setHeader('X-Frame-Options', isSylvaHeroFrame ? 'SAMEORIGIN' : 'DENY');
-  // Referrer privacy
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  // Strict no-referrer on password reset views to avoid leaking tokens in Referer header
+  res.setHeader('Referrer-Policy', isStrictNoReferrerPath ? 'no-referrer' : 'strict-origin-when-cross-origin');
   // Limit browser features
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=()');
   // Cross-origin isolation helpers
@@ -36,6 +43,13 @@ function securityHeadersMiddleware(req, res, next) {
   }
 
   // Strict CSP Level 3 preventing XSS, CSS <style> Injection & Mixed Content
+  const scriptSrc = hasRecaptchaKey
+    ? "script-src 'self' https://unpkg.com https://www.google.com https://www.gstatic.com"
+    : "script-src 'self' https://unpkg.com";
+  const frameSrc = hasRecaptchaKey
+    ? "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://www.google.com https://recaptcha.google.com"
+    : "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com";
+
   const csp = isSylvaHeroFrame
     ? [
         "default-src 'self'",
@@ -53,7 +67,7 @@ function securityHeadersMiddleware(req, res, next) {
       ]
     : [
         "default-src 'self'",
-        "script-src 'self' https://unpkg.com",
+        scriptSrc,
         "script-src-attr 'none'",
         "style-src 'self' https://fonts.googleapis.com https://unpkg.com",
         "style-src-elem 'self' https://fonts.googleapis.com https://unpkg.com",
@@ -61,7 +75,7 @@ function securityHeadersMiddleware(req, res, next) {
         "font-src 'self' https://fonts.gstatic.com data:",
         "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://unpkg.com",
         "media-src 'self' blob:",
-        "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
+        frameSrc,
         "connect-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",

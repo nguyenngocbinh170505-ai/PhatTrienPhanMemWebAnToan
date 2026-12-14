@@ -1038,3 +1038,53 @@
     transition: none;
   }
 }
+
+/* ---------------- Stage 9: Forgot & Reset Password Controls ---------------- */
+#page-auth .auth-recaptcha-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#page-auth .auth-recaptcha-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+  color: var(--primary);
+  cursor: pointer;
+}
+
+#page-auth .auth-recaptcha-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--emerald);
+  cursor: pointer;
+}
+
+#page-auth .auth-recaptcha-meta {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+#page-auth .auth-token-pill {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--emerald-bg);
+  border: 1px solid rgba(26, 60, 46, 0.25);
+  color: var(--emerald-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+#page-auth .auth-totp-panel {
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-canvas);
+}

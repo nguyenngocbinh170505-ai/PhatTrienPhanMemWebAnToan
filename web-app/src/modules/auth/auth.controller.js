@@ -22,6 +22,11 @@ const { sendRegistrationOtpEmail, isSmtpConfigured } = require('../../utils/mail
 const { cleanString, isValidEmail, isValidPhone, validateStrongPassword } = require('../../middlewares/validate.middleware');
 const { logAudit } = require('../../utils/logger');
 const { ensureCsrfCookie } = require('../../middlewares/csrf.middleware');
+const { ipBlocker } = require('../../../../middlewares/ipBlocker');
+const { forgotPasswordRateLimit, resetPasswordRateLimit } = require('../../middlewares/rateLimit.middleware');
+const { recaptchaMiddleware } = require('../../middlewares/recaptcha.middleware');
+const { getConfig } = require('../../config/env');
+const { requestPasswordReset, executePasswordReset } = require('./auth.service');
 
 const OTP_HMAC_KEY = process.env.SESSION_SECRET || 'SafeLandPro-OTP-HMAC-Key-2026';
 const OTP_TTL_MS = 5 * 60 * 1000;
@@ -53,11 +58,14 @@ function registerAuthRoutes(app) {
   // Fetch CSRF token & current user session
   app.get('/api/auth/me', (req, res) => {
     const csrfToken = ensureCsrfCookie(req, res);
+    const cfg = getConfig();
     res.json(200, {
       csrfToken,
       user: req.user ? sanitizeUser(req.user) : null,
       protocol: req.isSecure ? 'https' : 'http',
       smtp_configured: isSmtpConfigured(),
+      recaptcha_site_key: cfg.recaptchaSiteKey || '',
+      reset_token_ttl_minutes: cfg.resetTokenTtlMinutes,
       demo_mode: process.env.NODE_ENV !== 'production'
     });
   });
@@ -528,6 +536,32 @@ function registerAuthRoutes(app) {
         timestamp: Date.now()
       }
     });
+  });
+
+  // OWASP Endpoint 1: Forgot Password (Email Reset Link)
+  // Required middleware order: ipBlocker -> forgotPasswordRateLimit -> recaptchaMiddleware -> Controller
+  app.post('/api/auth/forgot-password', ipBlocker, forgotPasswordRateLimit, recaptchaMiddleware, async (req, res) => {
+    const result = await requestPasswordReset({
+      email: req.body?.email,
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'] || ''
+    });
+    return res.json(result.status, result.body);
+  });
+
+  // OWASP Endpoint 2: Reset Password (SHA-256 Token + Argon2id + Admin 2FA + Session Revocation)
+  app.post('/api/auth/reset-password', ipBlocker, resetPasswordRateLimit, async (req, res) => {
+    const result = await executePasswordReset({
+      token: req.body?.token,
+      newPassword: req.body?.newPassword ?? req.body?.new_password,
+      totpCode: req.body?.totpCode ?? req.body?.totp_code ?? req.body?.otp_code,
+      ip: req.clientIp,
+      userAgent: req.headers['user-agent'] || ''
+    });
+    if (result.status === 200) {
+      clearSessionCookie(res);
+    }
+    return res.json(result.status, result.body);
   });
 
   // Password & MFA Recovery Request (Stitch Recovery Screen)
