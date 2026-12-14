@@ -171,7 +171,7 @@ window.AdminModule = (function () {
   function paintSocShell(root, user) {
     const k = state.overview.kpis;
     const perms = user.permissions;
-    const flaggedCount = (state.moderation || []).filter((p) => p.moderation_status === 'pending').length;
+    const flaggedCount = (state.moderation || []).filter((p) => p.moderation_status === 'pending' || p.moderation_status === 'PRICE_ALERT').length;
 
     root.innerHTML = `
       <div class="soc-shell">
@@ -232,7 +232,7 @@ window.AdminModule = (function () {
         if (eventFilter === 'xss') return ev.event_type === 'XSS_ATTEMPT';
         return ev.event_type === 'DDOS_RATE_LIMIT' || ev.event_type === 'BRUTE_FORCE';
       });
-      const flagged = (state.moderation || []).filter((p) => p.moderation_status === 'pending').slice(0, 4);
+      const flagged = (state.moderation || []).filter((p) => p.moderation_status === 'pending' || p.moderation_status === 'PRICE_ALERT').slice(0, 4);
 
       return `
         <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px">

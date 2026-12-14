@@ -8,6 +8,7 @@ const { requirePermission, sanitizeUser } = require('../../middlewares/auth.midd
 const { cleanString, toSafeNumber, isValidSafeUrl } = require('../../middlewares/validate.middleware');
 const { logAudit, logSecurityEvent } = require('../../utils/logger');
 const { analyzeListing } = require('../../utils/listing-fraud-detector');
+const { evaluateRealtimeListingPrice } = require('../../utils/price-anomaly');
 const { hydrateProperty } = require('./properties.controller');
 
 const { VERIFIED_IMAGES_DIR: UPLOADS_DIR, stripJpegExif, QUARANTINE_DIR } = require('../../middlewares/upload.middleware');
@@ -232,10 +233,40 @@ function registerAgentRoutes(app) {
       description,
       address
     });
+    const priceCheck = evaluateRealtimeListingPrice(db, {
+      title,
+      district,
+      province,
+      propertyType: propType,
+      transactionType: txType,
+      price,
+      area
+    });
 
-    // Auto-quarantine suspicious listings immediately as pending + hidden from public
-    const modStatus = fraud.violated ? 'pending' : (req.user.role === 'admin' ? 'approved' : 'pending');
-    const isVisible = fraud.violated ? 0 : (modStatus === 'approved' ? 1 : 0);
+    if (priceCheck.flagged) {
+      logSecurityEvent({
+        eventType: 'PRICE_ANOMALY_DETECTED',
+        severity: 'HIGH',
+        ip: req.clientIp,
+        method: 'POST',
+        path: '/api/agent/listings',
+        ruleMatched: `PRICE-ANOMALY-${priceCheck.category}`,
+        payloadSample: `${code}: ${priceCheck.reason} (${priceCheck.unitPriceMillionM2} vs ${priceCheck.benchmarkMillionM2} tr/m²)`,
+        actionTaken: 'PRICE_ALERT'
+      });
+    }
+
+    const combinedNote = [fraud.moderationNote, priceCheck.flagged ? priceCheck.moderationNote : '']
+      .filter(Boolean)
+      .join(' ; ')
+      .slice(0, 500);
+    const anyFlagged = Boolean(fraud.violated || priceCheck.flagged);
+
+    // Auto-quarantine suspicious or price-anomalous listings immediately (hidden from public)
+    const modStatus = priceCheck.flagged
+      ? 'PRICE_ALERT'
+      : (fraud.violated ? 'pending' : (req.user.role === 'admin' ? 'approved' : 'pending'));
+    const isVisible = anyFlagged ? 0 : (modStatus === 'approved' ? 1 : 0);
 
     const info = db.prepare(`
       INSERT INTO properties (
@@ -248,22 +279,39 @@ function registerAgentRoutes(app) {
       code, req.user.id, title, txType, propType, province, district, ward, address || `${ward}, ${district}, ${province}`,
       price, area, bedrooms, bathrooms, floors, direction, legalStatus, description,
       JSON.stringify(images), finalVideoUrl, vr360Theme, lat, lng, JSON.stringify(amenities),
-      tier, modStatus, fraud.moderationNote, isVisible, now, now + 30 * 86400000, now, now
+      tier, modStatus, combinedNote, isVisible, now, now + 30 * 86400000, now, now
     );
 
-    // Notify all active Moderators & Admins in real-time when a new listing awaits moderation
-    if (modStatus === 'pending') {
+    // Notify seller to confirm abnormal price in real time
+    if (priceCheck.flagged) {
+      createNotification({
+        userId: req.user.id,
+        category: 'price_alert',
+        title: `⚠ Xác nhận lại giá tin ${code}: ${priceCheck.reason}`,
+        body: `Đơn giá ${priceCheck.unitPriceMillionM2} tr/m² (lệch -${priceCheck.dropPercent}% so với mặt bằng ${priceCheck.benchmarkMillionM2} tr/m²). ${priceCheck.ownerSuggestion}`,
+        linkView: 'agent',
+        linkTab: 'listings'
+      });
+    }
+
+    // Notify all active Moderators & Admins in real-time when a new listing awaits moderation or triggers PRICE_ALERT
+    if (modStatus === 'pending' || modStatus === 'PRICE_ALERT') {
       const reviewers = db.prepare("SELECT id FROM users WHERE role IN ('admin', 'moderator') AND is_active = 1").all();
       for (const rv of reviewers) {
+        const isAlert = anyFlagged;
         createNotification({
           userId: rv.id,
-          category: fraud.violated ? 'security_alert' : 'moderation',
-          title: fraud.violated ? `🚩 Cảnh báo tin nghi lừa đảo: ${code}` : `📋 Tin mới chờ duyệt: ${code}`,
-          body: fraud.violated
-            ? `${req.user.full_name} đăng tin "${title}" có dấu hiệu vi phạm: ${fraud.flagReasons.join('; ')}`
-            : `${req.user.full_name} vừa đăng tin "${title}" (${district}, ${province}) — bấm để xem ảnh và duyệt ngay.`,
+          category: isAlert ? 'security_alert' : 'moderation',
+          title: priceCheck.flagged
+            ? `💰 Cảnh báo bất thường giá (${code}): ${priceCheck.reason}`
+            : (fraud.violated ? `🚩 Cảnh báo tin nghi lừa đảo: ${code}` : `📋 Tin mới chờ duyệt: ${code}`),
+          body: priceCheck.flagged
+            ? `${req.user.full_name} đăng tin "${title}" (${district}, ${province}) đơn giá ${priceCheck.unitPriceMillionM2} tr/m² vs TB ${priceCheck.benchmarkMillionM2} tr/m² (lệch -${priceCheck.dropPercent}%).`
+            : (fraud.violated
+              ? `${req.user.full_name} đăng tin "${title}" có dấu hiệu vi phạm: ${fraud.flagReasons.join('; ')}`
+              : `${req.user.full_name} vừa đăng tin "${title}" (${district}, ${province}) — bấm để xem ảnh và duyệt ngay.`),
           linkView: 'admin',
-          linkTab: fraud.violated ? 'flagged' : 'moderation'
+          linkTab: isAlert ? 'flagged' : 'moderation'
         });
       }
     }
@@ -276,26 +324,37 @@ function registerAgentRoutes(app) {
       `).run(genInvoiceCode(), req.user.id, -cost, `Đăng tin gói ${tier.toUpperCase()} mã ${code}`, now);
     }
 
+    const allFlagReasons = [...(fraud.flagReasons || [])];
+    if (priceCheck.flagged) {
+      allFlagReasons.push(`${priceCheck.reason} (${priceCheck.unitPriceMillionM2} vs ${priceCheck.benchmarkMillionM2} tr/m², -${priceCheck.dropPercent}%)`);
+    }
+
     logAudit({
       user: req.user,
-      action: fraud.violated ? 'LISTING_AUTO_FLAGGED' : 'LISTING_CREATED',
+      action: priceCheck.flagged ? 'PRICE_ANOMALY_FLAGGED' : (fraud.violated ? 'LISTING_AUTO_FLAGGED' : 'LISTING_CREATED'),
       resource: `/api/agent/listings/${info.lastInsertRowid}`,
-      severity: fraud.violated ? 'WARN' : 'INFO',
+      severity: anyFlagged ? 'WARN' : 'INFO',
       ip: req.clientIp,
-      details: fraud.violated
-        ? `Tự động gắn cờ ${code}: ${fraud.flagReasons.join('; ')}`
+      details: anyFlagged
+        ? `Tự động gắn cờ ${code}: ${allFlagReasons.join('; ')}`
         : `Tạo tin ${code} (${tier}, trạng thái duyệt: ${modStatus})`
     });
+
+    const responseMsg = priceCheck.flagged
+      ? `⚠️ Cảnh báo PRICE_ALERT: ${priceCheck.reason} (đơn giá ${priceCheck.unitPriceMillionM2} tr/m² thấp hơn ${priceCheck.dropPercent}% so với mặt bằng ${priceCheck.benchmarkMillionM2} tr/m²). Tin tạm ẩn chờ xác nhận giá!`
+      : (fraud.violated
+        ? '⚠️ Tin đăng bị phát hiện dấu hiệu nghi vấn lừa đảo (từ khóa/SĐT đen/link cấm) và đã tự động gắn cờ PENDING_REVIEW chờ kiểm duyệt!'
+        : (modStatus === 'approved' ? 'Đã đăng tin thành công!' : 'Đăng tin thành công! Tin đang chờ kiểm duyệt viên phê duyệt hiển thị.'));
 
     res.json(201, {
       id: info.lastInsertRowid,
       code,
       moderation_status: modStatus,
-      flagged: fraud.violated,
-      flag_reasons: fraud.flagReasons,
-      message: fraud.violated
-        ? '⚠️ Tin đăng bị phát hiện dấu hiệu nghi vấn lừa đảo (từ khóa/SĐT đen/link cấm) và đã tự động gắn cờ PENDING_REVIEW chờ kiểm duyệt!'
-        : (modStatus === 'approved' ? 'Đã đăng tin thành công!' : 'Đăng tin thành công! Tin đang chờ kiểm duyệt viên phê duyệt hiển thị.')
+      flagged: anyFlagged,
+      price_alert: Boolean(priceCheck.flagged),
+      price_anomaly: priceCheck.flagged ? priceCheck : null,
+      flag_reasons: allFlagReasons,
+      message: responseMsg
     });
   });
 
@@ -320,13 +379,53 @@ function registerAgentRoutes(app) {
     const direction = b.direction ? cleanString(b.direction, 30) : existing.direction;
 
     const textModified = b.title !== undefined || b.description !== undefined;
+    const priceOrAreaChanged = (b.price !== undefined && Number(b.price) !== Number(existing.price))
+      || (b.area !== undefined && Number(b.area) !== Number(existing.area));
     const fraud = textModified
       ? evaluateListingFraud({ req, code: existing.code, method: 'PUT', path: `/api/agent/listings/${id}`, title, description })
-      : { violated: false, flagReasons: [], moderationNote: existing.moderation_note || '' };
+      : { violated: false, flagReasons: [], moderationNote: '' };
+    const priceCheck = priceOrAreaChanged
+      ? evaluateRealtimeListingPrice(db, {
+          id,
+          title,
+          district: existing.district,
+          province: existing.province,
+          propertyType: existing.property_type,
+          transactionType: existing.transaction_type,
+          price,
+          area
+        })
+      : { flagged: false };
 
-    const finalModStatus = fraud.violated ? 'pending' : existing.moderation_status;
-    const finalVisible = fraud.violated ? 0 : isVisible;
-    const finalModNote = fraud.violated ? fraud.moderationNote : (existing.moderation_note || '');
+    if (priceCheck.flagged) {
+      logSecurityEvent({
+        eventType: 'PRICE_ANOMALY_DETECTED',
+        severity: 'HIGH',
+        ip: req.clientIp,
+        method: 'PUT',
+        path: `/api/agent/listings/${id}`,
+        ruleMatched: `PRICE-ANOMALY-${priceCheck.category}`,
+        payloadSample: `${existing.code}: ${priceCheck.reason} (${priceCheck.unitPriceMillionM2} vs ${priceCheck.benchmarkMillionM2} tr/m²)`,
+        actionTaken: 'PRICE_ALERT'
+      });
+      createNotification({
+        userId: existing.seller_id,
+        category: 'price_alert',
+        title: `⚠ Xác nhận lại giá tin ${existing.code}: ${priceCheck.reason}`,
+        body: `Đơn giá ${priceCheck.unitPriceMillionM2} tr/m² (lệch -${priceCheck.dropPercent}% so với mặt bằng ${priceCheck.benchmarkMillionM2} tr/m²). ${priceCheck.ownerSuggestion}`,
+        linkView: 'agent',
+        linkTab: 'listings'
+      });
+    }
+
+    const anyFlagged = Boolean(fraud.violated || priceCheck.flagged);
+    const finalModStatus = priceCheck.flagged
+      ? 'PRICE_ALERT'
+      : (fraud.violated ? 'pending' : (priceOrAreaChanged && existing.moderation_status === 'PRICE_ALERT' ? 'pending' : existing.moderation_status));
+    const finalVisible = anyFlagged ? 0 : isVisible;
+    const finalModNote = anyFlagged
+      ? [fraud.violated ? fraud.moderationNote : '', priceCheck.flagged ? priceCheck.moderationNote : ''].filter(Boolean).join(' ; ').slice(0, 500)
+      : (priceOrAreaChanged && existing.moderation_status === 'PRICE_ALERT' ? '' : (existing.moderation_note || ''));
 
     db.prepare(`
       UPDATE properties
@@ -334,23 +433,32 @@ function registerAgentRoutes(app) {
       WHERE id = ?
     `).run(title, price, area, description, saleStatus, finalVisible, finalModStatus, finalModNote, legalStatus, direction, Date.now(), id);
 
+    const allFlagReasons = [...(fraud.flagReasons || [])];
+    if (priceCheck.flagged) {
+      allFlagReasons.push(`${priceCheck.reason} (${priceCheck.unitPriceMillionM2} vs ${priceCheck.benchmarkMillionM2} tr/m², -${priceCheck.dropPercent}%)`);
+    }
+
     logAudit({
       user: req.user,
-      action: fraud.violated ? 'LISTING_AUTO_FLAGGED' : 'LISTING_UPDATED',
+      action: priceCheck.flagged ? 'PRICE_ANOMALY_FLAGGED' : (fraud.violated ? 'LISTING_AUTO_FLAGGED' : 'LISTING_UPDATED'),
       resource: `/api/agent/listings/${id}`,
-      severity: fraud.violated ? 'WARN' : 'INFO',
+      severity: anyFlagged ? 'WARN' : 'INFO',
       ip: req.clientIp,
-      details: fraud.violated
-        ? `Cập nhật chứa dấu hiệu lừa đảo (${existing.code}): ${fraud.flagReasons.join('; ')}`
+      details: anyFlagged
+        ? `Cập nhật bất thường (${existing.code}): ${allFlagReasons.join('; ')}`
         : `Cập nhật tin ${existing.code} (status=${saleStatus}, visible=${finalVisible})`
     });
 
     res.json(200, {
-      flagged: fraud.violated,
-      flag_reasons: fraud.flagReasons,
-      message: fraud.violated
-        ? '⚠️ Nội dung cập nhật chứa dấu hiệu nghi vấn lừa đảo và đã tự động gắn cờ PENDING_REVIEW!'
-        : 'Cập nhật tin đăng thành công!'
+      flagged: anyFlagged,
+      price_alert: Boolean(priceCheck.flagged),
+      moderation_status: finalModStatus,
+      flag_reasons: allFlagReasons,
+      message: priceCheck.flagged
+        ? `⚠️ Cảnh báo PRICE_ALERT: ${priceCheck.reason} (đơn giá ${priceCheck.unitPriceMillionM2} tr/m², thấp hơn ${priceCheck.dropPercent}% so với mặt bằng ${priceCheck.benchmarkMillionM2} tr/m²).`
+        : (fraud.violated
+          ? '⚠️ Nội dung cập nhật chứa dấu hiệu nghi vấn lừa đảo và đã tự động gắn cờ PENDING_REVIEW!'
+          : 'Cập nhật tin đăng thành công!')
     });
   });
 

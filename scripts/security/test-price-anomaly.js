@@ -9,6 +9,7 @@ const { DatabaseSync } = require('node:sqlite');
 
 const logger = require('../utils/logger');
 const { analyzePriceAnomalies } = require('./price-anomaly-detector');
+const { normalizeDistrictName, evaluateRealtimeListingPrice } = require('../../web-app/src/utils/price-anomaly');
 
 const REPO_ROOT = logger.REPO_ROOT;
 const SOURCE_DB = path.join(REPO_ROOT, 'web-app', 'prisma', 'dev.db');
@@ -205,7 +206,52 @@ async function main() {
     assert.equal(secondJson.flaggedCount, 0, 'Already flagged PRICE_ALERT listings must not trigger duplicate alerts');
     console.log('[PASS] 5. Kiểm tra idempotency: lần quét lại không báo trùng các tin đã mang trạng thái PRICE_ALERT.');
 
-    console.log('\nTẤT CẢ 5 KIỂM THỬ NGHIỆM THU GIAI ĐOẠN 6/7 ĐÃ ĐẠT (5/5 PASS).');
+    // -------------------------------------------------------------------------
+    // TEST 6: Kiểm tra đánh giá thời gian thực khi đăng tin trên Web API (chuẩn hóa quận & fallback)
+    // -------------------------------------------------------------------------
+    assert.equal(normalizeDistrictName('Quận Cầu Giấy'), normalizeDistrictName('Cầu Giấy'));
+    const rtDb = new DatabaseSync(tmpDbPath, { readOnly: true });
+    try {
+      const validRealtime = evaluateRealtimeListingPrice(rtDb, {
+        title: 'Mẫu 1 hợp lệ',
+        district: 'Cầu Giấy',
+        province: 'Hà Nội',
+        propertyType: 'Căn hộ',
+        transactionType: 'buy',
+        price: 5500000000,
+        area: 100
+      });
+      assert.equal(validRealtime.flagged, false, 'Mẫu 1 hợp lệ 55tr/m² không được gắn cờ');
+
+      const baitRealtime = evaluateRealtimeListingPrice(rtDb, {
+        title: 'Mẫu 2 mồi câu 2 tỷ',
+        district: 'Cầu Giấy',
+        province: 'Hà Nội',
+        propertyType: 'Căn hộ',
+        transactionType: 'buy',
+        price: 2000000000,
+        area: 100
+      });
+      assert.equal(baitRealtime.flagged, true, 'Mẫu 2 giá 2 tỷ / 100m² (20tr/m²) phải bị gắn cờ thời gian thực');
+      assert.equal(baitRealtime.category, 'BAIT_LOW_PRICE');
+
+      const fallbackTypoRealtime = evaluateRealtimeListingPrice(rtDb, {
+        title: 'Mẫu nhập nhầm 5 triệu khi chọn mặc định TP. Thủ Đức',
+        district: 'TP. Thủ Đức',
+        province: 'TP. Hồ Chí Minh',
+        propertyType: 'Căn hộ',
+        transactionType: 'buy',
+        price: 5000000,
+        area: 100
+      });
+      assert.equal(fallbackTypoRealtime.flagged, true, 'Fallback phân khúc vẫn phải bắt được tin 5 triệu');
+      assert.equal(fallbackTypoRealtime.category, 'UNIT_TYPO');
+    } finally {
+      rtDb.close();
+    }
+    console.log('[PASS] 6. Đánh giá thời gian thực POST/PUT chuẩn hóa quận/huyện & fallback bắt chuẩn Mẫu 1/Mẫu 2.');
+
+    console.log('\nTẤT CẢ 6 KIỂM THỬ NGHIỆM THU GIAI ĐOẠN 6/7 ĐÃ ĐẠT (6/6 PASS).');
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
   }

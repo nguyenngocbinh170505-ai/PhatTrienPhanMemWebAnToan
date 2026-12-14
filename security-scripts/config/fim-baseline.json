@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T19:02:37.234Z",
+  "generatedAt": "2026-12-14T19:48:59.380Z",
   "algorithm": "SHA-256",
   "monitoredRoot": "web-app/src",
   "files": {
@@ -17,7 +17,7 @@
     "web-app/src/middlewares/upload.middleware.js": "05478bf10d4d722a10fbcd6123d8ed881da887c6d117a3f13890610f8d3ef1c1",
     "web-app/src/middlewares/validate.middleware.js": "6a5fbb73917e27e969a6712da98111c0a5f8cb9dab4c8ea48c1b63c6bcbaee4d",
     "web-app/src/middlewares/waf.middleware.js": "f75be674f514adba762a85f9e06a1cc94b3ffca78fd9fbd993610fa31d868aff",
-    "web-app/src/modules/admin/admin.controller.js": "df12c8c94cfc83e96bd3176a075c05fa440469b53503817e2aa7b32fa132f78a",
+    "web-app/src/modules/admin/admin.controller.js": "bf7665b2717a5a43e1b8021290c4eef65507af06e5df708afd40e50016994f09",
     "web-app/src/modules/admin/admin.routes.js": "09190475e5efaecadf81377809ef11b3815f4e8664e272bd2ac296048477e968",
     "web-app/src/modules/admin/assistant.routes.js": "5b422842201962db998f0863c913947b936566351dc34c8855c69ea82956c3cc",
     "web-app/src/modules/admin/security.routes.js": "9dc544559263f7b29e31f6dcaffc88ae14361c6327a4a9c3faaced9602471b03",
@@ -27,7 +27,7 @@
     "web-app/src/modules/auth/auth.schema.js": "8585ac5ba209a631a6cbfc9ba2dc53a102e4f9861828c947a2aed5116107afa3",
     "web-app/src/modules/auth/auth.service.js": "268ac704eba239bce4f091388c10f94eaa9c304194518e762146d7d59ade7f00",
     "web-app/src/modules/documents/documents.routes.js": "4891234054be4c59530e6404b54e07ab7a40e9aaf62d8c3f1b8c389a110fa810",
-    "web-app/src/modules/properties/agent.controller.js": "59e6bedba0176f066743ef3644248b1cd5ac9b03518cdd26221cbec72cefe73d",
+    "web-app/src/modules/properties/agent.controller.js": "cd9afe8f822c1352ec0212286b86443548444a84e48494e42b74edc77b4b031e",
     "web-app/src/modules/properties/properties.controller.js": "d4b731efd4daf0a2394b40522991ef09e4b5edb4793d6a5412c06350b1f48c62",
     "web-app/src/modules/properties/properties.routes.js": "e246a5720cf0be0b1d4beb155fb7f1b4be8d304bf2b5256361a1a24654eafbe5",
     "web-app/src/router.js": "90f4c062a34ddefbf0c40fc116f6a0dc72f306e469fdf4cf697c634e035c5d49",
@@ -37,6 +37,7 @@
     "web-app/src/utils/listing-fraud-detector.js": "666d0497b2d6956e90555575bc811c2a5b1f0b65659c74778562796fbdec1287",
     "web-app/src/utils/logger.js": "683c50eeb028266b88f1ae969f6d54295554418f7bc91d0298b16dc72c7593b1",
     "web-app/src/utils/mailer.js": "4e1aab4f8717e92d955b912c28f1cac213502902dae3c6909003992440797d1e",
+    "web-app/src/utils/price-anomaly.js": "f3c3fa7059cab1cdfd7eb5378e19053bbebe00034a13025ffbc2fdd4420921d7",
     "web-app/src/utils/sanitizer.js": "d0836d78012d71f809bb6f11db0140e929aa8f6a17e140b13a2c6e51371c4350",
     "web-app/src/utils/totp.js": "3a39b5db68126b87b5a3a3a206cec1f227183c2ca4e21d6e87277c6833501ada"
   }

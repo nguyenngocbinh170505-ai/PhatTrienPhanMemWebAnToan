@@ -54,7 +54,7 @@ function registerAdminRoutes(app) {
     const rows = db.prepare(`
       SELECT p.*, u.full_name AS seller_name, u.phone AS seller_phone, u.ekyc_status AS seller_ekyc
       FROM properties p JOIN users u ON u.id = p.seller_id
-      ORDER BY CASE p.moderation_status WHEN 'pending' THEN 0 WHEN 'rejected' THEN 1 ELSE 2 END ASC, p.created_at DESC
+      ORDER BY CASE p.moderation_status WHEN 'PRICE_ALERT' THEN 0 WHEN 'pending' THEN 1 WHEN 'rejected' THEN 2 ELSE 3 END ASC, p.created_at DESC
     `).all().map((row) => ({
       ...hydrateProperty(row),
       moderation_note: row.moderation_note || ''

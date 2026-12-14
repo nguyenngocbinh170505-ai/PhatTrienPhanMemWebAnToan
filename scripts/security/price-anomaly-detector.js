@@ -6,6 +6,7 @@ const cron = require('node-cron');
 const logger = require('../utils/logger');
 const { sendAlert } = require('../utils/notifier');
 const { createPrismaBridge } = require('../utils/prisma-bridge');
+const { normalizeDistrictName } = require('../../web-app/src/utils/price-anomaly');
 
 const REPO_ROOT = logger.REPO_ROOT;
 
@@ -148,13 +149,14 @@ function analyzePriceAnomalies(listings, cfg = getConfig()) {
     });
   }
 
-  // Group by (district, propertyType, transactionType) so rental vs sale never mix
+  // Group by normalized (district, propertyType, transactionType) so "Quận Cầu Giấy" === "Cầu Giấy"
   const groups = new Map();
   for (const item of validListings) {
     if (item.normStatus === 'PRICE_ALERT' || item.normStatus === 'REJECTED' || item.normStatus === 'REMOVED') {
       continue;
     }
-    const key = `${item.district}||${item.propertyType}||${item.transactionType}`;
+    const normDistrict = normalizeDistrictName(item.district) || item.district.toLowerCase();
+    const key = `${normDistrict}||${item.propertyType}||${item.transactionType}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(item);
   }
