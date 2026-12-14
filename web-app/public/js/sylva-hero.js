@@ -13,7 +13,7 @@
 
   const FRAME_SANDBOX = 'allow-downloads allow-forms allow-modals allow-popups allow-same-origin allow-scripts';
   const SYLVA_SOURCE_URL = '/landing-pages/inner-green-3d.html';
-  const SYLVA_TITLE = 'BĐS An Toàn — Nhà đất sổ đỏ gốc, xem trực tiếp chính chủ';
+  const SYLVA_TITLE = 'HTB LAND — Nhà đất sổ đỏ gốc, xem trực tiếp chính chủ';
   const STYLE_ID = 'threeui-page-customizer';
   const FONT_ID = 'threeui-page-fonts';
   const FONT_WEIGHTS = ['100', '200', '300', '400', '500', '600', '700', '800', '900'];
@@ -343,7 +343,7 @@ html, body {
 
     // 1. Ghost architectural watermark
     const ghost = doc.querySelector('.ghost');
-    if (ghost) ghost.textContent = 'BĐS AN TOÀN';
+    if (ghost) ghost.textContent = 'HTB LAND';
 
     // 2. Editorial Headline (Vietnamese, plain category + buyer value)
     const headlineLines = doc.querySelectorAll('.headline span i');
@@ -418,13 +418,13 @@ html, body {
       }
     }
 
-    // 8. Floating Specular Dock -> BĐS An Toàn Quick-Action Dock
+    // 8. Floating Specular Dock -> HTB LAND Quick-Action Dock
     const dock = doc.querySelector('.dock');
     if (dock) {
-      dock.setAttribute('aria-label', 'Lọc nhanh danh mục BĐS An Toàn');
+      dock.setAttribute('aria-label', 'Lọc nhanh danh mục HTB LAND');
       const dockItems = dock.querySelectorAll('.dock-item');
       if (dockItems[0]) {
-        dockItems[0].setAttribute('aria-label', 'BĐS An Toàn — Tất cả nhà đất');
+        dockItems[0].setAttribute('aria-label', 'HTB LAND — Tất cả nhà đất');
         dockItems[0].dataset.bdsAction = 'all';
         const svg = dockItems[0].querySelector('svg');
         if (svg) {

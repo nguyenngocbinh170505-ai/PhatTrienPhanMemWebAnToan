@@ -380,7 +380,7 @@ window.AgentModule = (function () {
       return `
         <div class="detail-layout" style="margin-top:0;margin-bottom:22px;align-items:start">
           <div class="card">
-            <h3 style="margin-top:0">Nạp tiền vào Ví BĐS An Toàn (VietQR / MoMo / Thẻ)</h3>
+            <h3 style="margin-top:0">Nạp tiền vào Ví HTB LAND (VietQR / MoMo / Thẻ)</h3>
             <form id="walletDepositForm" style="display:flex;flex-direction:column;gap:12px">
               <label>Số tiền nạp (VNĐ)
                 <input type="number" name="amount" value="2000000" min="50000" step="50000" required />
@@ -395,7 +395,7 @@ window.AgentModule = (function () {
               <div style="display:flex;align-items:center;gap:14px;background:var(--bg-canvas);padding:12px;border-radius:6px;border:1px solid var(--border)">
                 <div style="width:68px;height:68px;background:#fff;border:1px solid var(--accent);border-radius:4px;display:grid;place-items:center;font-weight:700;font-size:0.72rem;text-align:center;flex-shrink:0">VIETQR<br/>24/7</div>
                 <div class="muted" style="font-size:0.84rem">
-                  Ngân hàng: <strong>Vietcombank — BĐS An Toàn</strong><br/>
+                  Ngân hàng: <strong>Vietcombank — HTB LAND</strong><br/>
                   STK: <span class="mono">00110088996688</span><br/>
                   Nội dung: <span class="mono">NAPVI ${esc(user.email || '')}</span>
                 </div>
@@ -539,7 +539,7 @@ window.AgentModule = (function () {
       <div style="border:1px solid var(--accent);border-radius:6px;padding:22px">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px">
           <div>
-            <h3 style="margin:0;color:var(--primary)">HÓA ĐƠN ĐIỆN TỬ BĐS AN TOÀN</h3>
+            <h3 style="margin:0;color:var(--primary)">HÓA ĐƠN ĐIỆN TỬ HTB LAND</h3>
             <div class="muted" style="font-size:0.84rem">Mã hóa đơn: <strong class="mono">${esc(tx.invoice_code)}</strong></div>
           </div>
           <span class="tag tag-success">ĐÃ THANH TOÁN</span>

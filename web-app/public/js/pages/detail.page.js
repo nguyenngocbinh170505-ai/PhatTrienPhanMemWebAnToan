@@ -233,7 +233,7 @@ window.DetailPage = (function () {
       const isSaved = Boolean(window.SafeLandState.wishlistIds && window.SafeLandState.wishlistIds.has(p.id));
       const isCompared = Boolean(window.SafeLandState.compareIds && window.SafeLandState.compareIds.includes(p.id));
 
-      document.title = `${p.title} · BĐS An Toàn`;
+      document.title = `${p.title} · HTB LAND`;
 
       const defaultLoanPct = 70;
       const defaultRate = 7.2;
@@ -278,7 +278,7 @@ window.DetailPage = (function () {
           <div class="detail-media-stage" id="detailMediaPhoto">
             <div class="detail-gallery-main">
               <img id="detailMainImg" src="${esc(imgs[0])}" alt="${esc(p.title)}" />
-              <span class="detail-watermark-corner">BĐS An Toàn · #${esc(p.code)}</span>
+              <span class="detail-watermark-corner">HTB LAND · #${esc(p.code)}</span>
             </div>
             ${imgs.length > 1 ? `
               <div class="detail-thumbs">

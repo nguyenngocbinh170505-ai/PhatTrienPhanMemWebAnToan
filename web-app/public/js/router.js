@@ -16,17 +16,17 @@
 
 window.AppRouter = (function () {
   const PAGE_TITLES = {
-    home: 'BĐS An Toàn — Nhà đất sổ đỏ gốc, xem trực tiếp với chính chủ',
-    buy: 'Mua bán nhà đất đã đối chiếu sổ đỏ · BĐS An Toàn',
-    rent: 'Nhà đất cho thuê chính chủ · BĐS An Toàn',
-    catalog: 'Danh mục bất động sản đã xác thực · BĐS An Toàn',
-    detail: 'Hồ sơ chi tiết bất động sản · BĐS An Toàn',
-    agent: 'Kênh đăng tin & hồ sơ sổ đỏ · BĐS An Toàn',
-    map: 'Bản đồ tìm theo bán kính · BĐS An Toàn',
-    insights: 'Cẩm nang thị trường, Dự án & Phong thủy · BĐS An Toàn',
-    security: 'Pháp lý & Bảo vệ dữ liệu cá nhân · BĐS An Toàn',
-    auth: 'Đăng nhập & Xác thực tài khoản · BĐS An Toàn',
-    admin: 'Trung tâm Quản trị & Giám sát SOC · BĐS An Toàn'
+    home: 'HTB LAND — Nhà đất sổ đỏ gốc, xem trực tiếp với chính chủ',
+    buy: 'Mua bán nhà đất đã đối chiếu sổ đỏ · HTB LAND',
+    rent: 'Nhà đất cho thuê chính chủ · HTB LAND',
+    catalog: 'Danh mục bất động sản đã xác thực · HTB LAND',
+    detail: 'Hồ sơ chi tiết bất động sản · HTB LAND',
+    agent: 'Kênh đăng tin & hồ sơ sổ đỏ · HTB LAND',
+    map: 'Bản đồ tìm theo bán kính · HTB LAND',
+    insights: 'Cẩm nang thị trường, Dự án & Phong thủy · HTB LAND',
+    security: 'Pháp lý & Bảo vệ dữ liệu cá nhân · HTB LAND',
+    auth: 'Đăng nhập & Xác thực tài khoản · HTB LAND',
+    admin: 'Trung tâm Quản trị & Giám sát SOC · HTB LAND'
   };
 
   let onRouteChange = null;

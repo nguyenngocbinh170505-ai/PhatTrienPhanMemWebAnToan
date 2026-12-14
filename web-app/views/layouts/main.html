@@ -6,15 +6,15 @@
   <meta name="page-type" content="service" />
   <meta name="site-kind" content="other" />
   <meta name="theme-color" content="#F1F1EE" />
-  <title>BĐS An Toàn — Nhà đất sổ đỏ gốc, xem trực tiếp với chính chủ</title>
-  <link rel="icon" type="image/svg+xml" href="/images/htb-land-logo.svg" />
+  <title>HTB LAND — Nhà đất sổ đỏ gốc, xem trực tiếp với chính chủ</title>
+  <link rel="icon" type="image/svg+xml" href="/images/htb-land-logo.svg?v=2" />
   <meta name="description" content="Danh mục căn hộ, nhà phố và biệt thự đã đối chiếu sổ đỏ gốc và định danh người đăng tại Hà Nội, TP. Hồ Chí Minh, Đà Nẵng cùng 63 tỉnh thành." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
   <!-- Shared Shell & Design System -->
-  <link rel="stylesheet" href="/css/styles.css?v=36" />
+  <link rel="stylesheet" href="/css/styles.css?v=37" />
   <link rel="stylesheet" href="/css/uiverse-elements.css?v=35" />
   <link rel="stylesheet" href="/css/features-restored.css?v=36" />
   <!-- Independent Per-Page Stylesheets (Admin CSS is lazy-loaded strictly for admin:panel accounts) -->
@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="/css/pages/catalog.css?v=35" />
   <link rel="stylesheet" href="/css/pages/detail.css?v=29" />
   <link rel="stylesheet" href="/css/pages/agent.css?v=29" />
-  <link rel="stylesheet" href="/css/pages/auth.css?v=39" />
+  <link rel="stylesheet" href="/css/pages/auth.css?v=40" />
   <link rel="stylesheet" href="/css/pages/security.css?v=29" />
 </head>
 <body>
@@ -31,15 +31,14 @@
   <!-- Shared Quiet Luxury Glass-Stone Header -->
   <header class="navbar" id="navbar">
     <div class="nav-inner">
-      <a href="/" class="brand" data-route="/">
+      <a href="/" class="brand" data-route="/" aria-label="HTB LAND — Trang chủ">
         <span class="brand-seal" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter">
-            <path d="M4 11.5 12 4l8 7.5"></path>
-            <path d="M6.5 9.5V20h11V9.5"></path>
-            <path d="M10 20v-5.5h4V20"></path>
-          </svg>
+          <img src="/images/htb-land-logo.svg?v=2" alt="" width="36" height="36" class="brand-logo-img" />
         </span>
-        <span class="brand-text">BĐS An Toàn</span>
+        <span class="brand-lockup">
+          <span class="brand-text">HTB <span class="brand-text-accent">LAND</span></span>
+          <span class="brand-sub">SỔ ĐỎ ĐỐI CHIẾU</span>
+        </span>
       </a>
 
       <nav class="nav-links" id="mainNav" aria-label="Điều hướng chính">
@@ -134,7 +133,7 @@
           <iframe
             id="sylvaHeroFrame"
             class="landing-page-frame__iframe"
-            title="BĐS An Toàn — Nhà đất sổ đỏ gốc, xem trực tiếp chính chủ"
+            title="HTB LAND — Nhà đất sổ đỏ gốc, xem trực tiếp chính chủ"
             src="/landing-pages/inner-green-3d.html"
             sandbox="allow-downloads allow-forms allow-modals allow-popups allow-same-origin allow-scripts"
             loading="eager"
@@ -546,9 +545,10 @@
   <footer class="footer" id="siteFooter">
     <div class="footer-inner">
       <div class="footer-brand">
-        <strong class="footer-wordmark">BĐS An Toàn</strong>
+        <img src="/images/htb-land-logo.svg?v=2" alt="" width="24" height="24" class="footer-logo-img" aria-hidden="true" />
+        <strong class="footer-wordmark">HTB <span>LAND</span></strong>
         <span class="footer-sep" aria-hidden="true">·</span>
-        <span class="muted">© 2026 BĐS An Toàn. Dữ liệu cá nhân được xử lý theo Nghị định 13/2023/NĐ-CP.</span>
+        <span class="muted">© 2026 HTB LAND. Dữ liệu cá nhân được xử lý theo Nghị định 13/2023/NĐ-CP.</span>
       </div>
       <div class="footer-links">
         <button type="button" class="link-btn" data-route="/">Trang chủ</button>
@@ -566,24 +566,24 @@
   <!-- Core Shared Runtime -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/js/api.js?v=33"></script>
-  <script src="/js/router.js?v=33"></script>
+  <script src="/js/router.js?v=34"></script>
   <script src="/js/luxury-motion.js?v=30"></script>
-  <script src="/js/sylva-hero.js?v=30"></script>
+  <script src="/js/sylva-hero.js?v=31"></script>
   <script src="/js/threeui-topo-shader.js?v=30"></script>
   <script src="/js/vr360.js?v=33"></script>
   <script src="/js/fengshui.js?v=33"></script>
   <script src="/js/map.js?v=33"></script>
-  <script src="/js/assistant.js?v=36"></script>
+  <script src="/js/assistant.js?v=37"></script>
   <!-- Independent Page Controllers (admin.page.js lazy-loads strictly for admin:panel accounts) -->
   <script src="/js/pages/home.page.js?v=33"></script>
   <script src="/js/pages/catalog.page.js?v=35"></script>
-  <script src="/js/pages/detail.page.js?v=35"></script>
+  <script src="/js/pages/detail.page.js?v=36"></script>
   <script src="/js/pages/map.page.js?v=33"></script>
   <script src="/js/pages/insights.page.js?v=33"></script>
-  <script src="/js/pages/agent.page.js?v=35"></script>
-  <script src="/js/pages/auth.page.js?v=38"></script>
-  <script src="/js/pages/security.page.js?v=30"></script>
+  <script src="/js/pages/agent.page.js?v=36"></script>
+  <script src="/js/pages/auth.page.js?v=39"></script>
+  <script src="/js/pages/security.page.js?v=31"></script>
   <!-- App Shell Orchestrator -->
-  <script src="/js/app.js?v=36"></script>
+  <script src="/js/app.js?v=37"></script>
 </body>
 </html>

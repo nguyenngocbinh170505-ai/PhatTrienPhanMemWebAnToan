@@ -54,7 +54,7 @@ window.AssistantWidget = (function () {
       </div>
 
       <!-- Expandable Chat Window -->
-      <section class="ai-panel hidden" id="aiChatPanel" aria-label="Trợ lý tư vấn BĐS An Toàn">
+      <section class="ai-panel hidden" id="aiChatPanel" aria-label="Trợ lý tư vấn HTB LAND">
         <header class="ai-header">
           <div class="ai-header-brand">
             <div class="ai-avatar">
@@ -126,7 +126,7 @@ window.AssistantWidget = (function () {
     box.innerHTML = `
       <div class="ai-msg ai-msg-bot">
         <div class="ai-bubble">
-          Xin chào! Mình là <strong>Trợ lý tư vấn BĐS An Toàn</strong> ✨<br/>
+          Xin chào! Mình là <strong>Trợ lý tư vấn HTB LAND</strong> ✨<br/>
           Bạn có thể hỏi mình <strong>bất cứ điều gì</strong>: tìm nhà đất theo ngân sách, xem phong thủy tuổi, tính trả góp ngân hàng, thủ tục sổ đỏ — hoặc bấm <strong>🤝 Gặp Môi giới</strong> để gặp trực tiếp người rao bán nhé!
         </div>
       </div>
@@ -204,7 +204,7 @@ window.AssistantWidget = (function () {
     const targetPropId = target?.id || (props[0]?.id || '');
     const sellerLabel = target
       ? `${target.seller_name} (${target.code} — ${target.title.slice(0, 38)}...)`
-      : (agentsList[0] ? `${agentsList[0].full_name} — Chuyên viên tư vấn` : 'Chuyên viên Môi giới BĐS An Toàn');
+      : (agentsList[0] ? `${agentsList[0].full_name} — Chuyên viên tư vấn` : 'Chuyên viên Môi giới HTB LAND');
 
     return `
       <div class="ai-handover-card">

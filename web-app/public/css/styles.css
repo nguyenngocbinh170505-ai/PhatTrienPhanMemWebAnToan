@@ -183,22 +183,57 @@ input, textarea {
   gap: 11px;
   text-decoration: none;
   color: var(--primary);
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 1.2rem;
-  letter-spacing: -0.02em;
   flex-shrink: 0;
 }
 
 .brand-seal {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: var(--surface);
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 6px 14px -8px rgba(17, 17, 16, 0.45);
+}
+
+.brand-logo-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+}
+
+.brand-lockup {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1;
+  gap: 3px;
+}
+
+.brand-text {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  color: var(--primary);
+}
+
+.brand-text-accent {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.brand-sub {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  text-transform: uppercase;
 }
 
 .nav-links {
@@ -2453,7 +2488,9 @@ tbody tr:hover td { background: #F5F5F4; }
 }
 
 .footer-brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.footer-wordmark { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; color: var(--primary); }
+.footer-logo-img { width: 24px; height: 24px; border-radius: 5px; display: block; flex-shrink: 0; }
+.footer-wordmark { font-family: var(--font-display); font-size: 1.05rem; font-weight: 600; letter-spacing: 0.03em; color: var(--primary); }
+.footer-wordmark span { color: var(--accent); font-weight: 500; }
 .footer-sep { color: var(--border-strong); }
 
 .footer-links { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
@@ -2505,8 +2542,10 @@ tbody tr:hover td { background: #F5F5F4; }
 
 @media (max-width: 720px) {
   :root { --gut: 16px; }
-  .brand { gap: 8px; font-size: 1.05rem; }
-  .brand-seal { width: 30px; height: 30px; }
+  .brand { gap: 9px; }
+  .brand-seal { width: 32px; height: 32px; }
+  .brand-text { font-size: 1.02rem; }
+  .brand-sub { display: none; }
   .nav-actions { gap: 10px; }
   .nav-actions .btn-text-nav { font-size: 0.9rem; padding: 10px 6px; min-height: 44px; }
   .nav-mobile-toggle { width: 44px; height: 44px; }

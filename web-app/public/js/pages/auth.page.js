@@ -24,9 +24,9 @@ window.AuthPage = (function () {
       badge: 'Chuẩn bảo mật TLS 1.3 · 2FA',
       title: 'Dành cho giao dịch minh bạch',
       subtitle: 'Kiểm duyệt pháp lý Sổ đỏ, xóa dữ liệu EXIF bảo vệ chủ nhà và xác thực môi giới eKYC trên từng hồ sơ.',
-      url: 'bdsantoan.vn/ho-so-phap-ly',
+      url: 'htbland.vn/ho-so-phap-ly',
       img: '/images/properties/penthouse-river.jpg',
-      alt: 'Penthouse ven sông đã xác thực pháp lý trên BĐS An Toàn',
+      alt: 'Penthouse ven sông đã xác thực pháp lý trên HTB LAND',
       frameKicker: 'Hồ sơ xác thực',
       frameTitle: 'Không gian sống tinh tuyển, pháp lý rõ ràng từng mét vuông.',
       tagRight: '✓ Sổ đỏ chính chủ',
@@ -37,7 +37,7 @@ window.AuthPage = (function () {
       badge: 'Xác thực đa lớp · Email OTP',
       title: 'Bảo vệ tài khoản đa lớp',
       subtitle: 'Mã hóa phiên bằng cookie HttpOnly & SameSite=Strict, bắt buộc TOTP 2FA cho quản trị và khóa brute-force tự động.',
-      url: 'bdsantoan.vn/bao-mat-tai-khoan',
+      url: 'htbland.vn/bao-mat-tai-khoan',
       img: '/images/properties/villa-thaodien.jpg',
       alt: 'Biệt thự Thảo Điền kiến trúc xanh với lớp bảo mật đa tầng',
       frameKicker: 'Lớp phòng thủ',
@@ -50,7 +50,7 @@ window.AuthPage = (function () {
       badge: 'Kết nối trực tiếp · Không trung gian',
       title: 'Kết nối trực tiếp chủ tin',
       subtitle: 'Đặt lịch xem nhà thực tế, trao đổi hai chiều với người phụ trách và nhận cảnh báo bất thường về giá khu vực.',
-      url: 'bdsantoan.vn/dat-lich-xem-nha',
+      url: 'htbland.vn/dat-lich-xem-nha',
       img: '/images/properties/duplex-hotay.jpg',
       alt: 'Căn hộ Duplex Hồ Tây với tính năng đặt lịch xem nhà trực tiếp',
       frameKicker: 'Lịch hẹn trực tiếp',
@@ -268,13 +268,17 @@ window.AuthPage = (function () {
         <div class="auth-split-shell">
           <!-- Left Centered Form Column with Subtle Architectural Matrix -->
           <div class="auth-form-col">
-            <button type="button" class="auth-brand-top" data-nav="home" aria-label="Về trang chủ BĐS An Toàn">
-              <span class="auth-brand-mark" aria-hidden="true">B</span>
-              <span>BĐS An Toàn</span>
+            <button type="button" class="auth-brand-top" data-nav="home" aria-label="Về trang chủ HTB LAND">
+              <span class="auth-brand-mark" aria-hidden="true">
+                <img src="/images/htb-land-logo.svg?v=2" alt="" width="26" height="26" />
+              </span>
+              <span>HTB LAND</span>
             </button>
 
             <div class="auth-form-inner ${authMode === 'register' ? 'auth-form-inner--wide' : ''}">
-              <div class="auth-monogram" aria-hidden="true">B</div>
+              <div class="auth-monogram" aria-hidden="true">
+                <img src="/images/htb-land-logo.svg?v=2" alt="" width="52" height="52" />
+              </div>
               <div class="auth-form-head">${headHtml}</div>
 
               <!-- Live Success / Failure / Lockout Alert Banner -->
@@ -564,7 +568,7 @@ window.AuthPage = (function () {
                   <div class="auth-browser-scrim"></div>
 
                   <div class="auth-mini-nav" aria-hidden="true">
-                    <span class="auth-mini-brand">BĐS An Toàn</span>
+                    <span class="auth-mini-brand">HTB LAND</span>
                     <span class="auth-mini-links"><span>Mua bán</span><span>Sổ đỏ</span><span>eKYC</span></span>
                     <span class="auth-mini-cta">Đặt lịch xem</span>
                   </div>
@@ -580,7 +584,7 @@ window.AuthPage = (function () {
                     <span class="auth-mini-bottom-cta"><span id="showcaseFrameCta">${esc(slide.ctaLabel)}</span> →</span>
                   </div>
 
-                  <div class="auth-mini-watermark">Verified · BĐS An Toàn</div>
+                  <div class="auth-mini-watermark">Verified · HTB LAND</div>
                 </div>
               </div>
 
@@ -685,8 +689,8 @@ window.AuthPage = (function () {
             window.history.replaceState({ page: 'auth' }, '', nextPath);
           }
           document.title = nextMode === 'register'
-            ? 'Đăng ký tài khoản xác thực · BĐS An Toàn'
-            : 'Đăng nhập & Xác thực tài khoản · BĐS An Toàn';
+            ? 'Đăng ký tài khoản xác thực · HTB LAND'
+            : 'Đăng nhập & Xác thực tài khoản · HTB LAND';
         }
         renderAuthPortal();
         return;

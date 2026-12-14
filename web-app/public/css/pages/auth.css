@@ -71,16 +71,22 @@
 }
 
 #page-auth .auth-brand-mark {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border-radius: 6px;
-  background: var(--ink-band);
-  color: #FFFFFF;
-  font-family: var(--font-display);
-  font-size: 0.875rem;
-  font-weight: 600;
-  display: inline-grid;
-  place-items: center;
+  background: transparent;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+#page-auth .auth-brand-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
 }
 
 #page-auth .auth-form-inner {
@@ -94,18 +100,22 @@
 }
 
 #page-auth .auth-monogram {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   margin: 0 auto 14px;
   border-radius: 13px;
-  background: linear-gradient(145deg, #214B3A 0%, #1A3C2E 52%, #7A5C3B 100%);
-  color: #FFFFFF;
-  font-family: var(--font-display);
-  font-size: 1.55rem;
-  font-weight: 600;
+  background: transparent;
+  overflow: hidden;
   display: grid;
   place-items: center;
-  box-shadow: 0 12px 24px -10px rgba(26, 60, 46, 0.55);
+  box-shadow: 0 14px 28px -12px rgba(26, 60, 46, 0.52);
+}
+
+#page-auth .auth-monogram img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
 }
 
 #page-auth .auth-form-head {

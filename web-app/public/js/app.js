@@ -27,7 +27,7 @@ window.AppController = (function () {
     if (adminScriptPromise) return adminScriptPromise;
     adminScriptPromise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = '/js/pages/admin.page.js?v=35';
+      script.src = '/js/pages/admin.page.js?v=36';
       script.onload = () => resolve();
       script.onerror = () => {
         adminScriptPromise = null;

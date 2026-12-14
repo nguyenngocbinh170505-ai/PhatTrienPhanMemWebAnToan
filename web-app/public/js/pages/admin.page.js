@@ -53,7 +53,7 @@ window.AdminModule = (function () {
           const decision = btn.dataset.decision;
           const note = decision === 'rejected'
             ? (window.prompt('Lý do từ chối duyệt tin:') || 'Thiếu hồ sơ đối chiếu sổ đỏ gốc.')
-            : 'Đã kiểm duyệt hợp lệ theo quy trình BĐS An Toàn.';
+            : 'Đã kiểm duyệt hợp lệ theo quy trình HTB LAND.';
           const res = await apiFetch(`/api/admin/properties/${btn.dataset.id}/moderate`, {
             method: 'POST',
             body: { decision, note }
@@ -311,7 +311,7 @@ window.AdminModule = (function () {
               <h1 style="margin:0;font-size:1.65rem">Trung tâm Giám sát Bảo mật</h1>
               <span class="chip-emerald">● Hệ thống trực tuyến</span>
             </div>
-            <p class="muted" style="margin:4px 0 0">Giám sát mối đe dọa thời gian thực, toàn vẹn mã nguồn và kiểm duyệt tin đăng BĐS An Toàn. Cập nhật lúc <strong class="mono">${nowTime}</strong>.</p>
+            <p class="muted" style="margin:4px 0 0">Giám sát mối đe dọa thời gian thực, toàn vẹn mã nguồn và kiểm duyệt tin đăng HTB LAND. Cập nhật lúc <strong class="mono">${nowTime}</strong>.</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <a class="btn btn-outline btn-sm" href="/api/admin/security/logs/export?format=jsonl&type=all">⬇ Xuất báo cáo SOC</a>
@@ -491,7 +491,7 @@ window.AdminModule = (function () {
       return `
         <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px">
           <div>
-            <div class="muted" style="font-size:0.78rem">BĐS An Toàn / SOC Admin / Phân quyền &amp; Audit Log</div>
+            <div class="muted" style="font-size:0.78rem">HTB LAND / SOC Admin / Phân quyền &amp; Audit Log</div>
             <h1 style="margin:4px 0 6px;font-size:1.65rem">Quản lý Phân quyền (RBAC) &amp; Nhật ký Audit Log</h1>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <span class="chip-emerald">● Least Privilege: Đang kích hoạt</span>

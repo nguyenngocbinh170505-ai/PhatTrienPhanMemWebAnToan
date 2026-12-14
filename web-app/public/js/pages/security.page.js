@@ -24,7 +24,7 @@ window.SecurityPage = (function () {
             <span class="tag tag-slate mono">Phiên bản ${esc(data.version)}</span>
           </div>
           <h1>Chính sách pháp lý và bảo vệ dữ liệu cá nhân</h1>
-          <p class="muted" style="margin:0;max-width:66ch">Cách BĐS An Toàn thu thập, đối chiếu giấy chứng nhận quyền sử dụng đất, lưu trữ hồ sơ eKYC và giới hạn quyền truy cập dữ liệu người mua nhà.</p>
+          <p class="muted" style="margin:0;max-width:66ch">Cách HTB LAND thu thập, đối chiếu giấy chứng nhận quyền sử dụng đất, lưu trữ hồ sơ eKYC và giới hạn quyền truy cập dữ liệu người mua nhà.</p>
         </header>
 
         <div class="policy-layout">
