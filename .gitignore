@@ -16,6 +16,11 @@ backups/daily/*
 !backups/daily/.gitkeep
 backups/weekly/*
 !backups/weekly/.gitkeep
+backups/primary/*
+!backups/primary/.gitkeep
+backups/secondary/*
+!backups/secondary/.gitkeep
+backups/restored/
 backups/replica/
 backups/*.db
 backups/*.db-*

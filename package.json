@@ -27,7 +27,13 @@
     "test:listings": "node --no-warnings scripts/security/test-listing-scanner.js",
     "monitor:logs": "node --no-warnings scripts/security/log-monitor.js",
     "simulate:attacks": "node --no-warnings scripts/security/simulate-attacks-log.js",
-    "test:log-monitor": "node --no-warnings scripts/security/test-log-monitor.js"
+    "test:log-monitor": "node --no-warnings scripts/security/test-log-monitor.js",
+    "fim:init": "node --no-warnings scripts/security/fim-watcher.js --init",
+    "fim:watch": "node --no-warnings scripts/security/fim-watcher.js --watch",
+    "fim:check": "node --no-warnings scripts/security/fim-watcher.js --check",
+    "backup:run": "node --no-warnings scripts/security/auto-backup.js",
+    "backup:restore": "node --no-warnings scripts/security/restore-backup.js",
+    "test:stage4": "node --no-warnings scripts/security/test-stage4.js"
   },
   "engines": {
     "node": ">=22.0.0"

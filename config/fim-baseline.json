@@ -1,0 +1,253 @@
+{
+  "version": 1,
+  "algorithm": "sha256",
+  "generatedAt": "2026-12-14T19:11:21.706Z",
+  "watchDirs": [
+    "web-app/src",
+    "middlewares",
+    "scripts/security"
+  ],
+  "fileCount": 48,
+  "files": {
+    "middlewares/ipBlocker.js": {
+      "sha256": "d197913b2802b6226e180d9b55b7aa123cae467412472d16320fcde0c1a80b2c",
+      "size": 5372,
+      "mtimeMs": 1797274799690
+    },
+    "scripts/security/auto-backup.js": {
+      "sha256": "0b9a59425428527d5be32ef0dfa89cf528871008f57b7f19e5aa9cf3306c6a37",
+      "size": 12923,
+      "mtimeMs": 1797275294615
+    },
+    "scripts/security/fim-watcher.js": {
+      "sha256": "fe94e63eca5d0e9188e3fd88eac09b94d15ab34c9003805fbba2a010250a48c9",
+      "size": 18251,
+      "mtimeMs": 1797275270759
+    },
+    "scripts/security/listing-scanner.js": {
+      "sha256": "1b9266c117248fb29b56805da7712fb0bfaf45afd854b987f84332c5f6e00fbf",
+      "size": 5479,
+      "mtimeMs": 1797273712082
+    },
+    "scripts/security/log-monitor.js": {
+      "sha256": "b94e43fe05a3b58adaf1c44e5287353a9cde02e9aefd1ad035a3f316097c7053",
+      "size": 17101,
+      "mtimeMs": 1797274517526
+    },
+    "scripts/security/media-auditor.js": {
+      "sha256": "1fda02da1a9be812695692085b9f6b2d4262bd790a287788da1687b6102b33a3",
+      "size": 16300,
+      "mtimeMs": 1797271539227
+    },
+    "scripts/security/restore-backup.js": {
+      "sha256": "2b7af03c160806f8ca85833d0d9f7ad3dd54b2e4a841de65fd042313bdedc9df",
+      "size": 7723,
+      "mtimeMs": 1797275312595
+    },
+    "scripts/security/simulate-attacks-log.js": {
+      "sha256": "2c0f1669eab4f5e82fe877a9ff9d41ca2dc944cc2eae92471e7ce5b2c87b7f98",
+      "size": 3397,
+      "mtimeMs": 1797274517734
+    },
+    "scripts/security/test-listing-scanner.js": {
+      "sha256": "16892ef8d53516e01d9b27ba52956c4df69bccbd5a3d6a62917d1711aaaca826",
+      "size": 5567,
+      "mtimeMs": 1797272368666
+    },
+    "scripts/security/test-log-monitor.js": {
+      "sha256": "8721f4f7723ea9b4085ef573bc8cd4231f5f09ac66718cf31fde158f12ed37f6",
+      "size": 7525,
+      "mtimeMs": 1797274517970
+    },
+    "scripts/security/test-media-auditor.js": {
+      "sha256": "532c0bf4c37ea532b580dd8444c580e4685b27db5ac8fc8d24873d26b0d542b4",
+      "size": 9798,
+      "mtimeMs": 1797272368931
+    },
+    "scripts/security/test-stage4.js": {
+      "sha256": "2c2ee45c30d8c821e824c84e022fe94b1fe0f372682047bdd9e914cb832884a1",
+      "size": 14211,
+      "mtimeMs": 1797275355869
+    },
+    "web-app/src/app.js": {
+      "sha256": "c607e54a6b31158c6ba71009b9374476f4cfea820feef3048e1ede0fc56583f5",
+      "size": 2796,
+      "mtimeMs": 1797274839257
+    },
+    "web-app/src/config/cors.js": {
+      "sha256": "22504326090749962fe4c5f97db85023c60dc21c13c90652c689d3534ac690d9",
+      "size": 1146,
+      "mtimeMs": 1797257557747
+    },
+    "web-app/src/config/db.js": {
+      "sha256": "6ef45d221876cefed7a341764cada2ddfda2fceca9ff9a4aacb203ac39f6f9c4",
+      "size": 57052,
+      "mtimeMs": 1797257585489
+    },
+    "web-app/src/config/env.js": {
+      "sha256": "c475135bdbf849a04da2af02bf134ca1dc549da9f2e9b650df6a187829eb095a",
+      "size": 1972,
+      "mtimeMs": 1797257557569
+    },
+    "web-app/src/config/security.js": {
+      "sha256": "17b4cdf739f7334a74246362ec1bbfcccf9ec8a696e2e8551c747a5f7e3997e0",
+      "size": 7290,
+      "mtimeMs": 1797257557918
+    },
+    "web-app/src/middlewares/auth.middleware.js": {
+      "sha256": "cc9c73aa93ed596e0d4edbb795ef94630d75d0469c2d938539715a89bb4eb949",
+      "size": 9603,
+      "mtimeMs": 1797257626807
+    },
+    "web-app/src/middlewares/csrf.middleware.js": {
+      "sha256": "6af17a21956fe1fdcd2061fc1df94471d9fd455634c8e397c5f14bd441513271",
+      "size": 2053,
+      "mtimeMs": 1797257626818
+    },
+    "web-app/src/middlewares/error.middleware.js": {
+      "sha256": "4116532af0168f0e566de9c5b5b9842f75d51f81da7650de14a4868397bce393",
+      "size": 945,
+      "mtimeMs": 1797257628132
+    },
+    "web-app/src/middlewares/owner.middleware.js": {
+      "sha256": "3f1c2062c4e872dc2294bd92495000163d7cbf7d22c04778e76fcba3158a3fe4",
+      "size": 2123,
+      "mtimeMs": 1797257627280
+    },
+    "web-app/src/middlewares/rateLimit.middleware.js": {
+      "sha256": "f83030684afac3d75b94414099b94a683cec8cc539446d069b792d613b0ebbba",
+      "size": 2874,
+      "mtimeMs": 1797257897822
+    },
+    "web-app/src/middlewares/rbac.middleware.js": {
+      "sha256": "e44e813d64abbe8609e8a8d742c7d0151a743f1950c678f7540f40066806c20f",
+      "size": 411,
+      "mtimeMs": 1797257626955
+    },
+    "web-app/src/middlewares/upload.middleware.js": {
+      "sha256": "05478bf10d4d722a10fbcd6123d8ed881da887c6d117a3f13890610f8d3ef1c1",
+      "size": 4417,
+      "mtimeMs": 1797257627822
+    },
+    "web-app/src/middlewares/validate.middleware.js": {
+      "sha256": "6a5fbb73917e27e969a6712da98111c0a5f8cb9dab4c8ea48c1b63c6bcbaee4d",
+      "size": 1441,
+      "mtimeMs": 1797257627575
+    },
+    "web-app/src/middlewares/waf.middleware.js": {
+      "sha256": "f75be674f514adba762a85f9e06a1cc94b3ffca78fd9fbd993610fa31d868aff",
+      "size": 8042,
+      "mtimeMs": 1797257626815
+    },
+    "web-app/src/modules/admin/admin.controller.js": {
+      "sha256": "df12c8c94cfc83e96bd3176a075c05fa440469b53503817e2aa7b32fa132f78a",
+      "size": 22727,
+      "mtimeMs": 1797273317927
+    },
+    "web-app/src/modules/admin/admin.routes.js": {
+      "sha256": "09190475e5efaecadf81377809ef11b3815f4e8664e272bd2ac296048477e968",
+      "size": 308,
+      "mtimeMs": 1797257664382
+    },
+    "web-app/src/modules/admin/assistant.routes.js": {
+      "sha256": "5b422842201962db998f0863c913947b936566351dc34c8855c69ea82956c3cc",
+      "size": 44059,
+      "mtimeMs": 1797257663335
+    },
+    "web-app/src/modules/admin/security.routes.js": {
+      "sha256": "9dc544559263f7b29e31f6dcaffc88ae14361c6327a4a9c3faaced9602471b03",
+      "size": 22282,
+      "mtimeMs": 1797274800075
+    },
+    "web-app/src/modules/appointments/appointments.routes.js": {
+      "sha256": "b3ec283cad4641b289adb8b937c9c7f52d93812a0f4e9d88a9919a0a518b4036",
+      "size": 2588,
+      "mtimeMs": 1797258059874
+    },
+    "web-app/src/modules/auth/auth.controller.js": {
+      "sha256": "cdd0acbef7cd81ba412b4d3531249ef72b57cbad77c797fab489b7637fb40067",
+      "size": 31012,
+      "mtimeMs": 1797257663325
+    },
+    "web-app/src/modules/auth/auth.routes.js": {
+      "sha256": "9b2f31c70757b1248b2a366aa797512292f216ece77e05c1f5ba73d4727e52bf",
+      "size": 118,
+      "mtimeMs": 1797257663708
+    },
+    "web-app/src/modules/auth/auth.schema.js": {
+      "sha256": "8585ac5ba209a631a6cbfc9ba2dc53a102e4f9861828c947a2aed5116107afa3",
+      "size": 635,
+      "mtimeMs": 1797257663382
+    },
+    "web-app/src/modules/auth/auth.service.js": {
+      "sha256": "268ac704eba239bce4f091388c10f94eaa9c304194518e762146d7d59ade7f00",
+      "size": 233,
+      "mtimeMs": 1797257663535
+    },
+    "web-app/src/modules/documents/documents.routes.js": {
+      "sha256": "4891234054be4c59530e6404b54e07ab7a40e9aaf62d8c3f1b8c389a110fa810",
+      "size": 4071,
+      "mtimeMs": 1797257664044
+    },
+    "web-app/src/modules/properties/agent.controller.js": {
+      "sha256": "59e6bedba0176f066743ef3644248b1cd5ac9b03518cdd26221cbec72cefe73d",
+      "size": 30575,
+      "mtimeMs": 1797273760302
+    },
+    "web-app/src/modules/properties/properties.controller.js": {
+      "sha256": "d4b731efd4daf0a2394b40522991ef09e4b5edb4793d6a5412c06350b1f48c62",
+      "size": 24320,
+      "mtimeMs": 1797257663331
+    },
+    "web-app/src/modules/properties/properties.routes.js": {
+      "sha256": "e246a5720cf0be0b1d4beb155fb7f1b4be8d304bf2b5256361a1a24654eafbe5",
+      "size": 216,
+      "mtimeMs": 1797257663891
+    },
+    "web-app/src/router.js": {
+      "sha256": "90f4c062a34ddefbf0c40fc116f6a0dc72f306e469fdf4cf697c634e035c5d49",
+      "size": 12684,
+      "mtimeMs": 1797261703515
+    },
+    "web-app/src/server.js": {
+      "sha256": "63eba29f8ce2d1c476b2a9c791fa9b3097446f047f98e9c4d5456b7e05b5b86c",
+      "size": 2578,
+      "mtimeMs": 1797257684009
+    },
+    "web-app/src/utils/backup.js": {
+      "sha256": "8c2c530f2aa82ab956bbe1c2f62a935df3a784516dcbb9460a7055f25a2d5928",
+      "size": 17073,
+      "mtimeMs": 1797257585508
+    },
+    "web-app/src/utils/hash.js": {
+      "sha256": "a562f6e2ad28aeb8e2df0b58dad92365d356d75642c4f0a1366ce17e11fe8cb7",
+      "size": 1002,
+      "mtimeMs": 1797257558100
+    },
+    "web-app/src/utils/listing-fraud-detector.js": {
+      "sha256": "666d0497b2d6956e90555575bc811c2a5b1f0b65659c74778562796fbdec1287",
+      "size": 6530,
+      "mtimeMs": 1797273674587
+    },
+    "web-app/src/utils/logger.js": {
+      "sha256": "683c50eeb028266b88f1ae969f6d54295554418f7bc91d0298b16dc72c7593b1",
+      "size": 13057,
+      "mtimeMs": 1797257585495
+    },
+    "web-app/src/utils/mailer.js": {
+      "sha256": "4e1aab4f8717e92d955b912c28f1cac213502902dae3c6909003992440797d1e",
+      "size": 14198,
+      "mtimeMs": 1797257853377
+    },
+    "web-app/src/utils/sanitizer.js": {
+      "sha256": "d0836d78012d71f809bb6f11db0140e929aa8f6a17e140b13a2c6e51371c4350",
+      "size": 2617,
+      "mtimeMs": 1797257558318
+    },
+    "web-app/src/utils/totp.js": {
+      "sha256": "3a39b5db68126b87b5a3a3a206cec1f227183c2ca4e21d6e87277c6833501ada",
+      "size": 2302,
+      "mtimeMs": 1796815882105
+    }
+  }
+}
