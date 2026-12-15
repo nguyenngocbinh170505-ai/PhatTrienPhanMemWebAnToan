@@ -1,0 +1,17 @@
+{
+  "name": "bds-an-toan-web-app",
+  "version": "2.0.0",
+  "description": "Phân hệ 1: Website Bất động sản An toàn (BĐS An Toàn) — Zero-dependency Node.js runtime, CSP Level 3, WAF, RBAC, MFA TOTP, IDOR Protection & SIEM Logging",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --no-warnings src/server.js",
+    "start:https": "FORCE_HTTPS=true node --no-warnings src/server.js",
+    "db:seed": "node --no-warnings prisma/seed.js",
+    "test:security": "node --no-warnings tests/security.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT",
+  "dependencies": {}
+}

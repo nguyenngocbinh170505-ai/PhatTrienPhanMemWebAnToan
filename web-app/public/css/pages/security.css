@@ -1,0 +1,44 @@
+/* ============================================================================
+   Page 6: Legal & Data Protection Center (/phap-ly)
+   Owner: web-app/public/css/pages/security.css
+   ============================================================================ */
+
+#page-security {
+  padding-top: 40px;
+}
+
+#page-security .policy-hero-head {
+  padding-bottom: 24px;
+  margin-bottom: 32px;
+  border-bottom: 1px solid var(--border);
+}
+
+#page-security .policy-hero-head h1 {
+  margin: 12px 0 8px;
+  font-size: clamp(1.95rem, 2.8vw, 2.65rem);
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+#page-security .policy-section-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0 0 32px;
+  margin-bottom: 32px;
+}
+
+#page-security .policy-toc-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 18px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #page-security .policy-toc-link:hover {
+    background: var(--surface-alt);
+    color: var(--primary);
+  }
+}

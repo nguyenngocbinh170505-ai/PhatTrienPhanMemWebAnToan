@@ -1,0 +1,26 @@
+{
+  "name": "bds-an-toan-security-scripts",
+  "version": "2.0.0",
+  "description": "Phân hệ 2: Bộ kịch bản tự động hóa bảo mật (FIM SHA-256, Media Magic-Bytes/EXIF Auditor, Listing Scam Scanner, Access Log Monitor, AES-256 Auto Backup, Dep Scanner & Brute-Force Tester)",
+  "bin": {
+    "bds-sec": "./bin/cli.js"
+  },
+  "main": "scheduler.js",
+  "scripts": {
+    "cli": "node --no-warnings bin/cli.js",
+    "schedule": "node --no-warnings scheduler.js",
+    "fim:init": "node --no-warnings jobs/fim-watcher.js --init",
+    "fim:check": "node --no-warnings jobs/fim-watcher.js",
+    "media:audit": "node --no-warnings jobs/media-auditor.js",
+    "listings:scan": "node --no-warnings jobs/listing-scanner.js",
+    "logs:monitor": "node --no-warnings jobs/log-monitor.js",
+    "backup:run": "node --no-warnings jobs/auto-backup.js",
+    "deps:scan": "node --no-warnings jobs/dep-scanner.js",
+    "test:bruteforce": "node --no-warnings jobs/brute-force-test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "license": "MIT",
+  "dependencies": {}
+}

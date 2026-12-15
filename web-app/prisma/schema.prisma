@@ -1,0 +1,170 @@
+// ============================================================================
+// BĐS An Toàn (realestate-secure-platform) — Prisma Database Schema
+// Parameterized ORM schema preventing SQL Injection across all models
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   Int               @id @default(autoincrement())
+  email                String            @unique
+  fullName             String            @map("full_name")
+  phone                String            @default("")
+  passwordHash         String            @map("password_hash")
+  role                 String            @default("customer") // customer | agent | moderator | accountant | admin
+  avatar               String            @default("")
+  walletBalance        BigInt            @default(0) @map("wallet_balance")
+  membershipPlan       String            @default("free") @map("membership_plan")
+  ekycStatus           String            @default("none") @map("ekyc_status")
+  ekycCccd             String            @default("") @map("ekyc_cccd")
+  ekycNote             String            @default("") @map("ekyc_note")
+  mfaEnabled           Boolean           @default(false) @map("mfa_enabled")
+  mfaSecret            String            @default("") @map("mfa_secret")
+  failedLoginAttempts  Int               @default(0) @map("failed_login_attempts")
+  lockedUntil          BigInt?           @map("locked_until")
+  passwordChangedAt    BigInt            @map("password_changed_at")
+  lastAccessReviewAt   BigInt?           @map("last_access_review_at")
+  isActive             Boolean           @default(true) @map("is_active")
+  createdAt            BigInt            @map("created_at")
+
+  passwordHistory      PasswordHistory[]
+  properties           Property[]
+  documents            Document[]
+  appointments         Appointment[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+
+  @@map("users")
+}
+
+model PasswordHistory {
+  id           Int    @id @default(autoincrement())
+  userId       Int    @map("user_id")
+  passwordHash String @map("password_hash")
+  createdAt    BigInt @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_history")
+}
+
+model Property {
+  id                Int           @id @default(autoincrement())
+  code              String        @unique
+  title             String
+  slug              String        @unique
+  txType            String        @map("tx_type") // buy | rent
+  propertyType      String        @map("property_type")
+  price             BigInt
+  areaM2            Float         @map("area_m2")
+  bedrooms          Int           @default(0)
+  bathrooms         Int           @default(0)
+  direction         String        @default("")
+  legalStatus       String        @map("legal_status")
+  province          String
+  district          String
+  ward              String        @default("")
+  address           String
+  latitude          Float         @default(0)
+  longitude         Float         @default(0)
+  description       String
+  imagesJson        String        @default("[]") @map("images_json")
+  videoUrl          String        @default("") @map("video_url")
+  vr360Url          String        @default("") @map("vr360_url")
+  status            String        @default("pending") // pending | approved | rejected | flagged | PRICE_ALERT | EXPIRED | SOLD | CLOSED
+  isVerified        Boolean       @default(false) @map("is_verified")
+  priceAlert        Boolean       @default(false) @map("price_alert")
+  flagReason        String        @default("") @map("flag_reason")
+  priceCheckedAt    BigInt?       @map("price_checked_at")
+  ownerId           Int           @map("owner_id")
+  createdAt         BigInt        @map("created_at")
+  updatedAt         BigInt?       @map("updated_at")
+  anonymizedAt      BigInt?       @map("anonymized_at")
+
+  owner             User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  documents         Document[]
+  appointments      Appointment[]
+
+  @@index([province, txType, status])
+  @@map("properties")
+}
+
+model Document {
+  id            Int       @id @default(autoincrement())
+  uuidName      String    @unique @map("uuid_name")
+  originalName  String    @map("original_name")
+  mimeType      String    @map("mime_type")
+  sizeBytes     Int       @map("size_bytes")
+  sha256Hash    String    @map("sha256_hash")
+  docCategory   String    @default("so_do") @map("doc_category") // so_do | hop_dong | ekyc
+  scanStatus    String    @default("verified") @map("scan_status") // quarantine | verified | rejected | anonymized
+  storagePath   String?   @map("storage_path")
+  ownerId       Int       @map("owner_id")
+  propertyId    Int?      @map("property_id")
+  createdAt     BigInt    @map("created_at")
+  anonymizedAt  BigInt?   @map("anonymized_at")
+
+  owner         User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  property      Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+
+  @@map("documents")
+}
+
+model Appointment {
+  id          Int      @id @default(autoincrement())
+  propertyId  Int      @map("property_id")
+  agentId     Int      @map("agent_id")
+  buyerName   String   @map("buyer_name")
+  buyerPhone  String   @map("buyer_phone")
+  buyerEmail  String   @default("") @map("buyer_email")
+  visitDate   String   @map("visit_date")
+  note        String   @default("")
+  status      String   @default("pending")
+  createdAt   BigInt   @map("created_at")
+  anonymizedAt BigInt? @map("anonymized_at")
+
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  agent       User     @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@map("inquiries")
+}
+
+model AuditLog {
+  id          Int     @id @default(autoincrement())
+  actorId     Int?    @map("actor_id")
+  actorEmail  String  @default("anonymous") @map("actor_email")
+  actorRole   String  @default("guest") @map("actor_role")
+  action      String
+  resource    String
+  ipAddress   String  @default("127.0.0.1") @map("ip_address")
+  userAgent   String  @default("") @map("user_agent")
+  severity    String  @default("INFO") // INFO | WARN | HIGH | CRITICAL
+  detailsJson String  @default("{}") @map("details_json")
+  createdAt   BigInt  @map("created_at")
+
+  actor       User?   @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([severity, createdAt])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id        Int     @id @default(autoincrement())
+  userId    Int     @map("user_id")
+  title     String
+  message   String
+  type      String  @default("info")
+  isRead    Boolean @default(false) @map("is_read")
+  createdAt BigInt  @map("created_at")
+
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}

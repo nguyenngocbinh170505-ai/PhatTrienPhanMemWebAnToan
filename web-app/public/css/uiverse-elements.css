@@ -1,0 +1,679 @@
+/* ==========================================================================
+   BĐS An Toàn — Refined Keycap 3D Button & Tactile Control System
+   Quiet Luxury Forest Pine Edition (with smooth tactile hover + flush press)
+   - Geometry: 6–8px keycaps, 1px top highlight bevel, 3px solid 3D skirt
+   - Hover: Subtle -1px lift, refined face brighten, +1px skirt depth, arrow
+     glide inside recessed 26px square Keycap Badge
+   - Active: Flush 3px mechanical press (skirt collapses to 0)
+   - Palette: Deep Forest Pine (#1A3C2E) | Obsidian (#111110) | Ceramic (#FFF)
+     | Alert Crimson (#8F1D22)
+   ========================================================================== */
+
+/* 1. SHARED REFINED KEYCAP 3D GEOMETRY */
+.btn {
+  --key-skirt: #000000;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  height: auto;
+  padding: 9px 20px;
+  gap: 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow: visible;
+  isolation: isolate;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 150ms var(--ease-out);
+}
+
+a.btn {
+  text-decoration: none;
+}
+
+label.btn {
+  display: inline-flex;
+  flex-direction: row;
+  width: auto;
+  margin: 0;
+}
+
+.btn > * {
+  position: relative;
+  z-index: 2;
+}
+
+.btn:has(.btn-orb) {
+  padding: 7px 9px 7px 18px;
+  gap: 12px;
+}
+
+.btn-sm {
+  min-height: 36px;
+  height: auto;
+  padding: 7px 14px;
+  font-size: 0.84375rem;
+  border-radius: 6px;
+  gap: 8px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.btn-sm:has(.btn-orb) {
+  padding: 5px 6px 5px 14px;
+  gap: 9px;
+}
+
+.btn-lg {
+  min-height: 50px;
+  height: auto;
+  padding: 11px 24px;
+  font-size: 0.96875rem;
+  border-radius: 8px;
+  gap: 12px;
+  line-height: 1.25;
+}
+
+.btn-lg:has(.btn-orb) {
+  padding: 8px 10px 8px 22px;
+  gap: 14px;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* 2. RECESSED SQUARE KEYCAP BADGE (.btn-orb -> 26px x 26px, 4px radius) */
+.btn-orb {
+  position: relative;
+  z-index: 2;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.btn-orb svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 200ms var(--ease-out);
+}
+
+.btn-sm .btn-orb {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+}
+
+.btn-sm .btn-orb svg {
+  width: 13px;
+  height: 13px;
+}
+
+.btn-lg .btn-orb {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+}
+
+.nav-post-cta {
+  min-height: 41px;
+  height: auto;
+  padding: 6px 8px 6px 16px;
+  margin-bottom: 3px;
+}
+
+.btn-search-main {
+  min-height: 43px;
+  height: auto;
+  padding: 7px 9px 7px 18px;
+  margin-bottom: 3px;
+}
+
+/* 3. COLOR HIERARCHY — QUIET LUXURY DEEP FOREST PINE + OBSIDIAN + CERAMIC */
+
+/* 3a. Primary CTA (.btn-accent): Deep Forest Pine #1A3C2E | Skirt #0C1E16 */
+.btn-accent {
+  --key-skirt: #0C1E16;
+  background: #1A3C2E;
+  color: #FFFFFF;
+  border-color: #122B20;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 0 var(--key-skirt),
+    0 6px 14px -6px rgba(17, 17, 16, 0.3);
+}
+
+.btn-accent .btn-orb {
+  background: rgba(8, 22, 15, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  color: #FFFFFF;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-accent:hover:not(:disabled):not(.is-loading) {
+    background: #214B3A;
+    border-color: #163628;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      0 4px 0 var(--key-skirt),
+      0 12px 20px -10px rgba(17, 17, 16, 0.38);
+  }
+  .btn-accent:hover:not(:disabled):not(.is-loading) .btn-orb {
+    background: rgba(8, 22, 15, 0.44);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  .btn-accent:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+/* 3b. Action Key (.btn-primary): Deep Obsidian #111110 | Skirt #000000 */
+.btn-primary {
+  --key-skirt: #000000;
+  background: #111110;
+  color: #FFFFFF;
+  border-color: #070706;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 3px 0 var(--key-skirt),
+    0 6px 14px -6px rgba(17, 17, 16, 0.3);
+}
+
+.btn-primary .btn-orb {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
+  color: #FFFFFF;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled):not(.is-loading) {
+    background: #222220;
+    border-color: #111110;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 4px 0 var(--key-skirt),
+      0 12px 20px -10px rgba(17, 17, 16, 0.38);
+  }
+  .btn-primary:hover:not(:disabled):not(.is-loading) .btn-orb {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+  .btn-primary:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+/* 3c. Secondary Key (.btn-outline): Ceramic White #FFFFFF | Skirt #B6B6AE */
+.btn-outline {
+  --key-skirt: #B6B6AE;
+  background: #FFFFFF;
+  color: #111110;
+  border-color: #C8C8C0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 3px 0 var(--key-skirt),
+    0 5px 10px -6px rgba(17, 17, 16, 0.14);
+}
+
+.btn-outline .btn-orb {
+  background: #F1F1EE;
+  border: 1px solid #DCDCD6;
+  box-shadow: inset 0 1px 2px rgba(17, 17, 16, 0.08);
+  color: #111110;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-outline:hover:not(:disabled):not(.is-loading) {
+    background: #FAF9F7;
+    color: #111110;
+    border-color: #A6A69D;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 #FFFFFF,
+      0 4px 0 #A6A69D,
+      0 10px 18px -10px rgba(17, 17, 16, 0.2);
+  }
+  .btn-outline:hover:not(:disabled):not(.is-loading) .btn-orb {
+    background: #E8EDE9;
+    border-color: #B3C9BF;
+    color: var(--accent);
+  }
+  .btn-outline:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+/* 3d. Verified / Approve Key (.btn-emerald): Deep Forest Pine */
+.btn-emerald {
+  --key-skirt: #0C1E16;
+  background: #1A3C2E;
+  color: #FFFFFF;
+  border-color: #122B20;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 0 var(--key-skirt),
+    0 6px 14px -6px rgba(17, 17, 16, 0.28);
+}
+
+.btn-emerald .btn-orb {
+  background: rgba(8, 22, 15, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
+  color: #FFFFFF;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-emerald:hover:not(:disabled):not(.is-loading) {
+    background: #214B3A;
+    border-color: #163628;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      0 4px 0 var(--key-skirt),
+      0 12px 20px -10px rgba(17, 17, 16, 0.36);
+  }
+  .btn-emerald:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+/* 3e. Danger & Soft Danger Keys (Destructive Actions Only) */
+.btn-danger {
+  --key-skirt: #520D10;
+  background: #8F1D22;
+  color: #FFFFFF;
+  border-color: #6B1317;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 0 var(--key-skirt),
+    0 6px 14px -6px rgba(17, 17, 16, 0.3);
+}
+
+.btn-danger .btn-orb {
+  background: rgba(30, 4, 6, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+  color: #FFFFFF;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled):not(.is-loading) {
+    background: #A32228;
+    border-color: #7A151A;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.24),
+      0 4px 0 var(--key-skirt),
+      0 10px 18px -10px rgba(17, 17, 16, 0.36);
+  }
+  .btn-danger:hover:not(:disabled):not(.is-loading) .btn-orb svg {
+    transform: translateX(2px);
+  }
+}
+
+.btn-danger-soft {
+  --key-skirt: #D69B9E;
+  background: #FBECEB;
+  color: #8F1D22;
+  border-color: #E2B4B6;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 3px 0 var(--key-skirt),
+    0 4px 10px -6px rgba(17, 17, 16, 0.14);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger-soft:hover:not(:disabled):not(.is-loading) {
+    background: #F6DCDA;
+    color: #751519;
+    border-color: #D49497;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.85),
+      0 4px 0 #C47F83,
+      0 8px 14px -8px rgba(17, 17, 16, 0.18);
+  }
+}
+
+/* 4. FLUSH MECHANICAL PRESS ON :ACTIVE (compresses 3px flush to surface) */
+.btn:active:not(:disabled):not(.is-loading) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.24),
+    0 0 0 var(--key-skirt);
+  transition-duration: 75ms;
+}
+
+.btn-outline:active:not(:disabled):not(.is-loading),
+.btn-danger-soft:active:not(:disabled):not(.is-loading) {
+  box-shadow:
+    inset 0 2px 3px rgba(17, 17, 16, 0.12),
+    0 0 0 var(--key-skirt);
+}
+
+/* 5. FLAT DISABLED & LOCKED LOADING STATES */
+.btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn.is-loading {
+  cursor: wait;
+  pointer-events: none;
+  transform: none;
+}
+
+.btn.is-loading::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: uiSpin 650ms linear infinite;
+  margin-left: 2px;
+  flex-shrink: 0;
+}
+
+/* 6. TACTILE KEYCAP ICON CONTROLS (.icon-btn & .modal-close) */
+.icon-btn {
+  height: 37px;
+  margin-bottom: 3px;
+}
+
+.icon-btn,
+.modal-close {
+  border-radius: 7px;
+  background: #FFFFFF;
+  color: #111110;
+  border: 1px solid #C8C8C0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 3px 0 #B6B6AE,
+    0 4px 10px -6px rgba(17, 17, 16, 0.14);
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover:not(:disabled),
+  .modal-close:hover:not(:disabled) {
+    background: #FAF9F7;
+    color: var(--accent);
+    border-color: #A6A69D;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 #FFFFFF,
+      0 4px 0 #A6A69D,
+      0 8px 16px -8px rgba(17, 17, 16, 0.2);
+  }
+}
+
+.icon-btn:active:not(:disabled),
+.modal-close:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 3px rgba(17, 17, 16, 0.12),
+    0 0 0 #B6B6AE;
+  transition-duration: 75ms;
+}
+
+.icon-btn:disabled,
+.modal-close:disabled {
+  opacity: 0.55;
+  transform: none;
+  box-shadow: none;
+}
+
+/* 7. MORPHING HAMBURGER-TO-X MOBILE TOGGLE (.ui-burger) */
+.ui-burger {
+  position: relative;
+  width: 17px;
+  height: 13px;
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.ui-burger-bar {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background: currentColor;
+  border-radius: 2px;
+  transform-origin: center;
+  transition: transform 200ms var(--ease-out), opacity 140ms ease;
+}
+
+.nav-mobile-toggle[aria-expanded="true"] .ui-burger-bar:nth-child(1) {
+  transform: translateY(5.5px) rotate(45deg);
+}
+
+.nav-mobile-toggle[aria-expanded="true"] .ui-burger-bar:nth-child(2) {
+  opacity: 0;
+  transform: scaleX(0.2);
+}
+
+.nav-mobile-toggle[aria-expanded="true"] .ui-burger-bar:nth-child(3) {
+  transform: translateY(-5.5px) rotate(-45deg);
+}
+
+/* 8. ARCHITECTURAL SEARCH & CHECKBOX HARMONIZED TO 6-7px RADIUS */
+.nav-search input {
+  border-radius: 7px;
+  border-width: 1px;
+  transition: border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), background-color 160ms ease;
+}
+
+.nav-search:focus-within .nav-search-ico {
+  color: var(--accent);
+}
+
+.auth-check-row input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.auth-check-row input[type="checkbox"]::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border-right: 2px solid #FFFFFF;
+  border-bottom: 2px solid #FFFFFF;
+  opacity: 0;
+  transform: rotate(45deg) scale(0.5);
+  transition: opacity 140ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+.auth-check-row input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: #122B20;
+}
+
+.auth-check-row input[type="checkbox"]:checked::after {
+  opacity: 1;
+  transform: rotate(45deg) scale(1);
+}
+
+.auth-check-row input[type="checkbox"]:active {
+  transform: scale(0.92);
+}
+
+/* 9. KEYCAP 3D MECHANICAL SWITCH (.ui-switch-btn) ON 3D SHADER BAND */
+.ui-switch-btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #202521;
+  border: 1px solid #353D37;
+  border-radius: 7px;
+  padding: 7px 14px 7px 9px;
+  color: #FFFFFF;
+  font-family: var(--font-body);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 3px 0 #090C0A;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    transform 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-switch-btn:hover {
+    background: #29312B;
+    border-color: #4B574E;
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.2),
+      0 4px 0 #090C0A;
+  }
+}
+
+.ui-switch-btn:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 3px rgba(0, 0, 0, 0.35),
+    0 0 0 #090C0A;
+  transition-duration: 75ms;
+}
+
+.ui-switch-track {
+  position: relative;
+  width: 34px;
+  height: 19px;
+  border-radius: 5px;
+  background: var(--accent);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: background-color 180ms var(--ease-out);
+  flex-shrink: 0;
+}
+
+.ui-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transform: translateX(15px);
+  transition: transform 200ms var(--ease-out);
+}
+
+.ui-switch-btn[aria-pressed="true"] .ui-switch-track {
+  background: #464B47;
+}
+
+.ui-switch-btn[aria-pressed="true"] .ui-switch-thumb {
+  transform: translateX(0);
+}
+
+/* 10. HARMONIZED SEGMENTED TABS (6-8px KEYCAP RADIUS) & LOADER */
+.auth-mode-tabs,
+.seg-tabs {
+  border-radius: 8px;
+  padding: 4px;
+}
+
+.seg-tab {
+  border-radius: 6px;
+  transition: background-color 160ms var(--ease-out), color 160ms ease, box-shadow 160ms ease, transform 130ms var(--ease-out);
+}
+
+.seg-tab.active {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 0 #CFCFC8;
+}
+
+.ui-loading-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+@keyframes uiSpin {
+  to { transform: rotate(360deg); }
+}
+
+.ui-loader {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2.5px solid var(--border);
+  border-top-color: var(--accent);
+  animation: uiSpin 650ms linear infinite;
+  flex-shrink: 0;
+}
+
+/* 11. REDUCED MOTION ACCESSIBILITY */
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn-orb,
+  .btn-orb svg,
+  .icon-btn,
+  .modal-close,
+  .ui-switch-btn,
+  .ui-switch-thumb,
+  .ui-burger-bar {
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    transform: none !important;
+  }
+  .ui-loader,
+  .btn.is-loading::after {
+    animation: none;
+  }
+}

@@ -1,12 +1,11 @@
 services:
   - type: web
-    name: htb-land-web-antoan
+    name: realestate-secure-platform
     runtime: node
     plan: free
-    region: singapore
-    buildCommand: ""
-    startCommand: npm start
-    healthCheckPath: /api/auth/me
+    buildCommand: npm run audit:deps
+    startCommand: node --no-warnings web-app/src/server.js
+    healthCheckPath: /api/security/policy
     envVars:
       - key: NODE_ENV
         value: production
@@ -14,22 +13,9 @@ services:
         value: "true"
       - key: FORCE_HTTPS
         value: "true"
-      - key: NODE_VERSION
-        value: 24.14.0
       - key: DISABLE_LOCAL_HTTPS
         value: "true"
       - key: SESSION_SECRET
         generateValue: true
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: "465"
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
-        sync: false
-      - key: SMTP_FROM
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-
+      - key: BACKUP_ENCRYPTION_KEY
+        generateValue: true

@@ -1,59 +1,81 @@
-# HTB Land — Website Quản lý & Đăng tin Bất động sản An toàn (Node.js)
+# BĐS An Toàn (`realestate-secure-platform`)
 
-🌐 **Website trực tuyến 24/7:** [https://htbland.nguyenngocbinh1705.id.vn](https://htbland.nguyenngocbinh1705.id.vn) *(tên miền phụ song song: [https://nguyenngocbinh1705.id.vn](https://nguyenngocbinh1705.id.vn))*
+Nền tảng quản lý, tra cứu và giao dịch **Bất động sản An toàn** được tổ chức theo kiến trúc bảo mật 2 phân hệ độc lập (`web-app/` + `security-scripts/`), đáp ứng đầy đủ lộ trình **4 Giai đoạn An toàn Web** (HTTPS/HSTS, CSP Level 3, WAF, Anti-DDoS, MFA/2FA TOTP, RBAC Least Privilege, Anti-IDOR, Storage Cách ly ngoài `public/`, SIEM Logging JSONL, FIM SHA-256 và Sao lưu mã hóa AES-256-GCM).
 
-Đồ án **HTB Land** xây dựng bằng **Node.js thuần (`v22+/v24+` với `node:sqlite`, 0 external dependencies — 0 CVE)** đáp ứng đầy đủ **10 trụ cột An toàn Web** (HTTPS/TLS, HSTS, CSP, WAF thời gian thực, Anti-DDoS Rate Limit, Strong Password + Email OTP + MFA/2FA TOTP, RBAC Least Privilege, SIEM Audit Logs, Security Policy, Backup & Restore SHA-256) cùng **3 phân hệ nghiệp vụ** (Khách hàng, Môi giới, Quản trị & SOC).
+## Cấu trúc thư mục
 
-## Chạy nhanh trên máy cục bộ
-
-```bash
-# Yêu cầu: Node.js >= 22 (khuyến nghị Node 24)
-npm start
+```text
+realestate-secure-platform/
+├── docs/                                # Chính sách & tài liệu bảo mật (Giai đoạn 4)
+│   ├── security-policy.md               # Chính sách bảo mật thông tin & phân quyền
+│   ├── incident-response.md             # Quy trình báo cáo và xử lý sự cố (IRP 6 bước)
+│   ├── cdn-waf-ddos-guide.md            # Hướng dẫn triển khai CDN, WAF & Anti-DDoS
+│   └── audit-pentest-training-plan.md   # Kế hoạch Audit OWASP, Pentest & Đào tạo
+│
+├── nginx/                               # Lớp bảo mật biên (HTTPS, HSTS, WAF cơ bản)
+│   ├── nginx.conf                       # Chuyển hướng HTTP->HTTPS, giới hạn tốc độ & IP
+│   └── certs/                           # Chứng chỉ SSL/TLS (không đưa lên Git)
+│
+├── web-app/                             # PHÂN HỆ 1: Website Bất động sản an toàn
+│   ├── prisma/                          # Lược đồ DB (PostgreSQL / SQLite local), seed & migrations
+│   ├── public/                          # Tài nguyên công khai (css/, js/, assets/)
+│   ├── views/                           # Giao diện (layouts/, auth/, properties/, admin/)
+│   ├── src/
+│   │   ├── config/                      # env.js, db.js, cors.js, security.js
+│   │   ├── middlewares/                 # auth, rbac, owner (IDOR), rateLimit, validate, upload, waf, csrf, error
+│   │   ├── modules/                     # auth/, properties/, documents/, appointments/, admin/
+│   │   ├── utils/                       # hash.js, totp.js, sanitizer.js, logger.js, backup.js, mailer.js
+│   │   ├── app.js                       # Khởi tạo ứng dụng & chuỗi middleware bảo mật
+│   │   └── server.js                    # Điểm chạy máy chủ HTTP/HTTPS (TLS 1.2+)
+│   ├── tests/                           # Bộ kiểm thử bảo mật tự động (33 test cases)
+│   ├── .env.example
+│   └── package.json
+│
+├── security-scripts/                    # PHÂN HỆ 2: Bộ kịch bản tự động hóa (Node.js CLI & Cron)
+│   ├── bin/cli.js                       # Giao diện dòng lệnh bảo mật hợp nhất
+│   ├── config/                          # regex-rules.js, blacklist.json, fim-baseline.json
+│   ├── jobs/                            # media-auditor, listing-scanner, log-monitor, fim-watcher, auto-backup, dep-scanner, brute-force-test
+│   ├── utils/                           # crypto-helper.js, magic-bytes.js, notifier.js
+│   ├── scheduler.js                     # Bộ lập lịch chạy định kỳ các job phòng thủ
+│   └── package.json
+│
+├── storage/                             # Lưu tệp người dùng NGOÀI web-app/public
+│   ├── quarantine/                      # Vùng cách ly chờ quét Magic Bytes & xóa EXIF
+│   └── verified/                        # images/ & documents/ (sổ đỏ tải qua API kiểm tra quyền)
+│
+├── logs/                                # Nhật ký JSONL dùng chung (access.log, audit.log, security-alerts.log)
+├── backups/                             # Bản sao lưu DB mã hóa AES-256-GCM (daily/, weekly/)
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── package.json
+└── README.md
 ```
 
-> Khi chạy `npm start`, hệ thống tự động:
-> 1. Khởi tạo SQLite (`data/safeland.db`) với **48 bất động sản** đa dạng 9 loại hình trên 12 tỉnh/thành (đầy đủ 22 ảnh thực tế, 9 ảnh VR 360° HD WebGL và 7 video thực tế MP4 streaming HTTP 206).
-> 2. Tự sinh chứng chỉ TLS cục bộ (`certs/server.key`, `certs/server.crt`) và mở đồng thời **HTTP (`3000`)** & **HTTPS TLSv1.2+ (`3443`)**.
+## Hướng dẫn khởi chạy & kiểm thử nhanh
 
-### Cấu hình gửi Email OTP & Trợ lý tư vấn AI (tùy chọn)
-Copy `.env.example` thành `.env` (tệp `.env` nằm trong `.gitignore`, tuyệt đối không đẩy lên Git):
-* `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM`: Gmail + Mật khẩu ứng dụng (16 ký tự) để gửi Email OTP đăng ký thật.
-* `GEMINI_API_KEY` *(hoặc `GROQ_API_KEY` / `OPENAI_API_KEY`)*: kích hoạt Trợ lý tư vấn AI đa lĩnh vực tự động dò model mới nhất (nếu để trống vẫn chạy AI chuyên ngành BĐS nội bộ + kết nối trực tiếp Môi giới).
+```bash
+# 1. Khởi chạy Website BĐS An Toàn (HTTP :3000 & HTTPS :3443)
+npm start
 
-### Các lệnh hữu ích
+# 2. Chạy bộ kiểm thử bảo mật toàn diện (33 test cases: WAF, CSP, MFA, RBAC, IDOR, FIM, Backup AES-256)
+npm run test:security
 
-| Lệnh | Chức năng |
-| :--- | :--- |
-| `npm start` | Chạy máy chủ HTTP (3000) & HTTPS (3443) |
-| `npm run start:https` | Bật chuyển hướng tự động 301 HTTP → HTTPS |
-| `npm run audit:deps` | Kiểm tra tự động Node.js LTS, 0 dependencies ngoài, SRI & Mixed Content |
-| `npm run test:security` | Chạy bộ **31 bài kiểm thử bảo mật & nghiệp vụ tự động** |
-| `npm run cert:gen` | Sinh lại chứng chỉ SSL/TLS cục bộ |
-| `npm run backup` | Tạo bản sao lưu SQLite kèm kiểm tra toàn vẹn SHA-256 |
-| `node --no-warnings scripts/refresh-db.js` | Làm mới dữ liệu mẫu về trạng thái ban đầu |
+# 3. Kiểm tra Dependency, Node LTS, Inline Script/Style, SRI & Mixed Content
+npm run audit:deps
 
-## Tài khoản trải nghiệm nhanh
+# 4. Chạy bộ CLI bảo mật (Phân hệ 2)
+npm run sec:all
+npm run sec:fim:check
+npm run sec:backup
+npm run sec:listings
+npm run sec:logs
+npm run sec:media
+```
 
-| Vai trò | Email | Mật khẩu | MFA / 2FA |
-| :--- | :--- | :--- | :--- |
-| Admin | `admin@safeland.vn` | `Admin@SafeLand2026!` | Bắt buộc (TOTP) |
-| Kiểm duyệt viên | `mod@safeland.vn` | `Mod@SafeLand2026!` | Bắt buộc (TOTP) |
-| Kế toán | `ketoan@safeland.vn` | `Ketoan@SafeLand2026!` | Bắt buộc (TOTP) |
-| Môi giới 1 (Tích xanh) | `moigioi@safeland.vn` | `Agent@SafeLand2026!` | Tùy chọn |
-| Môi giới 2 (Chờ eKYC) | `moigioi2@safeland.vn` | `Agent2@SafeLand2026!` | Tùy chọn |
-| Khách hàng | `khachhang@safeland.vn` | `Khach@SafeLand2026!` | Tùy chọn |
+## Triển khai đồng bộ bằng Docker Compose
 
-## Bộ Tài liệu Quản trị, Vận hành An ninh & Hạ tầng (`docs/`)
-
-| Tài liệu | Nội dung chính |
-| :--- | :--- |
-| `docs/SECURITY_POLICY.md` | Chính sách An toàn Thông tin, phân loại dữ liệu, RBAC, MFA & tuân thủ Nghị định 13/2023/NĐ-CP |
-| `docs/INCIDENT_RESPONSE_PLAN.md` | Quy trình Ứng cứu Sự cố 6 bước (NIST), cam kết SLA theo mức độ & kịch bản ứng cứu nhanh (Playbooks) |
-| `docs/CDN_WAF_DDOS_GUIDE.md` | Hướng dẫn triển khai phòng thủ 3 tầng: Cloudflare CDN/WAF/Anti-DDoS, Nginx `limit_req`/`limit_conn` & Vietnix |
-| `docs/AUDIT_PENTEST_TRAINING_PLAN.md` | Kế hoạch Audit OWASP Top 10/ASVS, Pentest bên thứ 3 (1–2 lần/năm) & Đào tạo văn hóa bảo mật 12 tháng |
-
-## Quy ước làm việc nhóm trên Git
-
-* Không bao giờ commit thư mục `certs/`, `data/`, `backups/` hay tệp `.env` (đã chặn sẵn trong `.gitignore`).
-* Mỗi thành viên tạo nhánh riêng (`git checkout -b feat/ten-tinh-nang`), chạy `npm run test:security` đảm bảo **31/31 PASS** trước khi tạo Pull Request vào `main`.
-* Mọi bản merge vào `main` sẽ tự động deploy lên **https://htbland.nguyenngocbinh1705.id.vn** và **https://nguyenngocbinh1705.id.vn** qua Render Blueprint (`render.yaml`).
+```bash
+cp .env.example .env
+docker compose up -d
+```

@@ -1,45 +1,30 @@
-name: Weekly Security Audit & Compatibility Regression
+name: Weekly Security & Dependency Audit
 
 on:
   push:
-    branches: [ main, "feat/**" ]
+    branches: [main, feat/security-hardening-group1]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   schedule:
-    # Weekly automated patch & compatibility audit every Monday at 02:00 UTC
-    - cron: "0 2 * * 1"
-  workflow_dispatch:
-
-permissions:
-  contents: read
+    - cron: '0 2 * * 1'
 
 jobs:
   security-audit:
-    name: Zero-Dependency Audit, Backup Drill & 27 Security Tests
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js LTS (from .node-version)
+      - name: Setup Node.js LTS
         uses: actions/setup-node@v4
         with:
-          node-version-file: ".node-version"
+          node-version-file: '.node-version'
 
-      - name: Verify Zero External Dependencies, SRI & Mixed Content Compliance
+      - name: Run Phase 1 Dependency, SRI & Mixed-Content Audit
         run: npm run audit:deps
 
-      - name: Run npm audit (if lockfile exists)
-        run: |
-          if [ -f package-lock.json ]; then
-            npm audit --audit-level=high
-          else
-            echo "No external dependencies / package-lock.json — 0 third-party CVEs."
-          fi
+      - name: Run File Integrity Monitoring (FIM SHA-256)
+        run: npm run sec:fim:check
 
-      - name: Run Automated Security & Functional Test Suite
+      - name: Run Automated Security & Functional Test Suite (33 Cases)
         run: npm run test:security
-
-      - name: Verify Automated Backup Creation & SHA-256 Mirror
-        run: npm run backup
