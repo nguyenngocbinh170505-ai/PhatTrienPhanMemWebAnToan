@@ -20,6 +20,7 @@ function getDb() {
   if (!dbInstance) {
     initDatabase();
   }
+  seedSecurityModulesDemoData(dbInstance);
   return dbInstance;
 }
 
@@ -403,6 +404,7 @@ function initDatabase() {
       }
     }
   }
+  seedSecurityModulesDemoData(dbInstance);
   return dbInstance;
 }
 
@@ -1220,6 +1222,409 @@ function seedProjectsAndNewsIfEmpty(db) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
     news.forEach((n, i) => insNews.run(...n, now - (i + 2) * day));
+  }
+}
+
+/**
+ * Idempotently seed representative demo records for all 7 Security Script Tasks
+ * (Media Auditor, Listing Scanner, Log Monitor & IP Blocker, FIM & Backup,
+ * Dep-Scanner & Brute-Force, Price Anomaly Detector, Data Retention Cleaner)
+ * so both local and deployed environments showcase every case cleanly on boot.
+ * @param {import('node:sqlite').DatabaseSync} db
+ */
+function seedSecurityModulesDemoData(db) {
+  try {
+    const agent = db.prepare("SELECT id FROM users WHERE email = 'moigioi@safeland.vn'").get()
+      || db.prepare('SELECT id FROM users WHERE id = 4').get();
+    if (!agent) return;
+
+    const sellerId = agent.id;
+    const now = Date.now();
+    const day = 86400000;
+    const repoRoot = path.resolve(__dirname, '..', '..', '..');
+
+    // Task 1: Media Auditor (verified PDF in private vault + rejected spoof/mismatch events)
+    const docDir = path.join(repoRoot, 'storage', 'verified', 'documents');
+    fs.mkdirSync(docDir, { recursive: true });
+    const pdfName = 'demo-m1-so-do-verified.pdf';
+    const pdfPath = path.join(docDir, pdfName);
+    const pdfBuf = Buffer.from('%PDF-1.7\n1 0 obj << /Type /Catalog /Title (So do chinh chu HTB LAND Demo) >> endobj\n%%EOF\n', 'utf8');
+    if (!fs.existsSync(pdfPath)) fs.writeFileSync(pdfPath, pdfBuf);
+    const pdfSha = crypto.createHash('sha256').update(pdfBuf).digest('hex');
+
+    if (!db.prepare('SELECT id FROM documents WHERE uuid_name = ?').get(pdfName)) {
+      db.prepare(`
+        INSERT INTO documents (uuid_name, original_name, mime_type, size_bytes, sha256_hash, doc_category, scan_status, storage_path, owner_id, property_id, created_at)
+        VALUES (?, ?, 'application/pdf', ?, ?, 'so_do', 'verified', ?, ?, NULL, ?)
+      `).run(pdfName, '[M1-PASS] So-do-chinh-chu-xac-thuc-SHA256.pdf', pdfBuf.length, pdfSha, pdfPath, sellerId, now - 7200000);
+    }
+
+    const ensureSecEvent = (ev) => {
+      if (db.prepare('SELECT id FROM security_events WHERE rule_matched = ? LIMIT 1').get(ev.rule)) return;
+      db.prepare(`
+        INSERT INTO security_events (event_type, severity, ip_address, method, path, rule_matched, payload_sample, action_taken, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(ev.type, ev.severity, ev.ip, ev.method, ev.path, ev.rule, ev.sample, ev.action, ev.createdAt);
+    };
+
+    ensureSecEvent({
+      type: 'MEDIA_MAGIC_BYTES_REJECTED',
+      severity: 'HIGH',
+      ip: '203.0.113.21',
+      method: 'POST',
+      path: '/api/agent/upload-image',
+      rule: 'M1-INVALID_MAGIC_BYTES',
+      sample: '01-anh-gia-mao-magic-bytes.jpg (header text giả mạo JPEG)',
+      action: 'REJECTED_AND_PURGED',
+      createdAt: now - 300000
+    });
+    ensureSecEvent({
+      type: 'MEDIA_EXTENSION_MISMATCH',
+      severity: 'MEDIUM',
+      ip: '203.0.113.22',
+      method: 'POST',
+      path: '/storage/quarantine/02-anh-jpg-doi-duoi-png.png',
+      rule: 'M1-EXTENSION_MISMATCH',
+      sample: 'Đuôi .png nhưng chữ ký nhị phân là image/jpeg',
+      action: 'REJECTED_AND_PURGED',
+      createdAt: now - 240000
+    });
+
+    // Helper for Tasks 2, 6, 7 demo properties
+    const ensureProperty = (p) => {
+      const existing = db.prepare('SELECT id FROM properties WHERE code = ?').get(p.code);
+      if (existing) return existing.id;
+      const res = db.prepare(`
+        INSERT INTO properties (
+          code, seller_id, title, transaction_type, property_type, province, district, ward, address,
+          price, price_unit, area, bedrooms, bathrooms, floors, direction, legal_status,
+          description, images_json, video_url, vr360_theme, lat, lng,
+          amenities_json, nearby_json, tier, sale_status, moderation_status, moderation_note, is_visible,
+          views_count, phone_clicks, saves_count, pushed_at, scheduled_push_at, expires_at, created_at, updated_at
+        ) VALUES (?, ?, ?, 'buy', ?, ?, ?, ?, ?, ?, 'VND', ?, 2, 2, 1, 'Đông Nam', 'Sổ hồng riêng', ?, ?, '', 'luxury-living', ?, ?, ?, '[]', 'standard', ?, ?, ?, ?, 10, 2, 1, ?, NULL, ?, ?, ?)
+      `).run(
+        p.code, sellerId, p.title, p.propertyType, p.province, p.district, p.ward, p.address,
+        p.price, p.area, p.description, JSON.stringify(p.images), p.lat, p.lng,
+        JSON.stringify(['Sổ hồng chính chủ', 'An ninh 24/7']), p.saleStatus, p.modStatus, p.modNote, p.isVisible,
+        p.createdAt, p.expiresAt, p.createdAt, now
+      );
+      return Number(res.lastInsertRowid);
+    };
+
+    // Task 2: Listing Scam Scanner (1 clean + 3 scam cases)
+    const m2CleanId = ensureProperty({
+      code: 'DEMO-M2-CLEAN-01',
+      title: '[M2-Sạch] Căn hộ The Sun Avenue 2PN sổ hồng chính chủ',
+      propertyType: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh',
+      district: 'TP. Thủ Đức',
+      ward: 'An Phú',
+      address: '28 Mai Chí Thọ, Phường An Phú, TP. Thủ Đức',
+      price: 4200000000,
+      area: 76,
+      description: 'Căn hộ 2 phòng ngủ đầy đủ nội thất, sổ hồng chính chủ, tham khảo tại https://htbland.vn/the-sun-avenue.',
+      images: [IMG.aptScandinavian, IMG.kitchen],
+      lat: 10.785,
+      lng: 106.742,
+      saleStatus: 'available',
+      modStatus: 'approved',
+      modNote: '[listing-scanner] Sạch: không chứa từ khóa lừa đảo, SĐT và tên miền htbland.vn hợp lệ.',
+      isVisible: 1,
+      createdAt: now - 3600000,
+      expiresAt: now + 30 * day
+    });
+
+    ensureProperty({
+      code: 'DEMO-M2-SCAM-KW-02',
+      title: '[M2-Lừa đảo Từ khóa] Nhà phố Quận 7 giá rẻ hơn thị trường 50%',
+      propertyType: 'Nhà phố',
+      province: 'TP. Hồ Chí Minh',
+      district: 'Quận 7',
+      ward: 'Tân Phong',
+      address: 'Nguyễn Thị Thập, Quận 7, TP. Hồ Chí Minh',
+      price: 3200000000,
+      area: 85,
+      description: 'Cần chuyển cọc giữ chỗ gấp 50 triệu, nhận cọc trước xem nhà sau.',
+      images: [IMG.townhouseVinhomes],
+      lat: 10.735,
+      lng: 106.712,
+      saleStatus: 'available',
+      modStatus: 'pending',
+      modNote: '[listing-scanner] PENDING_REVIEW: Từ khóa nhạy cảm lừa đảo: "chuyển cọc giữ chỗ gấp"; "giá rẻ hơn thị trường 50%"; "nhận cọc trước xem nhà sau"',
+      isVisible: 0,
+      createdAt: now - 3300000,
+      expiresAt: now + 30 * day
+    });
+
+    ensureProperty({
+      code: 'DEMO-M2-SCAM-PH-03',
+      title: '[M2-SĐT Blacklist] Đất nền Thủ Đức gọi ngay 0900.000-999',
+      propertyType: 'Đất nền',
+      province: 'TP. Hồ Chí Minh',
+      district: 'TP. Thủ Đức',
+      ward: 'Hiệp Bình Phước',
+      address: 'Quốc lộ 13, TP. Thủ Đức, TP. Hồ Chí Minh',
+      price: 2800000000,
+      area: 100,
+      description: 'Liên hệ gấp số 0900.000-999 hoặc +84 888 999 000 để giữ suất ưu đãi.',
+      images: [IMG.landGreen],
+      lat: 10.845,
+      lng: 106.718,
+      saleStatus: 'available',
+      modStatus: 'pending',
+      modNote: '[listing-scanner] PENDING_REVIEW: Số điện thoại trong blacklist: 0900000999 (khớp "0900.000-999"); 0888999000',
+      isVisible: 0,
+      createdAt: now - 3000000,
+      expiresAt: now + 30 * day
+    });
+
+    ensureProperty({
+      code: 'DEMO-M2-SCAM-URL-04',
+      title: '[M2-Link lạ] Biệt thự mini xem sổ tại bit.ly/dat-coc-nha-re',
+      propertyType: 'Biệt thự',
+      province: 'TP. Hồ Chí Minh',
+      district: 'Quận 7',
+      ward: 'Phú Mỹ Hưng',
+      address: 'Nguyễn Văn Linh, Quận 7, TP. Hồ Chí Minh',
+      price: 6500000000,
+      area: 140,
+      description: 'Xem sổ đỏ online tại https://bit.ly/dat-coc-nha-re hoặc https://scam-deposit-now.example/uu-dai',
+      images: [IMG.villaThaoDien],
+      lat: 10.728,
+      lng: 106.705,
+      saleStatus: 'available',
+      modStatus: 'pending',
+      modNote: '[listing-scanner] PENDING_REVIEW: Liên kết rút gọn lạ bị cấm: bit.ly; Liên kết ngoài danh sách tên miền an toàn: scam-deposit-now.example',
+      isVisible: 0,
+      createdAt: now - 2700000,
+      expiresAt: now + 30 * day
+    });
+
+    // Task 3: Log Monitor & IP Blocker (RFC-5737 TEST-NET-3 IPs only, never localhost)
+    const exp7d = now + 7 * day;
+    const blockedSamples = [
+      {
+        ip: '203.0.113.55',
+        rule: 'M3-SQLI_BOOLEAN_BYPASS',
+        evType: 'SQL_INJECTION',
+        method: 'GET',
+        path: "/api/properties?minPrice=100'%20OR%20'1'='1",
+        sample: "?minPrice=100' OR '1'='1",
+        reason: "[Module 3 - SQLI_BOOLEAN_BYPASS] Phát hiện SQL Injection trên bộ lọc (?minPrice=100' OR '1'='1)"
+      },
+      {
+        ip: '203.0.113.88',
+        rule: 'M3-SCRAPING_BOT_BURST',
+        evType: 'DDOS_RATE_LIMIT',
+        method: 'GET',
+        path: '/api/properties/105/reveal-phone',
+        sample: '35 requests/60s from Scrapy bot',
+        reason: '[Module 3 - SCRAPING_BOT_BURST] Bot cào dữ liệu vượt ngưỡng (35 > 30 request/60s vào /api/properties/:id/reveal-phone)'
+      },
+      {
+        ip: '203.0.113.99',
+        rule: 'M3-FORM_SPAM_BURST',
+        evType: 'DDOS_RATE_LIMIT',
+        method: 'POST',
+        path: '/api/appointments',
+        sample: '7 POST bursts/60s to /api/appointments',
+        reason: '[Module 3 - FORM_SPAM_BURST] Spam form đặt lịch xem nhà vượt ngưỡng (7 > 5 POST/60s vào /api/appointments)'
+      }
+    ];
+    for (const b of blockedSamples) {
+      if (!db.prepare('SELECT id FROM blocked_ips WHERE ip_address = ?').get(b.ip)) {
+        db.prepare('INSERT INTO blocked_ips (ip_address, reason, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, ?)')
+          .run(b.ip, b.reason, exp7d, 'log-monitor', now);
+      }
+      ensureSecEvent({
+        type: b.evType,
+        severity: 'CRITICAL',
+        ip: b.ip,
+        method: b.method,
+        path: b.path,
+        rule: b.rule,
+        sample: b.sample,
+        action: 'AUTO_BLOCKED_24H',
+        createdAt: now - 180000
+      });
+    }
+
+    // Tasks 4 & 5: SOC Security Incidents (FIM, AES-256-GCM Backup, Brute-Force Drill, Dep-Scanner)
+    const ensureIncident = (inc) => {
+      if (db.prepare('SELECT id FROM security_incidents WHERE incident_type = ? LIMIT 1').get(inc.type)) return;
+      db.prepare(`
+        INSERT INTO security_incidents (reporter_name, reporter_email, incident_type, severity, description, status, created_at)
+        VALUES (?, 'soc@htbland.vn', ?, ?, ?, ?, ?)
+      `).run(inc.reporter, inc.type, inc.severity, inc.description, inc.status, inc.createdAt);
+    };
+
+    ensureIncident({
+      reporter: 'FIM Watcher (Module 4)',
+      type: 'FIM_INTEGRITY_ALERT',
+      severity: 'CRITICAL',
+      status: 'resolved',
+      description: '[Module 4 - FIM] Phát hiện tệp lạ shell-demo.js & chỉnh sửa trái phép trong web-app/src (lệch SHA-256). Đã cô lập và khôi phục sạch 37/37 tệp.',
+      createdAt: now - 150000
+    });
+    ensureIncident({
+      reporter: 'Backup Restore Auditor (Module 4)',
+      type: 'BACKUP_GCM_TAMPER',
+      severity: 'HIGH',
+      status: 'open',
+      description: '[Module 4 - AES-256-GCM] Tệp sao lưu 06-backup-bi-sua-1-byte.enc bị chỉnh sửa 1 byte — xác thực GCM AuthTag thất bại, đã từ chối khôi phục. Bản sạch lưu kép tại backups/primary & backups/secondary.',
+      createdAt: now - 120000
+    });
+    ensureIncident({
+      reporter: 'Brute-Force Tester (Module 5)',
+      type: 'BRUTE_FORCE_DRILL',
+      severity: 'MEDIUM',
+      status: 'resolved',
+      description: '[Module 5 - Brute-Force] Kiểm thử nội bộ PASS (kích hoạt HTTP 429 Too Many Requests tại request #21/25). Đã chặn an toàn khi thử trỏ ra domain công cộng https://example.com.',
+      createdAt: now - 90000
+    });
+    ensureIncident({
+      reporter: 'Dependency Scanner (Module 5)',
+      type: 'DEP_AUDIT_REPORT',
+      severity: 'LOW',
+      status: 'resolved',
+      description: '[Module 5 - Dep-Scanner] Hoàn tất quét npm audit: 0 lỗ hổng HIGH/CRITICAL, 2 moderate. Báo cáo JSON/Markdown đã lưu tại logs/audit-reports/.',
+      createdAt: now - 60000
+    });
+
+    // Task 6: Price Anomaly Detector (4 normal Cầu Giấy peers + 2 PRICE_ALERT)
+    const cgPeers = [
+      { code: 'DEMO-PRICE-OK-01', title: '[Mẫu chuẩn 52tr/m²] Căn hộ Hoàng Đạo Thúy 100m² (5,2 tỷ)', price: 5200000000, area: 100 },
+      { code: 'DEMO-PRICE-OK-02', title: '[Mẫu chuẩn 55tr/m²] Căn hộ Mandarin Garden 90m² (4,95 tỷ)', price: 4950000000, area: 90 },
+      { code: 'DEMO-PRICE-OK-03', title: '[Mẫu chuẩn 58tr/m²] Căn hộ Discovery Complex 110m² (6,38 tỷ)', price: 6380000000, area: 110 },
+      { code: 'DEMO-PRICE-OK-04', title: '[Mẫu chuẩn 55tr/m²] Căn hộ Indochina Plaza 100m² (5,5 tỷ)', price: 5500000000, area: 100 }
+    ];
+    for (const cg of cgPeers) {
+      ensureProperty({
+        code: cg.code,
+        title: cg.title,
+        propertyType: 'Căn hộ',
+        province: 'Hà Nội',
+        district: 'Quận Cầu Giấy',
+        ward: 'Dịch Vọng',
+        address: 'Đường Xuân Thủy, Cầu Giấy, Hà Nội',
+        price: cg.price,
+        area: cg.area,
+        description: 'Hồ sơ kiểm thử nghiệm thu Giai đoạn 6 (mặt bằng giá Cầu Giấy).',
+        images: [IMG.townhouseCauGiay, IMG.aptScandinavian],
+        lat: 21.036,
+        lng: 105.788,
+        saleStatus: 'available',
+        modStatus: 'approved',
+        modNote: '',
+        isVisible: 1,
+        createdAt: now - 5400000,
+        expiresAt: now + 30 * day
+      });
+    }
+
+    ensureProperty({
+      code: 'DEMO-PRICE-BAIT-05',
+      title: '[Mồi câu 20tr/m²] Căn hộ Cầu Giấy cắt lỗ sốc 100m² (2 tỷ)',
+      propertyType: 'Căn hộ',
+      province: 'Hà Nội',
+      district: 'Quận Cầu Giấy',
+      ward: 'Dịch Vọng',
+      address: 'Trần Duy Hưng, Cầu Giấy, Hà Nội',
+      price: 2000000000,
+      area: 100,
+      description: 'Tin mẫu kiểm tra thuật toán phát hiện giá mồi câu (20 tr/m²).',
+      images: [IMG.townhouseCauGiay],
+      lat: 21.012,
+      lng: 105.798,
+      saleStatus: 'available',
+      modStatus: 'PRICE_ALERT',
+      modNote: '[price-anomaly-detector] Giá thấp bất thường so với mặt bằng khu vực (nghi vấn tin mồi câu) | Đơn giá: 20.00 tr/m² vs TB khu vực: 55.00 tr/m² (lệch -63.6%)',
+      isVisible: 0,
+      createdAt: now - 4800000,
+      expiresAt: now + 30 * day
+    });
+
+    ensureProperty({
+      code: 'DEMO-PRICE-TYPO-06',
+      title: '[Nhầm đơn vị 5tr] Căn hộ Cầu Giấy chính chủ 100m² (5 triệu)',
+      propertyType: 'Căn hộ',
+      province: 'Hà Nội',
+      district: 'Quận Cầu Giấy',
+      ward: 'Trung Hòa',
+      address: 'Hoàng Đạo Thúy, Cầu Giấy, Hà Nội',
+      price: 5000000,
+      area: 100,
+      description: 'Tin mẫu kiểm tra phát hiện nhập nhầm đơn vị 5 triệu thay vì 5 tỷ.',
+      images: [IMG.townhouseCauGiay],
+      lat: 21.008,
+      lng: 105.802,
+      saleStatus: 'available',
+      modStatus: 'PRICE_ALERT',
+      modNote: '[price-anomaly-detector] Nghi vấn nhập nhầm đơn vị (tỷ thành triệu) | Đơn giá: 0.05 tr/m² vs TB khu vực: 48.00 tr/m² (lệch -99.9%)',
+      isVisible: 0,
+      createdAt: now - 4500000,
+      expiresAt: now + 30 * day
+    });
+
+    // Task 7: Data Retention Cleaner (expired 50d listing, fresh lead, 100d masked lead, audit log)
+    ensureProperty({
+      code: 'DEMO-M7-EXPIRED-01',
+      title: '[M7-Hết hạn 50 ngày] Căn hộ Masteri Thảo Điền 2PN (tự động EXPIRED)',
+      propertyType: 'Căn hộ',
+      province: 'TP. Hồ Chí Minh',
+      district: 'TP. Thủ Đức',
+      ward: 'Thảo Điền',
+      address: '159 Xa Lộ Hà Nội, Thảo Điền, TP. Thủ Đức',
+      price: 4800000000,
+      area: 72,
+      description: 'Tin đăng hoạt động quá ngưỡng LISTING_EXPIRE_DAYS=45 ngày, tự động chuyển EXPIRED.',
+      images: [IMG.penthouseRiver],
+      lat: 10.802,
+      lng: 106.744,
+      saleStatus: 'expired',
+      modStatus: 'EXPIRED',
+      modNote: '[data-retention-cleaner] Tự động chuyển EXPIRED do hoạt động quá 45 ngày (50 ngày). Đã gửi thông báo nhắc gia hạn.',
+      isVisible: 0,
+      createdAt: now - 50 * day,
+      expiresAt: now - 5 * day
+    });
+
+    const ensureLead = (lead) => {
+      if (db.prepare('SELECT id FROM leads WHERE customer_name = ? LIMIT 1').get(lead.name)) return;
+      db.prepare(`
+        INSERT INTO leads (property_id, seller_id, customer_id, lead_type, customer_name, customer_phone, customer_email, message, appointment_date, appointment_time, status, created_at)
+        VALUES (?, ?, NULL, 'appointment', ?, ?, ?, ?, '2026-12-20', '10:00', ?, ?)
+      `).run(m2CleanId, sellerId, lead.name, lead.phone, lead.email, lead.message, lead.status, lead.createdAt);
+    };
+
+    ensureLead({
+      name: '[M7-Mới] Lê Minh Khang (Lịch hẹn đang xử lý)',
+      phone: '0909123456',
+      email: 'khang.le@example.vn',
+      message: 'Khách đặt lịch xem căn hộ cuối tuần (trong hạn lưu trữ).',
+      status: 'new',
+      createdAt: now - 2 * day
+    });
+    ensureLead({
+      name: '[M7-Ẩn danh 100 ngày] Nguyễn Văn Cũ (Đã mask PII)',
+      phone: '091****678',
+      email: 'anonymized@redacted.local',
+      message: '[data-retention-cleaner] Đã ẩn danh SĐT 0912345678 -> 091****678 & xóa vĩnh viễn tệp sổ đỏ cũ quá 90 ngày.',
+      status: 'closed',
+      createdAt: now - 100 * day
+    });
+
+    if (!db.prepare("SELECT id FROM audit_logs WHERE action = 'DATA_RETENTION_CLEANUP' LIMIT 1").get()) {
+      db.prepare(`
+        INSERT INTO audit_logs (user_id, user_email, user_role, action, resource, severity, ip_address, user_agent, details, created_at)
+        VALUES (1, 'admin@safeland.vn', 'admin', 'DATA_RETENTION_CLEANUP', 'data-retention-cleaner', 'INFO', '127.0.0.1', 'HTB-Security-Cron/2.0', ?, ?)
+      `).run(
+        '[Module 7 - Data Retention] Quét dọn định kỳ: ORPHAN_GRACE_HOURS=24h, LISTING_EXPIRE_DAYS=45d (DEMO-M7-EXPIRED-01 -> EXPIRED), DATA_RETENTION_DAYS=90d (mask 091****678 & xóa sổ đỏ quá hạn).',
+        now - 30000
+      );
+    }
+  } catch (err) {
+    console.error('[SeedSecurityDemo] Non-fatal error:', err.message);
   }
 }
 
