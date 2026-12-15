@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-15T05:16:02.892Z",
+  "generatedAt": "2026-12-15T05:19:09.344Z",
   "algorithm": "SHA-256",
   "monitoredRoot": "web-app/src",
   "files": {
     "web-app/src/app.js": "c607e54a6b31158c6ba71009b9374476f4cfea820feef3048e1ede0fc56583f5",
     "web-app/src/config/cors.js": "22504326090749962fe4c5f97db85023c60dc21c13c90652c689d3534ac690d9",
-    "web-app/src/config/db.js": "02edc25f4265c15742e82b24012749aa7b9e10a313a1690fb6d45680eaa1bf26",
+    "web-app/src/config/db.js": "05a7a838e75700c5355c3dd4f23d03547f0bf8ac8f13af68cac2b31d573c00ad",
     "web-app/src/config/env.js": "c475135bdbf849a04da2af02bf134ca1dc549da9f2e9b650df6a187829eb095a",
     "web-app/src/config/security.js": "17b4cdf739f7334a74246362ec1bbfcccf9ec8a696e2e8551c747a5f7e3997e0",
     "web-app/src/middlewares/auth.middleware.js": "a12be191f73d79cee1577227b092e0273afbc64143b781d106e6f527de646e12",

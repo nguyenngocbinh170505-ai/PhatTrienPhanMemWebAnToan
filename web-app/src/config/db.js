@@ -1410,7 +1410,28 @@ function seedSecurityModulesDemoData(db) {
         method: 'GET',
         path: "/api/properties?minPrice=100'%20OR%20'1'='1",
         sample: "?minPrice=100' OR '1'='1",
+        createdBy: 'log-monitor',
         reason: "[Module 3 - SQLI_BOOLEAN_BYPASS] Phát hiện SQL Injection trên bộ lọc (?minPrice=100' OR '1'='1)"
+      },
+      {
+        ip: '203.0.113.66',
+        rule: 'M3-XSS_SCRIPT_TAG',
+        evType: 'XSS_ATTEMPT',
+        method: 'GET',
+        path: '/api/properties?q=%3Cscript%3Ealert(1)%3C%2Fscript%3E',
+        sample: '?q=<script>alert(1)</script>',
+        createdBy: 'log-monitor',
+        reason: '[Module 3 - XSS_SCRIPT_TAG] Phát hiện tấn công chèn mã độc XSS trên thanh tìm kiếm'
+      },
+      {
+        ip: '203.0.113.77',
+        rule: 'M3-PATH_TRAVERSAL',
+        evType: 'PATH_TRAVERSAL',
+        method: 'GET',
+        path: '/api/documents/../../etc/passwd',
+        sample: '../../etc/passwd',
+        createdBy: 'log-monitor',
+        reason: '[Module 3 - PATH_TRAVERSAL] Phát hiện dò đọc tệp hệ thống trái phép (../../etc/passwd)'
       },
       {
         ip: '203.0.113.88',
@@ -1419,6 +1440,7 @@ function seedSecurityModulesDemoData(db) {
         method: 'GET',
         path: '/api/properties/105/reveal-phone',
         sample: '35 requests/60s from Scrapy bot',
+        createdBy: 'log-monitor',
         reason: '[Module 3 - SCRAPING_BOT_BURST] Bot cào dữ liệu vượt ngưỡng (35 > 30 request/60s vào /api/properties/:id/reveal-phone)'
       },
       {
@@ -1428,13 +1450,24 @@ function seedSecurityModulesDemoData(db) {
         method: 'POST',
         path: '/api/appointments',
         sample: '7 POST bursts/60s to /api/appointments',
+        createdBy: 'log-monitor',
         reason: '[Module 3 - FORM_SPAM_BURST] Spam form đặt lịch xem nhà vượt ngưỡng (7 > 5 POST/60s vào /api/appointments)'
+      },
+      {
+        ip: '203.0.113.44',
+        rule: 'M5-BRUTE_FORCE_LOGIN',
+        evType: 'BRUTE_FORCE',
+        method: 'POST',
+        path: '/api/auth/login',
+        sample: '15 lần đăng nhập sai liên tiếp /api/auth/login',
+        createdBy: 'brute-force-guard',
+        reason: '[Module 5 - BRUTE_FORCE_LOGIN] Khóa IP tự động do dò mật khẩu liên tiếp (15/5 lần sai)'
       }
     ];
     for (const b of blockedSamples) {
       if (!db.prepare('SELECT id FROM blocked_ips WHERE ip_address = ?').get(b.ip)) {
         db.prepare('INSERT INTO blocked_ips (ip_address, reason, expires_at, created_by, created_at) VALUES (?, ?, ?, ?, ?)')
-          .run(b.ip, b.reason, exp7d, 'log-monitor', now);
+          .run(b.ip, b.reason, exp7d, b.createdBy, now);
       }
       ensureSecEvent({
         type: b.evType,
