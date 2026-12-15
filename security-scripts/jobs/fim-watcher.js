@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { sha256File } = require('../utils/crypto-helper');
+const { sha256Buffer } = require('../utils/crypto-helper');
 const { notifyAlert, REPO_ROOT } = require('../utils/notifier');
 
 const TARGET_DIR = path.join(REPO_ROOT, 'web-app', 'src');
@@ -18,11 +18,21 @@ function walkFiles(dir, out = []) {
   return out;
 }
 
+/**
+ * Normalize CRLF/LF before SHA-256 hashing so Windows baselines match Ubuntu/Linux CI runners.
+ * @param {string} fp
+ * @returns {string}
+ */
+function sha256NormalizedSourceFile(fp) {
+  const text = fs.readFileSync(fp, 'utf8').replace(/\r\n/g, '\n');
+  return sha256Buffer(Buffer.from(text, 'utf8'));
+}
+
 function computeHashes() {
   const files = {};
   for (const fp of walkFiles(TARGET_DIR)) {
     const rel = path.relative(REPO_ROOT, fp).replace(/\\/g, '/');
-    files[rel] = sha256File(fp);
+    files[rel] = sha256NormalizedSourceFile(fp);
   }
   return files;
 }

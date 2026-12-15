@@ -26,5 +26,5 @@ jobs:
       - name: Run File Integrity Monitoring (FIM SHA-256)
         run: npm run sec:fim:check
 
-      - name: Run Automated Security & Functional Test Suite (33 Cases)
+      - name: Run Automated Security & Functional Test Suite (34 Cases)
         run: npm run test:security
